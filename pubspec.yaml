@@ -1,0 +1,57 @@
+name: koshiqa
+description: Sandbox for building a Koshiqa feature module.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.41.2"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # --- Allowed in feature code (versions match the app) ---
+  provider: ^6.0.0
+  get_it: ^9.2.1
+  dartz: ^0.10.1
+  intl: ^0.18.0
+  flutter_svg: ^2.1.0
+  lottie: ^3.0.0
+  cached_network_image: ^3.3.1
+  shimmer: ^3.0.0
+  google_fonts: ^8.0.2
+  percent_indicator: ^4.0.1
+  confetti: ^0.8.0
+  dotted_border: ^3.1.0
+  carousel_slider: ^5.0.0
+  visibility_detector: ^0.4.0+2
+  animated_flip_counter: ^0.3.4
+  flutter_auto_size_text: ^5.0.0
+  fl_chart: ^1.2.0
+  collection: ^1.18.0
+
+  # --- ONLY for the app mirror files in section 4. Never import in lib/recap/ ---
+  dio: ^5.4.0
+  equatable: ^2.0.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  config:
+    enable-swift-package-manager: true
+  assets:
+    - assets/recap/
+    # Sandbox only. google_fonts picks these files up by name. Never deliver them.
+    - assets/fonts/
+
+  fonts:
+    - family: General Sans
+      fonts:
+        - asset: assets/fonts/GeneralSans-Variable.ttf
+        - asset: assets/fonts/GeneralSans-VariableItalic.ttf
+          style: italic
