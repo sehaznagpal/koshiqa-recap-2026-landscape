@@ -77,7 +77,7 @@ class RecapArt {
     'spring_falling', 'sparkle', 'golden_sun', 'golden_cloud',
     'golden_land', 'puff_pink_large', 'puff_pink_tall', 'puff_pink_long',
     'puff_pink_small', 'puff_peach_large', 'puff_peach_tall',
-    'puff_peach_long', 'puff_peach_small', 'night_stars', 'night_moon',
+    'puff_peach_long', 'puff_peach_small', 'night_moon',
     'night_land', 'fireflies', 'round_tree', //
   ];
 

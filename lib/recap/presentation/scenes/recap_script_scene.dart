@@ -101,7 +101,6 @@ class RecapScriptScene extends RecapScene {
           : RecapScreenSpec.at(spec.speeds, time),
       blend: spec.blend,
       glimmer: spec.glimmer,
-      starry: spec.starsAt != null && time >= spec.starsAt!,
     );
     keys.walking = stage.world.speed > 0 || _shift(time, leaveAt) != 0;
     if (time < _previous) _previous = 0;
@@ -155,7 +154,7 @@ class RecapScriptScene extends RecapScene {
     } else {
       climb.paintWorld(canvas, t, height);
     }
-    _crowd?.paint(canvas, t, height, leaveAt);
+    _crowd?.paint(canvas, t, height, leaveAt, _shift(t, leaveAt));
     // Only the world dims: Torty and the item are drawn after.
     final dim = item?.dim(t, leaveAt) ?? 0;
     if (dim > 0) {

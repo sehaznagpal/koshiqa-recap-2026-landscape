@@ -52,9 +52,8 @@ class RecapWorld {
   /// How far the Golden hour sun has sunk, 0 to 1.
   double sink = 0;
 
-  /// How many fireflies are out, and how far the stars have come on.
+  /// How many fireflies are out.
   double fireflies = 0;
-  double stars = 0;
 
   /// How long Torty has been standing.
   double still = 10;
@@ -78,7 +77,6 @@ class RecapWorld {
     _mix = 1;
     sink = 0;
     fireflies = 0;
-    stars = 0;
   }
 
   void advance(double dt,
@@ -86,8 +84,7 @@ class RecapWorld {
       required RecapSeason falling,
       required double targetSpeed,
       double blend = RecapTimings.themeBlend,
-      double glimmer = 0,
-      bool starry = false}) {
+      double glimmer = 0}) {
     clock += dt;
     if (sky != season) {
       _start = theme;
@@ -99,9 +96,6 @@ class RecapWorld {
     sink = (sink + (sky.isGolden ? dt / RecapTimings.sunset : -dt / blend))
         .clamp(0.0, 1.0);
     fireflies += (glimmer - fireflies) * min(1, dt * 0.5);
-    stars = sky != RecapSeason.midnight
-        ? 0
-        : (starry ? min(1, stars + dt / RecapTimings.starWave) : stars);
     speed += (targetSpeed - speed) * min(1, dt * RecapTimings.speedEase);
     if (targetSpeed == 0 && speed < 3) speed = 0;
     scroll += speed * dt;

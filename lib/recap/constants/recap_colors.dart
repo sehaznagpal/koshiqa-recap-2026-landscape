@@ -239,6 +239,9 @@ abstract final class RecapColors {
   static const Color seedDeep = Color(0xFF3B6E1C);
   static const Color lantern = Color(0xFFFFC86B);
   static const Color firefly = Color(0xFFF4F59A);
+  static const Color lanternCream = Color(0xFFFFF0D0);
+  static const Color lanternOrange = Color(0xFFF3923C);
+  static const Color lanternRim = Color(0xFFC75A1C);
   static const Color nightTree = Color(0xFF0B1338);
 
   /// The cloud bars: Lilac's dark purple.

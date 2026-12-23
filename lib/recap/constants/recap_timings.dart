@@ -66,7 +66,8 @@ abstract final class RecapTimings {
 
   /// The last chapter, calmer than the rest.
   static const double calmSpeed = 26;
-  static const double starWave = 2.5;
+  /// When he lets his lantern go.
+  static const double release = 1.8;
   static const double lingerLast = 1;
   static const double walkOnLast = 1.5;
 

@@ -176,13 +176,18 @@ class RecapClimb {
   final List<(double, RecapKey)> keys;
 }
 
-enum RecapCrowdKind { join, trio, grove, lanterns, forest }
+enum RecapCrowdKind { join, trio, grove, release, rise, drift, forest }
 
 /// What keeps him company, from [from] on.
 class RecapCrowd {
-  const RecapCrowd(this.kind, {this.from = 0, this.growAt = 0});
+  const RecapCrowd(this.kind,
+      {this.from = 0, this.growAt = 0, this.riseAt = 0});
   final RecapCrowdKind kind;
   final double from, growAt;
+
+  /// Chapter time at which the sky lanterns begin to rise; [from] is the
+  /// chapter time this screen starts.
+  final double riseAt;
 }
 
 /// One screen. Later chapters only add entries to [recapScript].
@@ -201,7 +206,6 @@ class RecapScreenSpec {
     this.climb,
     this.crowd,
     this.glimmer = 0,
-    this.starsAt,
     this.walkOff = true,
     this.tail,
   });
@@ -210,9 +214,6 @@ class RecapScreenSpec {
 
   /// How many fireflies are out, 0 to 1.
   final double glimmer;
-
-  /// When the stars start to come on.
-  final double? starsAt;
 
   /// Whether he leaves the screen when this one ends a chapter, and how long
   /// the walk goes on after the text if not the usual.
@@ -446,13 +447,19 @@ List<RecapScreenSpec> _community(RecapDataEntity data) {
   ];
 }
 
-/// Chapter 6: midnight, slower, everyone together.
+/// Chapter 6: midnight and slower. One lantern is let go, then the sky fills.
 List<RecapScreenSpec> _koshiqa(RecapDataEntity data, NumberFormat number) {
   const walk = RecapTimings.calmSpeed;
   const sky = [(0.0, RecapSeason.midnight)];
+  // What each screen runs on to after it is left.
+  const after = RecapTimings.textLeave + RecapTimings.quiet;
+
   final (look, lookEnd) = recapSequence(
       [RecapBeat.talk(RecapStrings.lookUp(data.userName))],
-      from: 2.2);
+      from: RecapTimings.release + 2.8);
+  final (alone, aloneEnd) = recapSequence(
+      const [RecapBeat.talk(RecapStrings.neverAlone)],
+      from: 4.6);
   final (steps, stepsEnd) = recapSequence([
     RecapBeat.text([
       const RecapLine(RecapStrings.together, RecapLineKind.large),
@@ -460,48 +467,58 @@ List<RecapScreenSpec> _koshiqa(RecapDataEntity data, NumberFormat number) {
           RecapStrings.billions(data.communitySteps), RecapLineKind.header),
       const RecapLine(RecapStrings.stepsWord, RecapLineKind.small),
     ]),
-  ], from: 1.6);
+  ], from: 0.6);
   final (trees, treesEnd) = recapSequence([
     RecapBeat.text([
       const RecapLine(RecapStrings.planted, RecapLineKind.large),
-      RecapLine(
-          number.format(data.communityTrees), RecapLineKind.header),
+      RecapLine(number.format(data.communityTrees), RecapLineKind.header),
       const RecapLine(RecapStrings.treesWord, RecapLineKind.small),
     ]),
-  ], from: 1);
-  final wave = lookEnd + RecapTimings.textLeave;
+  ], from: 0.6);
+
+  // A second of quiet with only his lantern, once the box has gone.
+  final first = lookEnd + RecapTimings.textLeave + 1;
+  final rise = first + after;
+  final drift = rise + aloneEnd + after;
+  final forest = drift + stepsEnd + after;
 
   return [
     RecapScreenSpec(
       chapter: 5,
-      duration: wave + RecapTimings.starWave + 1.2,
+      duration: first,
       seasons: sky,
-      speeds: const [(0, walk), (1.4, 0)],
-      poses: const [(0, RecapPose.thinking)],
-      starsAt: wave,
-      glimmer: 0.3,
+      speeds: const [(0, walk), (1.2, 0)],
+      poses: const [
+        (0, RecapPose.cheer),
+        (RecapTimings.release, RecapPose.thinking),
+      ],
       cues: look,
+      crowd: RecapCrowd(RecapCrowdKind.release, riseAt: rise),
+    ),
+    RecapScreenSpec(
+      chapter: 5,
+      duration: aloneEnd,
+      seasons: sky,
+      poses: const [(0, RecapPose.thinking)],
+      cues: alone,
+      crowd: RecapCrowd(RecapCrowdKind.rise, from: rise, riseAt: rise),
     ),
     RecapScreenSpec(
       chapter: 5,
       duration: stepsEnd,
       seasons: sky,
       speeds: const [(0, walk)],
-      starsAt: 0,
-      glimmer: 0.3,
       cues: steps,
-      crowd: const RecapCrowd(RecapCrowdKind.lanterns),
+      crowd: RecapCrowd(RecapCrowdKind.drift, from: drift, riseAt: rise),
     ),
-    // Held a second longer, then everyone walks on.
+    // Held a second longer, then he walks on.
     RecapScreenSpec(
       chapter: 5,
       duration: treesEnd + RecapTimings.lingerLast,
       seasons: sky,
       speeds: const [(0, walk)],
-      starsAt: 0,
-      glimmer: 0.3,
       cues: trees,
-      crowd: const RecapCrowd(RecapCrowdKind.forest, from: -4),
+      crowd: RecapCrowd(RecapCrowdKind.forest, from: forest, riseAt: rise),
       walkOff: false,
       tail: RecapTimings.walkOnLast,
     ),

@@ -182,7 +182,7 @@ class RecapStage {
     Offset(304, 176), Offset(176, 232), //
   ];
 
-  /// A moon and a few stars; the rest come on in a wave from the left.
+  /// A moon and a few stars.
   void _nightSky(Canvas canvas) {
     final night = world.share(RecapSeason.midnight);
     final dark = night + world.share(RecapSeason.dusk) * 0.6;
@@ -193,14 +193,6 @@ class RecapStage {
       canvas.drawRect(star & const Size(3, 3), paint);
     }
     vector(canvas, 'night_moon', const Rect.fromLTWH(274, 54, 52, 52), night);
-    if (world.stars > 0) {
-      canvas.save();
-      canvas.clipRect(Rect.fromLTWH(
-          0, RecapDimens.barBottom, _w * world.stars, 570));
-      vector(canvas, 'night_stars',
-          const Rect.fromLTWH(-22, 0, 390, 570), night);
-      canvas.restore();
-    }
   }
 
   void weather(Canvas canvas, double height) {

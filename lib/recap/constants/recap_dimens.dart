@@ -71,6 +71,8 @@ abstract final class RecapDimens {
   static const double barFeet = 0.78;
   static const double barDip = 4;
 
+  static const int lanternCount = 48;
+
   /// How tall new trees are: short of his head.
   static const double treeHeight = 62;
 }

@@ -114,8 +114,8 @@ abstract final class RecapStrings {
   static const String seed = 'THE SEED';
   static String seedStat(int trees) => '$trees trees planted';
   static const String seedMessage = 'Small seed, big shade. Keep them coming!';
-  static String lookUp(String name) =>
-      'Look up, $name. You were never walking alone.';
+  static String lookUp(String name) => 'Look up, $name.';
+  static const String neverAlone = 'You were never walking alone.';
   static const String together = 'Together, we walked';
   static String billions(int steps) =>
       '${(steps / 1e9).toStringAsFixed(1)} BILLION';
