@@ -1,3 +1,4 @@
+import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
@@ -21,7 +22,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 class RecapScriptScene extends RecapScene {
   RecapScriptScene(this.spec, this.stage, this.hud,
       {required this.data,
-      required this.found,
+      required this.fromIndex,
       required this.carried,
       required this.segment,
       required this.segments});
@@ -32,11 +33,11 @@ class RecapScriptScene extends RecapScene {
 
   final RecapDataEntity data;
 
-  /// Every item the story finds.
-  final List<RecapItem> found;
+  final bool fromIndex;
 
-  late final RecapEndingView? ending =
-      spec.ending == null ? null : RecapEndingView(stage, found, data);
+  late final RecapEndingView? ending = spec.ending == null
+      ? null
+      : RecapEndingView(stage, data, fromIndex: fromIndex);
 
   /// Items already in the shell.
   final int carried;
@@ -100,6 +101,9 @@ class RecapScriptScene extends RecapScene {
         (1 - time / RecapTimings.walkIn);
   }
 
+  /// What the shell shows as the card fills.
+  int get _held => fromIndex ? RecapEndingView.stickerCount : carried;
+
   /// Moves the world, the console keys and the haptics along with the screen.
   void advance(double time, double leaveAt, double dt, RecapKeys keys) {
     final lead = spec.blend < RecapTimings.weatherLead
@@ -119,8 +123,11 @@ class RecapScriptScene extends RecapScene {
     final dawn = spec.dawn;
     stage.world.dawn =
         dawn == null ? null : recapSpan(time, dawn.$1, dawn.$2);
-    keys.walking = stage.world.speed > 0 || _shift(time, leaveAt) != 0;
+    keys.walking = stage.world.speed > 0 ||
+        _shift(time, leaveAt) != 0 ||
+        (spec.ending != null && time < RecapTimings.cardFrom);
     if (time < _previous) _previous = 0;
+    if (ending?.pressed(_previous, time) ?? false) keys.buzz();
     bool crossed(double? at) =>
         at != null && _previous < at && time >= at && at < leaveAt;
     if (crossed(spec.pressAt)) keys.cue(RecapKey.a);
@@ -186,12 +193,7 @@ class RecapScriptScene extends RecapScene {
     }
     final shift = _shift(t, leaveAt);
     if (climb == null) {
-      stage.torty(
-          canvas,
-          height,
-          shift != 0
-              ? _stride(shift)
-              : (ending?.turning(t) ?? _pose(t)),
+      stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
           lift: shift != 0 ? 0 : _bob(t) + (item?.dip(t) ?? 0),
           shift: shift);
     } else {
@@ -211,26 +213,44 @@ class RecapScriptScene extends RecapScene {
       segment: segment,
       segments: segments,
       fill: (t / leaveAt).clamp(0.0, 1.0),
-      count: ending?.inShell(t) ?? carried + (arrived ? 1 : 0),
+      count: fromIndex && spec.chapter == 6
+          ? _held
+          : carried + (arrived ? 1 : 0),
       pulse: moment == null
           ? 0
           : recapSpan(
               t, moment.land, moment.land + RecapTimings.shellPulse),
     );
     item?.paintItem(canvas, t, height, hud.shellCentre(carried), leaveAt);
-    ending?.paintUnpack(canvas, t, height);
   }
 
-  /// The share card forms over the sky: no top bar, just the X.
+  /// He walks off, the land sinks and the album page fills.
   void _paintCard(Canvas canvas, double t, double height) {
     final view = ending!;
-    stage.paint(canvas, height);
-    final rect = view.cardRect(height);
-    canvas.save();
-    canvas.translate(rect.left, rect.top);
-    canvas.scale(rect.width / RecapDimens.card.width);
-    view.paintCard(canvas, t: t, height: height);
-    canvas.restore();
+    final sink = Curves.easeIn.transform(recapSpan(
+        t, RecapTimings.landSinks, RecapTimings.landSinks + 1.2));
+    stage.paint(canvas, height, landDrop: sink * 160);
+
+    final off = t * RecapTimings.walkOffSpeed;
+    final gone =
+        RecapDimens.tortyLeft + off > RecapDimens.designWidth;
+    if (!gone) {
+      stage.torty(canvas, height, _stride(off), shift: off);
+    }
+
+    final bar = view.barAlpha(t);
+    final shell = hud.shellCentre(_held);
+    if (bar > 0) {
+      canvas.saveLayer(
+          null, Paint()..color = RecapColors.opaque.withValues(alpha: bar));
+      hud.paint(canvas,
+          segment: segment,
+          segments: segments,
+          fill: 1,
+          count: view.inShell(t, _held));
+      canvas.restore();
+    }
+    view.paintForming(canvas, t, height, shell);
     view.paintActions(canvas, t, height);
   }
 

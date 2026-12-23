@@ -11,16 +11,14 @@ abstract final class RecapSceneRegistry {
   /// Sticker chapters are not in the script yet.
   static Set<RecapMotionFamily> get builtFamilies => const {};
 
-  static List<RecapScriptScene> build(RecapStoryEntity story, RecapArt art) {
+  static List<RecapScriptScene> build(RecapStoryEntity story, RecapArt art,
+      {int? startChapter}) {
     final stage = RecapStage(art);
     final hud = RecapHud(stage, story.data.userName);
     final script = recapScript(story.data);
     final scenes = <RecapScriptScene>[];
     var carried = 0;
-    final found = [
-      for (final spec in script)
-        if (spec.moment case final moment?) moment.item,
-    ];
+    final fromIndex = startChapter == script.last.chapter + 1;
     for (var i = 0; i < script.length; i++) {
       final spec = script[i];
       // Each chapter has its own segments, one per screen.
@@ -28,7 +26,7 @@ abstract final class RecapSceneRegistry {
       final all = [for (var j = 0; j < script.length; j++) if (own(j)) j];
       scenes.add(RecapScriptScene(spec, stage, hud,
           data: story.data,
-          found: found,
+          fromIndex: fromIndex,
           carried: carried,
           segment: all.indexOf(i),
           segments: all.length));

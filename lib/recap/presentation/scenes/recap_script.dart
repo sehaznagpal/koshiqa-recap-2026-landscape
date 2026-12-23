@@ -190,8 +190,8 @@ class RecapCrowd {
   final double riseAt;
 }
 
-/// The two screens after the last chapter's story.
-enum RecapEnding { unpack, card }
+/// The screen after the last chapter's story.
+enum RecapEnding { card }
 
 /// One screen. Later chapters only add entries to [recapScript].
 class RecapScreenSpec {
@@ -394,25 +394,17 @@ List<RecapScreenSpec> recapScript(RecapDataEntity data) {
   ];
 }
 
-/// Morning again: everything comes out of the shell and onto the card.
+/// Morning again, then everything goes into the album.
 List<RecapScreenSpec> _ending(RecapDataEntity data) {
-  final (yours, yoursEnd) = recapSequence(
-      const [RecapBeat.talk(RecapStrings.yours)],
-      from: 5);
-  // He has turned back by the time he says goodbye.
-  final emptied = RecapTimings.popFrom +
-      RecapItem.values.length * RecapTimings.popStagger +
-      RecapTimings.popFlight;
-  final (bye, byeEnd) = recapSequence(
-      const [RecapBeat.talk(RecapStrings.sameTime)],
-      from: emptied + 0.6);
-  const sky = [(0.0, RecapSeason.openSky)];
-  const risen = (-1.0, 0.0);
+  final (goodbye, end) = recapSequence(const [
+    RecapBeat.talk(RecapStrings.sameTime),
+    RecapBeat.talk(RecapStrings.yours),
+  ], from: 5);
 
   return [
     RecapScreenSpec(
       chapter: 6,
-      duration: yoursEnd,
+      duration: end,
       seasons: const [
         (0, RecapSeason.midnight),
         (0.6, RecapSeason.golden),
@@ -421,21 +413,14 @@ List<RecapScreenSpec> _ending(RecapDataEntity data) {
       blend: 2,
       dawn: const (0.8, 4.8),
       walkIn: false,
-      cues: yours,
-    ),
-    RecapScreenSpec(
-      chapter: 6,
-      duration: byeEnd,
-      seasons: sky,
-      dawn: risen,
-      cues: bye,
-      ending: RecapEnding.unpack,
+      // He walks off on the card's screen.
+      walkOff: false,
+      cues: goodbye,
     ),
     const RecapScreenSpec(
       chapter: 6,
       duration: RecapTimings.forever,
-      seasons: sky,
-      dawn: risen,
+      dawn: (-1, 0),
       walkOff: false,
       tail: 0,
       ending: RecapEnding.card,

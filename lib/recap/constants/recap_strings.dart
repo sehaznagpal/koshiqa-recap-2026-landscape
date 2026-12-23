@@ -144,12 +144,9 @@ abstract final class RecapStrings {
     'torch': 'TORCH',
     'seed': 'SEED',
   };
-  static String streakDaysShort(int days) => '$days day streak';
-  static String stateShort(int place) => '#$place in Telangana';
-  static String matchesShort(int won) => '$won matches won';
-  static String cardSteps(String steps) => '$steps steps';
-  static String cardDays(int days) => '$days days';
-  static const String brand = 'Koshiqa';
+  static String cardTotals(String steps, int days) =>
+      '$steps steps in $days days';
+  static const String brandBand = 'KOSHIQA';
   static const String share = 'SHARE MY 2026';
   static const String watchAgain = 'Watch again';
 

@@ -71,13 +71,14 @@ abstract final class RecapTimings {
   static const double lingerLast = 1;
   static const double walkOnLast = 1.5;
 
-  /// Emptying the shell.
-  static const double popFrom = 0.6;
-  static const double popStagger = 0.12;
-  static const double popFlight = 0.7;
-
-  /// When the card's actions can be used.
-  static const double cardReady = 2.9;
+  /// The ending: he walks off, the land sinks, the card rises, the stickers
+  /// fly in.
+  static const double landSinks = 0.6;
+  static const double cardFrom = 2.1;
+  static const double stickersFrom = 2.9;
+  static const double stickerStagger = 0.22;
+  static const double stickerFlight = 0.6;
+  static const double stickerPress = 0.18;
 
   /// The last screen waits for the user.
   static const double forever = 1e9;

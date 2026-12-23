@@ -94,7 +94,8 @@ class RecapStage {
   void vector(Canvas canvas, String name, Rect to, [double alpha = 1]) =>
       image(canvas, art.vector[name]!, to, alpha);
 
-  void paint(Canvas canvas, double height) {
+  /// [landDrop] sinks the land out of view.
+  void paint(Canvas canvas, double height, {double landDrop = 0}) {
     final theme = world.theme;
     _sky.shader = ui.Gradient.linear(
         Offset.zero, Offset(0, height), theme.sky, RecapColors.skyStops);
@@ -161,7 +162,7 @@ class RecapStage {
       final alpha = season == world.season ? world.eased : 1.0;
       final land = art.vector['${look.name}_land']!;
       final size = Size(land.width / 3, land.height / 3);
-      final top = feetY - look.surface;
+      final top = feetY - look.surface + landDrop;
       for (var x = -(world.scroll % size.width); x < _w; x += size.width) {
         image(canvas, land,
             Rect.fromLTWH(x, top, size.width + 0.5, size.height), alpha);

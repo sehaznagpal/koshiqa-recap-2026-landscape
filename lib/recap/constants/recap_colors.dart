@@ -203,6 +203,8 @@ abstract final class RecapColors {
   static const Color opaque = Color(0xFFFFFFFF);
   static const Color navy = Color(0xFF15162F);
   static const Color cream = Color(0xFFFFF4E0);
+  static const Color paper = Color(0xFFFFF4DF);
+  static const Color paperShade = Color(0xFFF2E2C4);
   static const Color dim = Color(0xFF000000);
 
   /// Rays and accents, one per item.

@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
-import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_story_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
@@ -40,7 +39,8 @@ class RecapPlayer extends StatefulWidget {
 class _RecapPlayerState extends State<RecapPlayer> {
   RecapPlaybackController get _playback => widget.keys.playback;
   late final List<RecapScriptScene> _scenes =
-      RecapSceneRegistry.build(widget.story, widget.art);
+      RecapSceneRegistry.build(widget.story, widget.art,
+          startChapter: widget.startChapter);
 
   @override
   void initState() {
@@ -77,6 +77,14 @@ class _RecapPlayerState extends State<RecapPlayer> {
       _scenes[_playback.index].spec.ending == RecapEnding.card;
 
   bool _sharing = false;
+
+  void _watchAgain() {
+    // By the end of a full watch the shell holds everything again.
+    for (final scene in _scenes) {
+      scene.ending?.fromIndex = false;
+    }
+    _playback.jumpTo(0);
+  }
 
   Future<void> _share() async {
     final view = _scenes[_playback.index].ending;
@@ -153,11 +161,13 @@ class _RecapPlayerState extends State<RecapPlayer> {
               builder: (context, _) {
                 final height = size.height / scale;
                 return Stack(children: [
-                  if (_onCard && _playback.time >= RecapTimings.cardReady) ...[
+                  if (_onCard &&
+                      _playback.time >=
+                          _scenes[_playback.index].ending!.actionsAt) ...[
                     _action(RecapEndingView.shareButton(height), scale,
                         RecapStrings.share, _share),
                     _action(RecapEndingView.watchLink(height), scale,
-                        RecapStrings.watchAgain, () => _playback.jumpTo(0)),
+                        RecapStrings.watchAgain, _watchAgain),
                   ],
                 ]);
               },
