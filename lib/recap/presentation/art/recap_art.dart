@@ -13,6 +13,8 @@ enum RecapPose {
   wave('wave'),
   laugh('laugh'),
   thinking('thinking'),
+  back('back'),
+  backQuarter('back_quarter'),
   worried('worried'),
   cheer('cheer'),
   frontQuarter('front_quarter'),

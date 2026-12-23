@@ -113,8 +113,9 @@ class RecapStage {
     // The sun drifts from one season's place to the next.
     final winter = world.share(RecapSeason.winter);
     final open = world.share(RecapSeason.openSky);
-    vector(canvas, 'open_sun',
-        const Rect.fromLTWH(274, 54, 52, 52), open);
+    if (world.dawn == null) {
+      vector(canvas, 'open_sun', const Rect.fromLTWH(274, 54, 52, 52), open);
+    }
     vector(canvas, 'winter_sun',
         const Rect.fromLTWH(274, 54, 52, 52), winter);
 
@@ -134,7 +135,7 @@ class RecapStage {
     for (final season in RecapSeason.values) {
       if (season.isGolden) golden += world.share(season);
     }
-    if (golden > 0) {
+    if (golden > 0 && world.dawn == null) {
       vector(canvas, 'golden_cloud', const Rect.fromLTWH(30, 62, 96, 21),
           golden);
       final low = feetY - 20 - RecapDimens.sun.height * 0.7;
@@ -147,6 +148,7 @@ class RecapStage {
     }
 
     _nightSky(canvas);
+    _sunrise(canvas, feetY);
 
     // The earlier land stays solid underneath while the next fades over it.
     final layers = [
@@ -175,6 +177,16 @@ class RecapStage {
             world.share(season) * clear);
       }
     }
+  }
+
+  /// One sun comes up from the land to its place in the open sky.
+  void _sunrise(Canvas canvas, double feetY) {
+    final dawn = world.dawn;
+    if (dawn == null || dawn <= 0) return;
+    final up = Curves.easeInOut.transform(dawn);
+    final low = feetY - 40;
+    vector(canvas, 'open_sun',
+        Rect.fromLTWH(274, low + (54 - low) * up, 52, 52));
   }
 
   static const List<Offset> _firstStars = [

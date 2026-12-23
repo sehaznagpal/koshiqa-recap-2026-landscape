@@ -1,13 +1,18 @@
 import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
+import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_story_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_playback_controller.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_ending_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene_registry.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script_scene.dart';
 import 'package:koshiqa/recap/presentation/widgets/recap_stage_painter.dart';
 
@@ -19,12 +24,14 @@ class RecapPlayer extends StatefulWidget {
     required this.art,
     required this.keys,
     this.startChapter,
+    required this.onShare,
   });
 
   final RecapStoryEntity story;
   final RecapArt art;
   final RecapKeys keys;
   final int? startChapter;
+  final ValueChanged<Uint8List> onShare;
 
   @override
   State<RecapPlayer> createState() => _RecapPlayerState();
@@ -60,10 +67,42 @@ class _RecapPlayerState extends State<RecapPlayer> {
     widget.keys.walking = false;
     for (final scene in _scenes) {
       scene.dispose();
+      scene.ending?.dispose();
     }
     _scenes.first.hud.dispose();
     super.dispose();
   }
+
+  bool get _onCard =>
+      _scenes[_playback.index].spec.ending == RecapEnding.card;
+
+  bool _sharing = false;
+
+  Future<void> _share() async {
+    final view = _scenes[_playback.index].ending;
+    if (_sharing || view == null) return;
+    _sharing = true;
+    widget.keys.cue(RecapKey.a);
+    final image = await view.export();
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    _sharing = false;
+    if (bytes != null && mounted) widget.onShare(bytes.buffer.asUint8List());
+  }
+
+  Widget _action(Rect rect, double scale, String label, VoidCallback onTap) =>
+      Positioned.fromRect(
+        rect: Rect.fromLTRB(rect.left * scale, rect.top * scale,
+            rect.right * scale, rect.bottom * scale),
+        child: Semantics(
+          button: true,
+          label: label,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +116,10 @@ class _RecapPlayerState extends State<RecapPlayer> {
       final scale = size.width / RecapDimens.designWidth;
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => widget.keys.press(RecapKey.right),
+        // The card waits for the user; a stray tap does nothing there.
+        onTap: () {
+          if (!_onCard) widget.keys.press(RecapKey.right);
+        },
         onLongPressStart: (_) => _playback.pause(),
         onLongPressEnd: (_) => _playback.resume(),
         child: Stack(children: [
@@ -102,6 +144,22 @@ class _RecapPlayerState extends State<RecapPlayer> {
                     ),
                   ),
                 );
+              },
+            ),
+          ),
+          Positioned.fill(
+            child: ListenableBuilder(
+              listenable: _playback,
+              builder: (context, _) {
+                final height = size.height / scale;
+                return Stack(children: [
+                  if (_onCard && _playback.time >= RecapTimings.cardReady) ...[
+                    _action(RecapEndingView.shareButton(height), scale,
+                        RecapStrings.share, _share),
+                    _action(RecapEndingView.watchLink(height), scale,
+                        RecapStrings.watchAgain, () => _playback.jumpTo(0)),
+                  ],
+                ]);
               },
             ),
           ),

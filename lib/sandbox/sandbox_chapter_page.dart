@@ -8,6 +8,8 @@ import 'package:koshiqa/recap/presentation/screens/recap_screen.dart';
 import 'package:koshiqa/recap/presentation/widgets/recap_console_layout.dart';
 import 'package:koshiqa/sandbox/sandbox_art.dart';
 import 'package:koshiqa/sandbox/sandbox_chapters.dart';
+import 'package:koshiqa/sandbox/sandbox_download_stub.dart'
+    if (dart.library.js_interop) 'package:koshiqa/sandbox/sandbox_download_web.dart';
 import 'package:koshiqa/sandbox/sandbox_index.dart';
 import 'package:koshiqa/sandbox/sandbox_scene_painter.dart';
 
@@ -89,7 +91,7 @@ class _SandboxChapterPageState extends State<SandboxChapterPage> {
           key: ValueKey(_playback),
           playback: _playback,
           startChapter: widget.chapter?.number,
-          onShare: (bytes) => debugPrint('share: ${bytes.length} bytes'),
+          onShare: sandboxDownload,
         ),
         if (art != null)
           Positioned.fromRect(

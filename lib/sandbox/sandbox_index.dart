@@ -23,6 +23,9 @@ final RouteObserver<ModalRoute<void>> sandboxRoutes =
 /// The chapter last on screen, so the index knows which tile to shrink into.
 int? sandboxLastChapter;
 
+/// Items stay inside the shorter tiles.
+const double sandboxTileArt = 40;
+
 const String _title = 'RECAP 2026';
 const String _subtitle = 'Pick a chapter';
 const String _playAll = 'PLAY ALL';
@@ -138,7 +141,9 @@ class _SandboxIndexState extends State<SandboxIndex>
         final tilesTop = body + 52;
         final buttonTop = height - 44 - 66;
         const gap = 8.0;
-        final tile = min(80.0, (buttonTop - 10 - tilesTop - gap * 5) / 6);
+        final count = sandboxChapters.length;
+        final tile =
+            min(80.0, (buttonTop - 10 - tilesTop - gap * (count - 1)) / count);
         Rect slot(int i) => Rect.fromLTWH(
             16, tilesTop + i * (tile + gap), width - 32, tile);
         return FittedBox(
@@ -245,8 +250,8 @@ class _SandboxIndexState extends State<SandboxIndex>
                   offset: Offset(0, sin(clock * 2 + i) * 3), child: child),
               child: RawImage(
                   image: art.item(chapter.item),
-                  width: 46,
-                  height: 46,
+                  width: min(46, sandboxTileArt),
+                  height: min(46, sandboxTileArt),
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.none),
             ),

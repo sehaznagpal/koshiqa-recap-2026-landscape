@@ -32,6 +32,8 @@ const List<SandboxChapter> sandboxChapters = [
   SandboxChapter(4, 'Side stuff', '/side-stuff', SandboxScene.lilac, 'clock'),
   SandboxChapter(5, 'Community', '/community', SandboxScene.dusk, 'torch'),
   SandboxChapter(6, 'Koshiqa', '/koshiqa', SandboxScene.midnight, 'shell'),
+  SandboxChapter(
+      7, 'Share card', '/share-card', SandboxScene.openSky, 'crown'),
 ];
 
 /// The scripted screens of chapter [number], as (first, one past the last), or

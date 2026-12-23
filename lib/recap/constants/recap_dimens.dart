@@ -73,6 +73,10 @@ abstract final class RecapDimens {
 
   static const int lanternCount = 48;
 
+  /// The shared image, and the room kept under it for its actions.
+  static const Size card = Size(1080, 1920);
+  static const double cardActions = 122;
+
   /// How tall new trees are: short of his head.
   static const double treeHeight = 62;
 }

@@ -55,6 +55,9 @@ class RecapWorld {
   /// How many fireflies are out.
   double fireflies = 0;
 
+  /// Set while the ending's sun comes up, 0 to 1.
+  double? dawn;
+
   /// How long Torty has been standing.
   double still = 10;
 
@@ -77,6 +80,7 @@ class RecapWorld {
     _mix = 1;
     sink = 0;
     fireflies = 0;
+    dawn = null;
   }
 
   void advance(double dt,

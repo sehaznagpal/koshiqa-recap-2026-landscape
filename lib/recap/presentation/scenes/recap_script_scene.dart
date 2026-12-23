@@ -2,6 +2,7 @@ import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
+import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
@@ -10,6 +11,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_block_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_climb_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_crowd_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_ending_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hud.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
@@ -18,13 +20,23 @@ import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 /// Draws any entry of the script over the shared world.
 class RecapScriptScene extends RecapScene {
   RecapScriptScene(this.spec, this.stage, this.hud,
-      {required this.carried,
+      {required this.data,
+      required this.found,
+      required this.carried,
       required this.segment,
       required this.segments});
 
   final RecapScreenSpec spec;
   final RecapStage stage;
   final RecapHud hud;
+
+  final RecapDataEntity data;
+
+  /// Every item the story finds.
+  final List<RecapItem> found;
+
+  late final RecapEndingView? ending =
+      spec.ending == null ? null : RecapEndingView(stage, found, data);
 
   /// Items already in the shell.
   final int carried;
@@ -34,7 +46,7 @@ class RecapScriptScene extends RecapScene {
 
   /// A chapter's last screen sees Torty off; later chapters see him in.
   bool get _ends => segment == segments - 1 && spec.walkOff;
-  bool get _begins => segment == 0 && spec.chapter > 0;
+  bool get _begins => segment == 0 && spec.chapter > 0 && spec.walkIn;
 
   List<RecapBlockView> _blocks = const [];
   List<RecapDialog> _dialogs = const [];
@@ -52,8 +64,10 @@ class RecapScriptScene extends RecapScene {
   RecapTimeline get timeline => RecapTimeline(
         intro: spec.duration,
         hold: 0,
-        outro: RecapTimings.textLeave +
-            (_ends
+        outro: spec.ending == RecapEnding.card
+            ? 0
+            : RecapTimings.textLeave +
+                (_ends
                 ? RecapTimings.walkOff
                 : spec.tail ?? RecapTimings.quiet),
       );
@@ -102,6 +116,9 @@ class RecapScriptScene extends RecapScene {
       blend: spec.blend,
       glimmer: spec.glimmer,
     );
+    final dawn = spec.dawn;
+    stage.world.dawn =
+        dawn == null ? null : recapSpan(time, dawn.$1, dawn.$2);
     keys.walking = stage.world.speed > 0 || _shift(time, leaveAt) != 0;
     if (time < _previous) _previous = 0;
     bool crossed(double? at) =>
@@ -147,6 +164,11 @@ class RecapScriptScene extends RecapScene {
     final item = _item;
     final moment = spec.moment;
 
+    if (spec.ending == RecapEnding.card) {
+      _paintCard(canvas, t, height);
+      return;
+    }
+
     final climb = _climb;
     if (climb == null) {
       stage.paint(canvas, height);
@@ -164,7 +186,12 @@ class RecapScriptScene extends RecapScene {
     }
     final shift = _shift(t, leaveAt);
     if (climb == null) {
-      stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
+      stage.torty(
+          canvas,
+          height,
+          shift != 0
+              ? _stride(shift)
+              : (ending?.turning(t) ?? _pose(t)),
           lift: shift != 0 ? 0 : _bob(t) + (item?.dip(t) ?? 0),
           shift: shift);
     } else {
@@ -178,19 +205,33 @@ class RecapScriptScene extends RecapScene {
       dialog.paint(canvas, t, height, leaveAt);
     }
 
-    final found = moment != null && t >= moment.land;
+    final arrived = moment != null && t >= moment.land;
     hud.paint(
       canvas,
       segment: segment,
       segments: segments,
       fill: (t / leaveAt).clamp(0.0, 1.0),
-      count: carried + (found ? 1 : 0),
+      count: ending?.inShell(t) ?? carried + (arrived ? 1 : 0),
       pulse: moment == null
           ? 0
           : recapSpan(
               t, moment.land, moment.land + RecapTimings.shellPulse),
     );
     item?.paintItem(canvas, t, height, hud.shellCentre(carried), leaveAt);
+    ending?.paintUnpack(canvas, t, height);
+  }
+
+  /// The share card forms over the sky: no top bar, just the X.
+  void _paintCard(Canvas canvas, double t, double height) {
+    final view = ending!;
+    stage.paint(canvas, height);
+    final rect = view.cardRect(height);
+    canvas.save();
+    canvas.translate(rect.left, rect.top);
+    canvas.scale(rect.width / RecapDimens.card.width);
+    view.paintCard(canvas, t: t, height: height);
+    canvas.restore();
+    view.paintActions(canvas, t, height);
   }
 
   /// The walk frame for ground covered beyond the world's own.

@@ -123,6 +123,36 @@ abstract final class RecapStrings {
   static const String planted = 'And planted';
   static const String treesWord = 'trees.';
 
+  static const String yours =
+      "That's everything you left behind. Here, they're yours.";
+  static const String sameTime = 'Best walk I\'ve had. Same time next year?';
+  static const String titleLine = 'RECAP 2026';
+  static String cardOwner(String name) => "${name.toUpperCase()}'S";
+  static const Map<String, String> cardNames = {
+    'trophy': 'TROPHY',
+    'star': 'STAR',
+    'boomerang': 'BOOMERANG',
+    'crown': 'CROWN',
+    'bolt': 'LIGHTNING BOLT',
+    'flame': 'FLAME',
+    'bandage': 'BANDAGE',
+    'clock': 'ALARM CLOCK',
+    'bingo': 'BINGO CARD',
+    'gloves': 'BOXING GLOVES',
+    'whistle': "TORTY'S WHISTLE",
+    'backpack': 'BACKPACK',
+    'torch': 'TORCH',
+    'seed': 'SEED',
+  };
+  static String streakDaysShort(int days) => '$days day streak';
+  static String stateShort(int place) => '#$place in Telangana';
+  static String matchesShort(int won) => '$won matches won';
+  static String cardSteps(String steps) => '$steps steps';
+  static String cardDays(int days) => '$days days';
+  static const String brand = 'Koshiqa';
+  static const String share = 'SHARE MY 2026';
+  static const String watchAgain = 'Watch again';
+
   static const String keyLeft = 'Previous scene';
   static const String keyRight = 'Next scene';
   static const String keyUp = 'Up';

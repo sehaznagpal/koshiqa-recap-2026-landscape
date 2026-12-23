@@ -21,6 +21,8 @@ dependencies:
   dio: ^5.4.0
   equatable: ^2.0.5
   audioplayers: ^6.7.1
+  # Sandbox only: downloading the share card. Never import in lib/recap/.
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_test:

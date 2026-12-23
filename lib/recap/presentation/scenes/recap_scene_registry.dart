@@ -17,12 +17,18 @@ abstract final class RecapSceneRegistry {
     final script = recapScript(story.data);
     final scenes = <RecapScriptScene>[];
     var carried = 0;
+    final found = [
+      for (final spec in script)
+        if (spec.moment case final moment?) moment.item,
+    ];
     for (var i = 0; i < script.length; i++) {
       final spec = script[i];
       // Each chapter has its own segments, one per screen.
       bool own(int j) => script[j].chapter == spec.chapter;
       final all = [for (var j = 0; j < script.length; j++) if (own(j)) j];
       scenes.add(RecapScriptScene(spec, stage, hud,
+          data: story.data,
+          found: found,
           carried: carried,
           segment: all.indexOf(i),
           segments: all.length));

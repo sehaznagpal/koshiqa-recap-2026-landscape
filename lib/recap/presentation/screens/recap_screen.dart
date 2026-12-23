@@ -77,6 +77,7 @@ class _RecapScreenState extends State<RecapScreen>
                     art: controller.art!,
                     keys: _keys,
                     startChapter: widget.startChapter,
+                    onShare: widget.onShare,
                   ),
                 RecapLoadState.empty =>
                   const RecapMessageView(message: RecapStrings.emptyTitle),

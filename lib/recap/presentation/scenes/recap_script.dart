@@ -190,6 +190,9 @@ class RecapCrowd {
   final double riseAt;
 }
 
+/// The two screens after the last chapter's story.
+enum RecapEnding { unpack, card }
+
 /// One screen. Later chapters only add entries to [recapScript].
 class RecapScreenSpec {
   const RecapScreenSpec({
@@ -208,7 +211,18 @@ class RecapScreenSpec {
     this.glimmer = 0,
     this.walkOff = true,
     this.tail,
+    this.ending,
+    this.dawn,
+    this.walkIn = true,
   });
+
+  final RecapEnding? ending;
+
+  /// (from, to) as the sun comes up.
+  final (double, double)? dawn;
+
+  /// Whether he walks in when this one begins a chapter.
+  final bool walkIn;
 
   final RecapCrowd? crowd;
 
@@ -376,6 +390,56 @@ List<RecapScreenSpec> recapScript(RecapDataEntity data) {
     ..._sideStuff(data),
     ..._community(data),
     ..._koshiqa(data, number),
+    ..._ending(data),
+  ];
+}
+
+/// Morning again: everything comes out of the shell and onto the card.
+List<RecapScreenSpec> _ending(RecapDataEntity data) {
+  final (yours, yoursEnd) = recapSequence(
+      const [RecapBeat.talk(RecapStrings.yours)],
+      from: 5);
+  // He has turned back by the time he says goodbye.
+  final emptied = RecapTimings.popFrom +
+      RecapItem.values.length * RecapTimings.popStagger +
+      RecapTimings.popFlight;
+  final (bye, byeEnd) = recapSequence(
+      const [RecapBeat.talk(RecapStrings.sameTime)],
+      from: emptied + 0.6);
+  const sky = [(0.0, RecapSeason.openSky)];
+  const risen = (-1.0, 0.0);
+
+  return [
+    RecapScreenSpec(
+      chapter: 6,
+      duration: yoursEnd,
+      seasons: const [
+        (0, RecapSeason.midnight),
+        (0.6, RecapSeason.golden),
+        (2.8, RecapSeason.openSky),
+      ],
+      blend: 2,
+      dawn: const (0.8, 4.8),
+      walkIn: false,
+      cues: yours,
+    ),
+    RecapScreenSpec(
+      chapter: 6,
+      duration: byeEnd,
+      seasons: sky,
+      dawn: risen,
+      cues: bye,
+      ending: RecapEnding.unpack,
+    ),
+    const RecapScreenSpec(
+      chapter: 6,
+      duration: RecapTimings.forever,
+      seasons: sky,
+      dawn: risen,
+      walkOff: false,
+      tail: 0,
+      ending: RecapEnding.card,
+    ),
   ];
 }
 
