@@ -60,6 +60,7 @@ abstract final class RecapTimings {
   static const double toot = 0.7;
   static const double climbLift = 0.5;
 
+  static const double firstLight = 0.5;
   static const double joinStagger = 0.2;
   static const double treeGrow = 0.9;
 

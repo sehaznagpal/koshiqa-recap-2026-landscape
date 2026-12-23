@@ -58,12 +58,9 @@ Future<ui.Image> recapSvg(String asset, {double density = 3}) async {
 class RecapArt {
   const RecapArt(
       {required this.torty,
-      required this.walkers,
       required this.vector,
       required this.items});
 
-  /// The others' walk frames, drawn without an outline.
-  final List<ui.Image> walkers;
 
   final List<ui.Image> torty;
   final Map<String, ui.Image> vector;
@@ -90,9 +87,6 @@ class RecapArt {
       torty: [
         for (final pose in RecapPose.values)
           await recapImage(RecapAssets.torty(pose.file)),
-      ],
-      walkers: [
-        for (var i = 0; i < 8; i++) await recapImage(RecapAssets.walker(i)),
       ],
       vector: {
         for (final name in _vectors)

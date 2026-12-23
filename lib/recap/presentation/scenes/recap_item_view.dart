@@ -20,7 +20,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 /// The new item moment: how the item arrives, the panel that opens behind it
 /// and its flight into the shell.
 class RecapItemView {
-  RecapItemView(this.moment, this.stage, double textScale, {this.climb, this.ahead = 0})
+  RecapItemView(this.moment, this.stage, double textScale, {this.climb})
       : _tag = RecapTextImage(RecapStrings.newItem, RecapTextStyles.tag),
         _name = RecapOdometer(moment.name, RecapTextStyles.number,
             maxWidth: _textWidth - 10),
@@ -35,13 +35,10 @@ class RecapItemView {
   /// Set on the cloud bars, where he and the item are elsewhere.
   final RecapClimbView? climb;
 
-  /// How far ahead of his usual place he is.
-  final double ahead;
-
   /// His middle and the top of his head.
   (double, double) _torty(double height) =>
       climb?.anchor(height) ??
-      (RecapDimens.tortyLeft + 48 + ahead, RecapStage.headTop(height));
+      (RecapDimens.tortyLeft + 48, RecapStage.headTop(height));
   final RecapTextImage _tag;
   final RecapOdometer _name;
   final RecapWords _stat, _message;
@@ -361,7 +358,7 @@ class RecapItemView {
         // Lies on the land, nearing as he walks, until he picks it up.
         final near = recapSpan(t, 0, moment.notice);
         final ground =
-            Offset(330 - 176 * near + ahead, feet - found / 2 + 2);
+            Offset(330 - 176 * near, feet - found / 2 + 2);
         return (Offset.lerp(ground, overhead, _held(t))!, found, 0);
       case RecapArrival.torch:
         final ground = Offset(_torchX(t), feet - found / 2 + 2);

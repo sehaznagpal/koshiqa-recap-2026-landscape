@@ -1,4 +1,3 @@
-import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
@@ -136,8 +135,7 @@ class RecapScriptScene extends RecapScene {
     ];
     if (spec.moment case final moment?) {
       _item =
-          RecapItemView(moment, stage, textScale,
-          climb: _climb, ahead: spec.ahead.first.$2);
+          RecapItemView(moment, stage, textScale, climb: _climb);
     }
   }
 
@@ -169,7 +167,7 @@ class RecapScriptScene extends RecapScene {
     if (climb == null) {
       stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
           lift: shift != 0 ? 0 : _bob(t) + (item?.dip(t) ?? 0),
-          shift: shift + _ahead(t));
+          shift: shift);
     } else {
       climb.paintTorty(canvas, t, height, pose: item?.pose(t), shift: shift);
     }
@@ -194,16 +192,6 @@ class RecapScriptScene extends RecapScene {
               t, moment.land, moment.land + RecapTimings.shellPulse),
     );
     item?.paintItem(canvas, t, height, hud.shellCentre(carried), leaveAt);
-  }
-
-  /// He eases to each new place ahead over a second or so.
-  double _ahead(double t) {
-    var value = spec.ahead.first.$2;
-    for (final (from, next) in spec.ahead.skip(1)) {
-      value += (next - value) *
-          Curves.easeInOut.transform(recapSpan(t, from, from + 1.2));
-    }
-    return value;
   }
 
   /// The walk frame for ground covered beyond the world's own.

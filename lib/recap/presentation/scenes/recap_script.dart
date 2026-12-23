@@ -1,7 +1,6 @@
 import 'package:flutter/painting.dart';
 import 'package:intl/intl.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
-import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
@@ -177,9 +176,9 @@ class RecapClimb {
   final List<(double, RecapKey)> keys;
 }
 
-enum RecapCrowdKind { join, followers, grove, multitude, forest }
+enum RecapCrowdKind { join, trio, grove, lanterns, forest }
 
-/// Who else is on the land, from [from] on.
+/// What keeps him company, from [from] on.
 class RecapCrowd {
   const RecapCrowd(this.kind, {this.from = 0, this.growAt = 0});
   final RecapCrowdKind kind;
@@ -201,7 +200,6 @@ class RecapScreenSpec {
     this.moment,
     this.climb,
     this.crowd,
-    this.ahead = const [(0, 0)],
     this.glimmer = 0,
     this.starsAt,
     this.walkOff = true,
@@ -209,9 +207,6 @@ class RecapScreenSpec {
   });
 
   final RecapCrowd? crowd;
-
-  /// (from, how far ahead of his usual place he walks).
-  final List<(double, double)> ahead;
 
   /// How many fireflies are out, 0 to 1.
   final double glimmer;
@@ -267,7 +262,6 @@ RecapScreenSpec _find(
   List<RecapBeat> before = const [],
   String? talk,
   RecapCrowd? crowd,
-  List<(double, double)> ahead = const [(0, 0)],
   double glimmer = 0,
   double blend = RecapTimings.themeBlend,
   double linger = 0,
@@ -281,7 +275,6 @@ RecapScreenSpec _find(
     chapter: chapter,
     duration: (talk == null ? moment.end : end) + linger,
     crowd: crowd,
-    ahead: ahead,
     glimmer: glimmer,
     blend: blend,
     seasons: seasons,
@@ -438,8 +431,7 @@ List<RecapScreenSpec> _community(RecapDataEntity data) {
       seasons: const [(0, RecapSeason.dusk)],
       blend: 5,
       glimmer: 0.6,
-      crowd: RecapCrowd(RecapCrowdKind.followers, from: lit),
-      ahead: [(0, 0), (lit, RecapDimens.leadOn)],
+      crowd: RecapCrowd(RecapCrowdKind.trio, from: lit),
       linger: 2.2,
     ),
     // The seed
@@ -449,7 +441,6 @@ List<RecapScreenSpec> _community(RecapDataEntity data) {
       seasons: const [(0, RecapSeason.dusk)],
       glimmer: 1,
       crowd: RecapCrowd(RecapCrowdKind.grove, from: -2, growAt: grow),
-      ahead: const [(0, RecapDimens.leadOn)],
       linger: 3.2,
     ),
   ];
@@ -499,7 +490,7 @@ List<RecapScreenSpec> _koshiqa(RecapDataEntity data, NumberFormat number) {
       starsAt: 0,
       glimmer: 0.3,
       cues: steps,
-      crowd: const RecapCrowd(RecapCrowdKind.multitude),
+      crowd: const RecapCrowd(RecapCrowdKind.lanterns),
     ),
     // Held a second longer, then everyone walks on.
     RecapScreenSpec(
