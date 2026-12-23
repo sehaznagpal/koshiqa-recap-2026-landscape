@@ -19,6 +19,9 @@ class RecapModel {
 
     return RecapModel(
       entity: RecapDataEntity(
+        userName: _string(data['userName']) ?? '',
+        streakDays: _int(data['streakDays']),
+        streakRank: _int(data['streakRank']),
         totalSteps: _int(data['totalSteps']),
         activeDays: _int(data['activeDays']),
         dailySteps: daily is List ? daily.map(_int).toList() : const [],

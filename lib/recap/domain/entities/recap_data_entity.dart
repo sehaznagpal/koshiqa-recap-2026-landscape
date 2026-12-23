@@ -35,7 +35,15 @@ class RecapDataEntity {
     required this.dailySteps,
     required this.bestDay,
     required this.stickers,
+    this.userName = '',
+    this.streakDays = 0,
+    this.streakRank = 0,
   });
+
+  final String userName;
+
+  /// Longest run of active days, and its place on the streak board.
+  final int streakDays, streakRank;
 
   final int totalSteps;
   final int activeDays;

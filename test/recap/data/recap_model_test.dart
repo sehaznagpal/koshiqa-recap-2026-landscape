@@ -6,11 +6,11 @@ void main() {
   test('parses the sample response', () {
     final data =
         RecapModel.fromJson(recapMockJson(recapTypicalStickers)).toEntity();
-    expect(data.totalSteps, 2480312);
+    expect(data.totalSteps, 4312480);
     expect(data.dailySteps, hasLength(355));
-    expect(data.dailySteps.where((d) => d > 0), hasLength(244));
-    expect(data.dailySteps.reduce((a, b) => a + b), 2480312);
-    expect(data.bestDay!.steps, 28540);
+    expect(data.dailySteps.where((d) => d > 0), hasLength(331));
+    expect(data.dailySteps.reduce((a, b) => a + b), 4312480);
+    expect(data.bestDay!.steps, 31240);
     expect(data.stickers, hasLength(4));
   });
 

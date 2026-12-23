@@ -18,6 +18,8 @@ abstract final class RecapConsoleDimens {
   static const (double, double) lowerSide = (440, 640);
   static const (double, double) chinBand = (760, 762);
 
+  static const Rect pillLeft = Rect.fromLTWH(160, 788, 30, 14);
+  static const Rect pillRight = Rect.fromLTWH(200, 788, 30, 14);
   static const Rect dpad = Rect.fromLTWH(32, 732, 76, 80);
   static const Rect buttonA = Rect.fromLTWH(316, 730, 44, 48);
   static const Rect buttonB = Rect.fromLTWH(268, 752, 44, 48);

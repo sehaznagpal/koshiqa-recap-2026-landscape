@@ -1,0 +1,273 @@
+import 'dart:math';
+
+import 'package:flutter/animation.dart';
+import 'package:flutter/painting.dart';
+import 'package:koshiqa/recap/constants/recap_colors.dart';
+import 'package:koshiqa/recap/constants/recap_dimens.dart';
+import 'package:koshiqa/recap/constants/recap_text_styles.dart';
+import 'package:koshiqa/recap/constants/recap_timings.dart';
+import 'package:koshiqa/recap/presentation/art/recap_art.dart';
+import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
+import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
+import 'package:koshiqa/recap/presentation/motion/recap_odometer.dart';
+import 'package:koshiqa/recap/presentation/motion/recap_text_image.dart';
+import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_hud.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
+
+/// Draws any entry of the script over the shared world.
+class RecapScriptScene extends RecapScene {
+  RecapScriptScene(this.spec, this.stage, this.hud, {required this.isLast});
+
+  final RecapScreenSpec spec;
+  final RecapStage stage;
+  final RecapHud hud;
+  final bool isLast;
+
+  List<RecapWords> _copy = const [];
+  List<RecapOdometer> _headers = const [];
+  List<RecapDialog> _dialogs = const [];
+  RecapTextImage? _label;
+  double _textScale = 0;
+  double _previous = 0;
+
+  @override
+  RecapTimeline get timeline => RecapTimeline(
+        intro: spec.intro,
+        hold: spec.hold,
+        outro: isLast ? 0 : RecapTimings.textLeave,
+      );
+
+  @override
+  String get semanticsLabel => [
+        for (final dialog in spec.dialogs) dialog.text,
+        for (final copy in spec.copy) copy.text,
+        for (final header in spec.headers) '${header.text}${header.suffix}',
+      ].join(' ');
+
+  /// Moves the world and the console keys along with the screen.
+  void advance(double time, double dt, RecapKeys keys) {
+    stage.world.advance(
+      dt,
+      sky: RecapScreenSpec.at(spec.seasons, time),
+      falling: RecapScreenSpec.at(
+          spec.seasons, time + RecapTimings.weatherLead),
+      targetSpeed: RecapScreenSpec.at(spec.speeds, time),
+    );
+    keys.walking = stage.world.speed > 0;
+    if (time < _previous) _previous = 0;
+    for (final (at, key) in spec.cues) {
+      if (_previous < at && time >= at) keys.cue(key);
+    }
+    _previous = time;
+  }
+
+  void _prepare(double textScale) {
+    if (_textScale == textScale) return;
+    _textScale = textScale;
+    dispose();
+    _copy = [
+      for (final copy in spec.copy)
+        RecapWords(
+          copy.text,
+          copy.style == RecapCopyStyle.large
+              ? RecapTextStyles.bodyLarge
+              : RecapTextStyles.bodySmall,
+          maxWidth: RecapDimens.textWidth,
+          textScale: textScale,
+        ),
+    ];
+    _headers = [
+      for (final header in spec.headers)
+        RecapOdometer(
+          header.text,
+          header.big ? RecapTextStyles.title : RecapTextStyles.number,
+          suffix: header.suffix,
+          maxWidth: RecapDimens.headerWidth,
+        ),
+    ];
+    _dialogs = [
+      for (final dialog in spec.dialogs) RecapDialog(dialog, stage, textScale),
+    ];
+    if (spec.button case (final label, _)?) {
+      _label = RecapTextImage(label, RecapTextStyles.button);
+    }
+  }
+
+  @override
+  void paint(Canvas canvas, RecapFrame frame) {
+    _prepare(frame.textScale);
+    final t = frame.time;
+    final height = frame.height;
+    final theme = stage.world.theme;
+    final exitAt = frame.leaveAt;
+    const centre = RecapDimens.designWidth / 2;
+
+    stage.paint(canvas, height);
+    stage.torty(canvas, height, _pose(t), lift: _lift(t));
+    stage.weather(canvas, height);
+
+    for (var i = 0; i < _copy.length; i++) {
+      _copy[i].paint(canvas, t,
+          left: centre,
+          top: spec.copy[i].top,
+          at: spec.copy[i].at,
+          color: theme.ink,
+          exitAt: exitAt);
+    }
+    for (var i = 0; i < _headers.length; i++) {
+      final header = spec.headers[i];
+      _headers[i].paint(canvas, t,
+          centre: centre,
+          top: header.top,
+          at: header.at,
+          theme: theme,
+          value: _count(header, t),
+          exitAt: exitAt);
+    }
+    _paintButton(canvas, t, exitAt, theme);
+    for (final dialog in _dialogs) {
+      dialog.paint(canvas, t, height, exitAt);
+    }
+
+    final item = spec.item;
+    final found = item != null && t >= item.landAt;
+    hud.paint(
+      canvas,
+      chapter: spec.chapter,
+      fill: (t / ((exitAt ?? timeline.leaveAt) + timeline.outro))
+          .clamp(0.0, 1.0),
+      count: found ? 1 : 0,
+      pulse: item == null ? 0 : recapSpan(t, item.landAt, item.landAt + 0.45),
+    );
+    if (item != null) _paintItem(canvas, t, height, item);
+  }
+
+  double? _count(RecapHeader header, double t) {
+    final from = header.countFrom;
+    if (from == null) return null;
+    final target = double.parse(header.text.replaceAll(',', ''));
+    final progress = Curves.easeInOutCubic
+        .transform(recapSpan(t, header.countAt, header.countEnd));
+    return from + (target - from) * progress;
+  }
+
+  double _lift(double t) {
+    final at = spec.jumpAt;
+    if (at == null) return 0;
+    final p = recapSpan(t, at, at + RecapTimings.jump);
+    return sin(p * pi) * RecapDimens.jumpHeight;
+  }
+
+  RecapPose _pose(double t) {
+    final world = stage.world;
+    if (world.speed > 0) {
+      final stride = world.speed > RecapTimings.walkSpeed * 2
+          ? RecapDimens.sprintStride
+          : RecapDimens.stride;
+      return RecapPose
+          .values[RecapPose.walk0.index + (world.scroll ~/ stride) % 8];
+    }
+    if (world.still < RecapTimings.turnFrame) return RecapPose.side;
+    if (world.still < RecapTimings.turnFrame * 2) return RecapPose.frontQuarter;
+    final pose = spec.poses.isEmpty
+        ? RecapPose.happy
+        : RecapScreenSpec.at(spec.poses, t);
+    if (pose == RecapPose.wave) {
+      return (t / RecapTimings.waveFrame).floor().isEven
+          ? RecapPose.wave
+          : RecapPose.happy;
+    }
+    final blinking = world.clock % RecapTimings.blinkEvery < RecapTimings.blink;
+    return pose == RecapPose.happy && blinking ? RecapPose.blink : pose;
+  }
+
+  void _paintButton(
+      Canvas canvas, double t, double? exitAt, RecapTheme theme) {
+    final button = spec.button;
+    if (button == null) return;
+    final enter = recapEnter(t, button.$2);
+    final leave = recapLeave(t, exitAt);
+    final alpha = enter * (1 - leave);
+    if (alpha <= 0) return;
+    final press = spec.pressAt;
+    final down =
+        press != null && t >= press && t < press + RecapTimings.pressDown;
+    final left = (RecapDimens.designWidth - RecapDimens.button.width) / 2 -
+        leave * RecapTimings.textDrift;
+    final top =
+        RecapDimens.buttonTop + (1 - enter) * RecapTimings.wordRise;
+
+    void part(String name, Rect to, Color colour) {
+      final image = stage.art.vector[name]!;
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        to,
+        Paint()
+          ..filterQuality = FilterQuality.none
+          ..color = RecapColors.opaque.withValues(alpha: alpha)
+          ..colorFilter = ColorFilter.mode(colour, BlendMode.srcIn),
+      );
+    }
+
+    part('button_lip', Rect.fromLTWH(left, top + 48, 204, 12), theme.lip);
+    final sink = down ? 4.0 : 0.0;
+    part('button_ink', Rect.fromLTWH(left, top + sink, 204, 56), theme.ink);
+    final label = _label!;
+    label.paint(
+        canvas,
+        Offset(left + (204 - label.width) / 2,
+            top + sink + 27 - label.height / 2),
+        theme.label,
+        alpha);
+  }
+
+  void _paintItem(
+      Canvas canvas, double t, double height, RecapItemSpec item) {
+    if (t >= item.landAt) return;
+    const ground = 36.0;
+    final feet = RecapStage.feet(height);
+    // Waits ahead, arriving with the land just as he gets there.
+    final walking = recapSpan(t, 0, item.jumpAt - 0.1);
+    var centre = Offset(380 - 240 * walking, feet - ground / 2);
+    var size = ground;
+    final rise = Curves.easeInOutCubic
+        .transform(recapSpan(t, item.jumpAt + 0.4, item.jumpAt + 1.4));
+    if (rise > 0) {
+      const high = Offset(RecapDimens.designWidth / 2, 285);
+      centre = Offset.lerp(centre, high, rise)!;
+      size = ground + (120 - ground) * rise;
+    }
+    final fly = Curves.easeInCubic
+        .transform(recapSpan(t, item.flyAt, item.landAt));
+    if (fly > 0) {
+      final shell = hud.shellCentre(0);
+      centre = Offset.lerp(centre, shell, fly)! +
+          Offset(sin(fly * pi) * -60, 0);
+      size = size + (20 - size) * fly;
+    }
+    stage.image(canvas, stage.art.trophy,
+        Rect.fromCenter(center: centre, width: size, height: size));
+  }
+
+  @override
+  void dispose() {
+    for (final words in _copy) {
+      words.dispose();
+    }
+    for (final header in _headers) {
+      header.dispose();
+    }
+    for (final dialog in _dialogs) {
+      dialog.dispose();
+    }
+    _label?.dispose();
+    _label = null;
+    _copy = const [];
+    _headers = const [];
+    _dialogs = const [];
+  }
+}

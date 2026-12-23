@@ -1,41 +1,116 @@
 import 'package:flutter/material.dart';
 
+/// The colours of one Figma scene mode.
+class RecapTheme {
+  const RecapTheme({
+    required this.sky,
+    required this.ink,
+    required this.lip,
+    required this.label,
+    required this.dialog,
+    required this.header,
+    required this.headerDepth,
+    required this.headerShine,
+  });
+
+  final List<Color> sky;
+  final Color ink, lip, label, dialog, header, headerDepth, headerShine;
+
+  static RecapTheme lerp(RecapTheme a, RecapTheme b, double t) {
+    Color mix(Color x, Color y) => Color.lerp(x, y, t)!;
+    return RecapTheme(
+      sky: [for (var i = 0; i < a.sky.length; i++) mix(a.sky[i], b.sky[i])],
+      ink: mix(a.ink, b.ink),
+      lip: mix(a.lip, b.lip),
+      label: mix(a.label, b.label),
+      dialog: mix(a.dialog, b.dialog),
+      header: mix(a.header, b.header),
+      headerDepth: mix(a.headerDepth, b.headerDepth),
+      headerShine: mix(a.headerShine, b.headerShine),
+    );
+  }
+}
+
 abstract final class RecapColors {
-  static const List<Color> skyDay = [
-    Color(0xFF6CB2DB),
-    Color(0xFF7ABDE1),
-    Color(0xFF8CC9E8),
-    Color(0xFFA5D7EE),
-    Color(0xFFC0E4F3),
-  ];
-  static const List<Color> skyGolden = [
-    Color(0xFF9C8CD0),
-    Color(0xFFB794CC),
-    Color(0xFFD69DBC),
-    Color(0xFFF0AFA2),
-    Color(0xFFFBD0A0),
-  ];
-  static const List<double> skyStops = [0, 0.25, 0.5, 0.72, 0.9];
+  static const List<double> skyStops = [0, 0.28, 0.54, 0.78, 1];
 
-  static const Color landDay = Color(0xFF3F7D46);
-  static const Color landGolden = Color(0xFF5A2F5E);
+  static const RecapTheme openSky = RecapTheme(
+    sky: [
+      Color(0xFF6CB2DB),
+      Color(0xFF86C4E5),
+      Color(0xFFA0D3EC),
+      Color(0xFFB4DEF1),
+      Color(0xFFCBE9F5),
+    ],
+    ink: Color(0xFF55204F),
+    lip: Color(0xFFA986A8),
+    label: Color(0xFFFFFFFF),
+    dialog: Color(0xFFFFFFFF),
+    header: Color(0xFFDB3A2E),
+    headerDepth: Color(0xFF55204F),
+    headerShine: Color(0xFFF2694F),
+  );
+
+  static const RecapTheme monsoon = RecapTheme(
+    sky: [
+      Color(0xFF5C87A3),
+      Color(0xFF7DA3B6),
+      Color(0xFF9DBCC6),
+      Color(0xFFBAD1D2),
+      Color(0xFFD2E2DC),
+    ],
+    ink: Color(0xFF0C2230),
+    lip: Color(0xFF7F9CA8),
+    label: Color(0xFFEAF2F2),
+    dialog: Color(0xFFF0F7F7),
+    header: Color(0xFF0C2230),
+    headerDepth: Color(0xFF7F9CA8),
+    headerShine: Color(0xFF0C2230),
+  );
+
+  static const RecapTheme autumn = RecapTheme(
+    sky: [
+      Color(0xFF8FC0D6),
+      Color(0xFFB5D0D2),
+      Color(0xFFDDDCC4),
+      Color(0xFFF5DDAE),
+      Color(0xFFFBDCA0),
+    ],
+    ink: Color(0xFF6A2A1C),
+    lip: Color(0xFFC98A5E),
+    label: Color(0xFFFFE9C0),
+    dialog: Color(0xFFFFF6E0),
+    header: Color(0xFF6A2A1C),
+    headerDepth: Color(0xFFC98A5E),
+    headerShine: Color(0xFF6A2A1C),
+  );
+
+  static const RecapTheme winter = RecapTheme(
+    sky: [
+      Color(0xFF7C9FCC),
+      Color(0xFF93B3DA),
+      Color(0xFFA8C4E4),
+      Color(0xFFB9D1EB),
+      Color(0xFFC6DAF0),
+    ],
+    ink: Color(0xFF2A3A78),
+    lip: Color(0xFF93A6D0),
+    label: Color(0xFFFFFFFF),
+    dialog: Color(0xFFFFFFFF),
+    header: Color(0xFF2A3A78),
+    headerDepth: Color(0xFF93A6D0),
+    headerShine: Color(0xFF2A3A78),
+  );
+
   static const Color opaque = Color(0xFFFFFFFF);
-
-  static const Color titleFill = Color(0xFFDB3A2E);
-  static const Color titleDepth = Color(0xFF55204F);
-  static const Color ink = Color(0xFF340A80);
-
-  static const Color button = Color(0xFF340A80);
-  static const Color buttonEdge = Color(0xFF8E83DB);
-  static const Color buttonLabel = Color(0xFFCBC4F2);
-
   static const Color clear = Color(0x00000000);
   static const Color consoleOuter = Color(0xFF0E0F11);
   static const Color background = Color(0xFF6CB2DB);
-  static const Color progressTrack = Color(0x55FFFFFF);
-  static const Color progressFill = Color(0xFFFFFFFF);
-  static const Color chromeIcon = Color(0xFFFFFFFF);
-  static const Color chromeShadow = Color(0x66000000);
   static const Color shimmerBase = Color(0xFF8CC9E8);
   static const Color shimmerHighlight = Color(0xFFC0E4F3);
+
+  /// Still used by the loading and message views.
+  static const Color ink = Color(0xFF55204F);
+  static const Color button = Color(0xFF55204F);
+  static const Color buttonLabel = Color(0xFFFFFFFF);
 }

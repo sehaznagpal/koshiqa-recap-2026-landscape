@@ -7,11 +7,10 @@ import 'package:koshiqa/recap/presentation/controllers/recap_playback_controller
 enum RecapKey { left, right, up, down, a, b }
 
 class _Move {
-  _Move(this.key, this.from, {required this.auto});
+  _Move(this.key, this.from);
 
   final RecapKey key;
   final int from;
-  final bool auto;
   double age = 0;
 }
 
@@ -28,26 +27,38 @@ class RecapKeys extends ChangeNotifier {
   final RecapKeySound sound;
   final VoidCallback _haptic;
 
-  /// How golden the sky on screen is now. Set by the player.
-  double Function() skyNow = () => 0;
+  /// Moves the story's world along. Set by the player.
+  void Function(double seconds)? onTick;
+
+  bool _walking = false;
+
+  /// The right key stays lit while Torty walks.
+  set walking(bool value) {
+    if (_walking == value) return;
+    _walking = value;
+    notifyListeners();
+  }
 
   final Map<RecapKey, double> _held = {};
   _Move? _move;
-  int? _announced;
 
-  bool isDown(RecapKey key) => _held.containsKey(key);
+  bool isDown(RecapKey key) =>
+      _held.containsKey(key) || (_walking && key == RecapKey.right);
 
-  /// [auto] marks a press made by autoplay rather than a finger.
-  void press(RecapKey key, {bool auto = false}) {
+  /// Lights a key for something Torty does, without navigating.
+  void cue(RecapKey key) {
     _held[key] = 0;
-    sound.play(auto ? RecapTimings.autoVolume : 1);
-    if (!auto) _haptic();
+    sound.play(RecapTimings.autoVolume);
+    notifyListeners();
+  }
+
+  void press(RecapKey key) {
+    _held[key] = 0;
+    sound.play(1);
+    _haptic();
     final navigates = key == RecapKey.left || key == RecapKey.right;
-    // One move at a time, so a double press cannot skip a scene. A finger
-    // overrides autoplay.
-    if (navigates && (_move == null || (_move!.auto && !auto))) {
-      _move = _Move(key, playback.index, auto: auto);
-    }
+    // One move at a time, so a double press cannot skip a scene.
+    if (navigates) _move ??= _Move(key, playback.index);
     notifyListeners();
   }
 
@@ -55,7 +66,7 @@ class RecapKeys extends ChangeNotifier {
     playback.tick(seconds);
     _release(seconds);
     _advance(seconds);
-    _autoplay();
+    if (!playback.paused) onTick?.call(seconds * playback.speed);
   }
 
   void _release(double seconds) {
@@ -77,27 +88,7 @@ class RecapKeys extends ChangeNotifier {
     if (move.key == RecapKey.right) {
       playback.next();
     } else {
-      playback.previous(sky: skyNow());
-      _announced = null;
+      playback.previous();
     }
-  }
-
-  /// Presses the right key just before the story moves forward by itself.
-  void _autoplay() {
-    final timeline = playback.timeline;
-    if (timeline == null) return;
-    final due = timeline.leaveAt - RecapTimings.keyNavigate * playback.speed;
-    if (playback.time < due) {
-      if (_announced == playback.index) _announced = null;
-      return;
-    }
-    if (playback.paused ||
-        playback.isLast ||
-        playback.time >= timeline.leaveAt ||
-        _announced == playback.index) {
-      return;
-    }
-    _announced = playback.index;
-    press(RecapKey.right, auto: true);
   }
 }

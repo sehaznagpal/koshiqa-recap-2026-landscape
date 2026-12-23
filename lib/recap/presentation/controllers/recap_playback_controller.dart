@@ -1,6 +1,4 @@
-import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
-import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 
 /// Owns the one clock of the scene on screen.
@@ -8,11 +6,9 @@ class RecapPlaybackController extends ChangeNotifier {
   List<RecapTimeline> _timelines = const [];
   int _index = 0;
   double _time = 0;
+  double? _leftAt;
   bool _paused = false;
   double _speed = 1;
-  double _drift = 0;
-  double _skyFrom = 0;
-  double _sinceBack = 0;
 
   int get index => _index;
   double get time => _time;
@@ -23,42 +19,30 @@ class RecapPlaybackController extends ChangeNotifier {
 
   RecapTimeline? get timeline => _timelines.isEmpty ? null : _timelines[_index];
 
+  /// When this scene's text starts to leave; earlier than planned if skipped.
+  double get leaveAt => _leftAt ?? timeline?.leaveAt ?? 0;
+  double get _total => leaveAt + (timeline?.outro ?? 0);
+
   double get progress {
     final current = timeline;
-    return current == null ? 0 : (_time / current.total).clamp(0.0, 1.0);
+    return current == null ? 0 : (_time / _total).clamp(0.0, 1.0);
   }
-
-  double get worldTime {
-    var sum = _time + _drift;
-    for (var i = 0; i < _index; i++) {
-      sum += _timelines[i].total;
-    }
-    return sum;
-  }
-
-  /// Golden light still fading out after going back.
-  double get carriedSky =>
-      _skyFrom *
-      (1 -
-          Curves.easeInOut.transform(
-              (_sinceBack / RecapTimings.skyReturn).clamp(0.0, 1.0)));
 
   void attach(List<RecapTimeline> timelines) {
     _timelines = timelines;
     _index = 0;
     _time = 0;
+    _leftAt = null;
     _paused = false;
-    _drift = 0;
-    _skyFrom = 0;
   }
 
   void tick(double seconds) {
     final current = timeline;
     if (current == null || _paused) return;
     _time += seconds * _speed;
-    _sinceBack += seconds * _speed;
-    if (_time >= current.total && !isLast) {
-      _time -= current.total;
+    if (_time >= _total && !isLast) {
+      _time -= _total;
+      _leftAt = null;
       _index++;
     }
     notifyListeners();
@@ -71,32 +55,22 @@ class RecapPlaybackController extends ChangeNotifier {
     if (current == null || isLast) return;
     if (current.outro <= 0) {
       jumpTo(_index + 1);
-    } else if (_time < current.leaveAt) {
-      _time = current.leaveAt;
+    } else if (_time < leaveAt) {
+      _leftAt = _time;
       _paused = false;
       notifyListeners();
     }
   }
 
   /// The previous scene from its start, or this one again if it is the first.
-  /// [sky] is how golden the screen is now, so it can fade back.
-  void previous({double sky = 0}) {
-    if (_timelines.isEmpty) return;
-    final world = worldTime;
-    jumpTo(_index - 1);
-    _drift = world - worldTime;
-    _skyFrom = sky;
-    _sinceBack = 0;
-    notifyListeners();
-  }
+  void previous() => jumpTo(_index - 1);
 
   void jumpTo(int index) {
     if (_timelines.isEmpty) return;
     _index = index.clamp(0, _timelines.length - 1);
     _time = 0;
+    _leftAt = null;
     _paused = false;
-    _drift = 0;
-    _skyFrom = 0;
     notifyListeners();
   }
 

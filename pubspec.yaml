@@ -16,6 +16,7 @@ dependencies:
   intl: ^0.18.0
   google_fonts: ^8.0.2
   shimmer: ^3.0.0
+  flutter_svg: ^2.1.0
   # Only for the app mirror files. Never import in lib/recap/.
   dio: ^5.4.0
   equatable: ^2.0.5

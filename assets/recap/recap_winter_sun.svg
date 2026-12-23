@@ -1,0 +1,11 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="68" height="68" viewBox="0 0 68 68" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Sun" clip-path="url(#clip0_0_290)">
+<path id="orb/shade" d="M20 0H44V4H52V8H56V12H60V16H64V24H68V44H64V52H60V56H56V60H52V64H44V68H24V64H16V60H12V56H8V52H4V44H0V20H4V12H8V8H12V4H20V0Z" fill="#EFD9A6"/>
+<path id="orb/base" d="M20 0H40V4H48V8H52V12H56V20H60V40H56V48H52V52H48V56H40V60H20V56H12V52H8V48H4V40H0V20H4V12H8V8H12V4H20V0Z" fill="#FFF4D2"/>
+</g>
+<defs>
+<clipPath id="clip0_0_290">
+<rect width="68" height="68" fill="white"/>
+</clipPath>
+</defs>
+</svg>

@@ -3,43 +3,54 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 
-/// One line of live text, rasterised once so it can glide and fade smoothly.
+const double _density = 4;
+const double _bleed = 16;
+
+/// Live text rasterised once in white, then tinted as it is painted so it can
+/// follow the scene's colours.
 class RecapTextImage {
-  RecapTextImage(String text, TextStyle style, {double textScale = 1}) {
+  RecapTextImage(String text, TextStyle style, {double textScale = 1})
+      : this._(text, style, textScale, null);
+
+  /// Only the top edge of the glyphs, [shine] units deep.
+  RecapTextImage.shine(String text, TextStyle style, double shine)
+      : this._(text, style, 1, shine);
+
+  RecapTextImage._(
+      String text, TextStyle style, double textScale, double? shine) {
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
       textScaler: TextScaler.linear(textScale),
     )..layout();
-    size = Size(painter.width + _bleed, painter.height + _bleed);
+    width = painter.width;
+    height = painter.height;
+    size = Size(width + _bleed, height + _bleed);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(_density);
     painter.paint(canvas, Offset.zero);
+    if (shine != null) {
+      canvas.saveLayer(null, Paint()..blendMode = BlendMode.dstOut);
+      painter.paint(canvas, Offset(0, shine));
+      canvas.restore();
+    }
     final picture = recorder.endRecording();
     _image = picture.toImageSync(
         (size.width * _density).ceil(), (size.height * _density).ceil());
     picture.dispose();
-    width = painter.width;
-    height = painter.height;
     painter.dispose();
   }
 
-  static const double _density = 4;
-  static const double _bleed = 14;
-
   late final Size size;
-
-  /// The laid-out text, without the room left for shadows.
   late final double width, height;
   late final ui.Image _image;
   final Paint _paint = Paint()..filterQuality = FilterQuality.medium;
 
-  void paint(Canvas canvas, Offset topLeft,
-      {double opacity = 1, ui.ImageFilter? filter}) {
+  void paint(Canvas canvas, Offset topLeft, Color color, [double opacity = 1]) {
     if (opacity <= 0) return;
     _paint
       ..color = RecapColors.opaque.withValues(alpha: opacity.clamp(0, 1))
-      ..imageFilter = filter;
+      ..colorFilter = ColorFilter.mode(color, BlendMode.srcIn);
     canvas.drawImageRect(
       _image,
       Rect.fromLTWH(0, 0, _image.width.toDouble(), _image.height.toDouble()),

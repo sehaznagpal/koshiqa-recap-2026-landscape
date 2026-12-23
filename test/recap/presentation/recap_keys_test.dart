@@ -103,28 +103,6 @@ void main() {
     expect(playback.index, 1);
   });
 
-  test('autoplay presses the right key just before the transition', () {
-    run(4.89);
-    expect(sound.volumes, isEmpty);
-    run(0.02);
-    expect(keys.isDown(RecapKey.right), true);
-    expect([
-      sound.volumes,
-      haptics
-    ], [
-      [0.5],
-      0
-    ]);
-    expect(playback.time, lessThan(5));
-    run(0.3);
-    expect(sound.volumes.length, 1);
-    run(1);
-    expect(playback.index, 1);
-    // A scene without a transition still moves on exactly once.
-    run(5);
-    expect([playback.index, sound.volumes.length], [2, 2]);
-  });
-
   test('a paused story does not press by itself', () {
     run(4);
     playback.pause();

@@ -2,40 +2,32 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 
-/// Jersey 10 for headlines and numbers, Space Grotesk for body.
-/// Both need engineering approval.
+/// Jersey 10 for headers, Space Grotesk for body, DotGothic16 for Torty.
+/// All need engineering approval. Story text is drawn white and tinted with
+/// the scene's colour as it is painted.
 abstract final class RecapTextStyles {
-  static const List<Shadow> _depth = [
-    Shadow(color: RecapColors.titleDepth, offset: Offset(2, 12)),
-    Shadow(color: RecapColors.titleDepth, offset: Offset(2, 10)),
-    Shadow(color: RecapColors.titleDepth, offset: Offset(2, 8)),
-    Shadow(color: RecapColors.titleDepth, offset: Offset(0, 6)),
-    Shadow(color: RecapColors.titleDepth, offset: Offset(0, 4)),
-    Shadow(color: RecapColors.titleDepth, offset: Offset(0, 2)),
-  ];
+  static TextStyle _jersey(double size) =>
+      GoogleFonts.jersey10(fontSize: size, color: RecapColors.opaque);
 
-  /// Only for "RECAP 2026".
-  static TextStyle get title => GoogleFonts.jersey10(
-      fontSize: 168, color: RecapColors.titleFill, shadows: _depth);
+  static TextStyle get title => _jersey(149.33);
+  static TextStyle get number => _jersey(93.33);
+  static TextStyle get button => _jersey(36);
+  static TextStyle get bar => _jersey(26);
+  static TextStyle get tag => _jersey(22);
 
-  static TextStyle get presents =>
-      GoogleFonts.jersey10(fontSize: 37.33, color: RecapColors.ink);
+  static TextStyle get bodyLarge => GoogleFonts.spaceGrotesk(
+      fontSize: 22,
+      height: 1.35,
+      fontWeight: FontWeight.w500,
+      color: RecapColors.opaque);
 
-  static TextStyle get headline =>
-      GoogleFonts.jersey10(fontSize: 52, height: 1, color: RecapColors.ink);
+  static TextStyle get bodySmall => GoogleFonts.spaceGrotesk(
+      fontSize: 16, height: 1.45, color: RecapColors.opaque);
 
-  static TextStyle get number =>
-      GoogleFonts.jersey10(fontSize: 120, height: 1, color: RecapColors.ink);
+  static TextStyle get dialog => GoogleFonts.dotGothic16(
+      fontSize: 24, height: 1.3, color: RecapColors.opaque);
 
-  static TextStyle get support => GoogleFonts.spaceGrotesk(
-      fontSize: 19,
-      height: 1.4,
-      fontWeight: FontWeight.w600,
-      color: RecapColors.ink);
-
-  static TextStyle get button =>
-      GoogleFonts.jersey10(fontSize: 37.33, color: RecapColors.buttonLabel);
-
+  /// Loading and message views.
   static TextStyle get body => GoogleFonts.spaceGrotesk(
       fontSize: 18, height: 1.4, color: RecapColors.ink);
 }

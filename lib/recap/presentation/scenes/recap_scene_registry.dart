@@ -2,35 +2,23 @@ import 'package:koshiqa/recap/domain/entities/recap_sticker_type.dart';
 import 'package:koshiqa/recap/domain/entities/recap_story_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_start_scene.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_total_steps_scene.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_hud.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_script_scene.dart';
 
-typedef RecapSceneBuilder = RecapScene Function(
-    RecapStage stage, RecapStoryEntity story, RecapSceneSpec spec);
-
-/// The one place a new scene or motion family is added.
+/// Turns the script into scenes sharing one world and one top bar.
 abstract final class RecapSceneRegistry {
-  static final Map<RecapSceneKind, RecapSceneBuilder> _scenes = {
-    RecapSceneKind.start: (stage, story, spec) => RecapStartScene(stage),
-    RecapSceneKind.totalSteps: (stage, story, spec) =>
-        RecapTotalStepsScene(stage, story.data.totalSteps),
-  };
+  /// Sticker chapters are not in the script yet.
+  static Set<RecapMotionFamily> get builtFamilies => const {};
 
-  static final Map<RecapMotionFamily, RecapSceneBuilder> _families = {};
-
-  static Set<RecapMotionFamily> get builtFamilies => _families.keys.toSet();
-
-  /// Scenes for the story, leaving out any not built yet.
-  static List<RecapScene> build(RecapStoryEntity story, RecapArt art) {
+  static List<RecapScriptScene> build(RecapStoryEntity story, RecapArt art) {
     final stage = RecapStage(art);
+    final hud = RecapHud(stage, story.data.userName);
+    final script = recapScript(story.data);
     return [
-      for (final spec in story.scenes)
-        if (spec.kind == RecapSceneKind.sticker
-                ? _families[spec.sticker!.type.family]
-                : _scenes[spec.kind]
-            case final builder?)
-          builder(stage, story, spec),
+      for (var i = 0; i < script.length; i++)
+        RecapScriptScene(script[i], stage, hud,
+            isLast: i == script.length - 1),
     ];
   }
 }

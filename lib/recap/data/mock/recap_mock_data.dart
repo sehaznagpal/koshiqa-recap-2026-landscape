@@ -10,11 +10,14 @@ const _lightning = {'type': 'lightning_legs', 'count': 38};
 /// Sample API response. This is the contract for the backend.
 Map<String, dynamic> recapMockJson(List<Map<String, Object>> stickers) => {
       'data': {
-        'totalSteps': 2480312,
-        'activeDays': 244,
+        'userName': 'Meera',
+        'streakDays': 214,
+        'streakRank': 41,
+        'totalSteps': 4312480,
+        'activeDays': 331,
         'bestDay': {
-          'date': '2026-03-14',
-          'steps': 28540,
+          'date': '2026-11-29',
+          'steps': 31240,
           'contest': 'Hyderabad',
           'contestDay': 19,
         },
@@ -50,9 +53,10 @@ const List<Map<String, Object>> recapCollectorStickers = [
   {'type': 'green_footprint', 'count': 3},
 ];
 
-/// 355 days, 244 of them active, summing to 24,80,312 with the best on day 73.
+/// 355 days, 331 of them active, summing to 43,12,480 with the best on
+/// 29 November.
 List<int> _dailySteps() {
-  const days = 355, active = 244, total = 2480312, best = 28540, bestAt = 72;
+  const days = 355, active = 331, total = 4312480, best = 31240, bestAt = 332;
   final random = Random(2026);
   final list = List<int>.filled(days, 0);
   final others = [

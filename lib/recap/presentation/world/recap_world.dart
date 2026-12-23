@@ -1,0 +1,74 @@
+import 'dart:math';
+
+import 'package:koshiqa/recap/constants/recap_colors.dart';
+import 'package:koshiqa/recap/constants/recap_timings.dart';
+import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
+
+enum RecapSeason { openSky, monsoon, autumn, winter }
+
+extension RecapSeasonTheme on RecapSeason {
+  RecapTheme get theme => switch (this) {
+        RecapSeason.openSky => RecapColors.openSky,
+        RecapSeason.monsoon => RecapColors.monsoon,
+        RecapSeason.autumn => RecapColors.autumn,
+        RecapSeason.winter => RecapColors.winter,
+      };
+}
+
+/// The one world behind every screen. It only ever moves forward from where it
+/// is, so skipping or going back never cuts.
+class RecapWorld {
+  RecapSeason _from = RecapSeason.openSky;
+  RecapSeason season = RecapSeason.openSky;
+  RecapTheme _start = RecapColors.openSky;
+  double _mix = 1;
+
+  double scroll = 0;
+  double speed = 0;
+  double clock = 0;
+
+  /// How long Torty has been standing.
+  double still = 10;
+
+  /// Opacity of each season's falling layer.
+  final Map<RecapSeason, double> weather = {
+    for (final s in RecapSeason.values) s: 0,
+  };
+
+  RecapTheme get theme => RecapTheme.lerp(_start, season.theme, eased);
+  double get eased => _mix * _mix * (3 - 2 * _mix);
+
+  /// How much of [s] is showing, for land and props.
+  double share(RecapSeason s) =>
+      (s == season ? eased : 0) + (s == _from ? 1 - eased : 0);
+
+  void advance(double dt,
+      {required RecapSeason sky,
+      required RecapSeason falling,
+      required double targetSpeed}) {
+    clock += dt;
+    if (sky != season) {
+      _start = theme;
+      _from = season;
+      season = sky;
+      _mix = 0;
+    }
+    _mix = min(1, _mix + dt / RecapTimings.themeBlend);
+    speed += (targetSpeed - speed) * min(1, dt * RecapTimings.speedEase);
+    if (targetSpeed == 0 && speed < 3) speed = 0;
+    scroll += speed * dt;
+    still = speed == 0 ? still + dt : 0;
+    for (final s in RecapSeason.values) {
+      final target = s == falling && s != RecapSeason.openSky ? 1.0 : 0.0;
+      final step = dt / RecapTimings.weatherFade;
+      weather[s] = weather[s]! +
+          (target - weather[s]!).clamp(-step, step).toDouble();
+    }
+  }
+
+  /// A looping position for something that travels with the land.
+  double loop(double base, double width, {double parallax = 1}) =>
+      (base - scroll * parallax + width) % (346 + width + 80) - width;
+
+  double fade(double at) => recapSpan(clock, at, at + 1);
+}

@@ -37,6 +37,8 @@ class RecapConsolePainter extends CustomPainter {
       );
       y += height;
     }
+    _key(canvas, art.pill, RecapConsoleDimens.pillLeft);
+    _key(canvas, art.pill, RecapConsoleDimens.pillRight);
     _key(canvas, _dpad, RecapConsoleDimens.dpad);
     _key(canvas, keys.isDown(RecapKey.a) ? art.buttonPressed : art.button,
         RecapConsoleDimens.buttonA);

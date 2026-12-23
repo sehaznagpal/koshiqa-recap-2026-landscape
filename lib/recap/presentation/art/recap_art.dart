@@ -1,20 +1,21 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:koshiqa/recap/constants/recap_assets.dart';
 import 'package:koshiqa/recap/constants/recap_text_styles.dart';
 
 /// Every view of Torty. The walk frames stay together and in order.
 enum RecapPose {
-  front('front'),
-  frontBlink('front_blink'),
-  frontLaugh('front_laugh'),
+  happy('happy'),
+  blink('blink'),
+  wave('wave'),
+  laugh('laugh'),
+  worried('worried'),
+  cheer('cheer'),
   frontQuarter('front_quarter'),
   side('side'),
-  sideBlink('side_blink'),
-  backQuarter('back_quarter'),
-  back('back'),
   walk0('walk0'),
   walk1('walk1'),
   walk2('walk2'),
@@ -28,32 +29,57 @@ enum RecapPose {
   final String file;
 }
 
+Future<ui.Image> recapImage(String asset) async {
+  final data = await rootBundle.load(asset);
+  final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+  return (await codec.getNextFrame()).image;
+}
+
+/// Rasterises exported vector art at [density] pixels per unit.
+Future<ui.Image> recapSvg(String asset, {double density = 3}) async {
+  final info = await vg.loadPicture(SvgAssetLoader(asset), null);
+  final recorder = ui.PictureRecorder();
+  ui.Canvas(recorder)
+    ..scale(density)
+    ..drawPicture(info.picture);
+  final picture = recorder.endRecording();
+  final image = await picture.toImage((info.size.width * density).ceil(),
+      (info.size.height * density).ceil());
+  picture.dispose();
+  info.picture.dispose();
+  return image;
+}
+
 /// Every image the story draws, decoded before it starts.
 class RecapArt {
-  const RecapArt({
-    required this.landDay,
-    required this.landGolden,
-    required this.cloudDay,
-    required this.cloudGolden,
-    required this.sunGolden,
-    required this.torty,
-  });
+  const RecapArt(
+      {required this.torty, required this.vector, required this.trophy});
 
-  final ui.Image landDay, landGolden, cloudDay, cloudGolden, sunGolden;
   final List<ui.Image> torty;
+  final Map<String, ui.Image> vector;
+  final ui.Image trophy;
+
+  static const List<String> _vectors = [
+    'open_land', 'open_cloud', 'open_sun', 'open_ground', 'open_sky',
+    'monsoon_land', 'monsoon_cloud', 'monsoon_cloud2', 'monsoon_ground',
+    'monsoon_falling', 'autumn_land', 'autumn_cloud', 'autumn_tree',
+    'autumn_ground', 'autumn_falling', 'winter_land', 'winter_sun',
+    'winter_ground', 'winter_sky', 'winter_falling', 'shell', 'button_ink',
+    'button_lip', 'tail_lip', 'tail_border', 'tail_panel', 'next_arrow', //
+  ];
 
   static Future<RecapArt> load() async {
     await _loadFonts();
     return RecapArt(
-      landDay: await _image(RecapAssets.landDay),
-      landGolden: await _image(RecapAssets.landGolden),
-      cloudDay: await _image(RecapAssets.cloudDay),
-      cloudGolden: await _image(RecapAssets.cloudGolden),
-      sunGolden: await _image(RecapAssets.sunGolden),
       torty: [
         for (final pose in RecapPose.values)
-          await _image(RecapAssets.torty(pose.file)),
+          await recapImage(RecapAssets.torty(pose.file)),
       ],
+      vector: {
+        for (final name in _vectors)
+          name: await recapSvg(RecapAssets.svg(name)),
+      },
+      trophy: await recapImage(RecapAssets.trophy),
     );
   }
 
@@ -61,15 +87,10 @@ class RecapArt {
   static Future<void> _loadFonts() async {
     try {
       RecapTextStyles.title;
-      RecapTextStyles.support;
-      RecapTextStyles.body;
+      RecapTextStyles.bodyLarge;
+      RecapTextStyles.bodySmall;
+      RecapTextStyles.dialog;
       await GoogleFonts.pendingFonts();
     } catch (_) {}
-  }
-
-  static Future<ui.Image> _image(String asset) async {
-    final data = await rootBundle.load(asset);
-    final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-    return (await codec.getNextFrame()).image;
   }
 }
