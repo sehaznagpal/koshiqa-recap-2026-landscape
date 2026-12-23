@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
@@ -49,7 +50,13 @@ const Map<RecapSeason, _Season> _seasons = {
   RecapSeason.winter: _Season('winter', 20, [
     ('winter_ground', Size(44, 20), 230, 32),
   ], [], RecapTimings.snowFall),
+  RecapSeason.golden: _golden,
+  RecapSeason.amber: _golden,
+  RecapSeason.rose: _golden,
+  RecapSeason.plum: _golden,
 };
+
+const _Season _golden = _Season('golden', 20, [], [], 0);
 
 /// The sky, the land, the weather and Torty. Text is never drawn here.
 class RecapStage {
@@ -117,6 +124,23 @@ class RecapStage {
       }
     }
 
+    // Drawn once for all four depths, behind the land it sinks into.
+    var golden = 0.0;
+    for (final season in RecapSeason.values) {
+      if (season.isGolden) golden += world.share(season);
+    }
+    if (golden > 0) {
+      vector(canvas, 'golden_cloud', const Rect.fromLTWH(30, 62, 96, 21),
+          golden);
+      final low = feetY - 20 - RecapDimens.sun.height * 0.7;
+      final sunk = Curves.easeInOut.transform(world.sink);
+      vector(
+          canvas,
+          'golden_sun',
+          Offset(262, 54 + (low - 54) * sunk) & RecapDimens.sun,
+          golden);
+    }
+
     // The earlier land stays solid underneath while the next fades over it.
     final layers = [
       for (final season in _seasons.keys)
@@ -152,7 +176,7 @@ class RecapStage {
         Rect.fromLTRB(0, RecapDimens.barBottom, _w, height));
     for (final MapEntry(key: season, value: look) in _seasons.entries) {
       final alpha = world.weather[season]!;
-      if (alpha <= 0) continue;
+      if (alpha <= 0 || look.fall == 0) continue;
       final fallen = (world.clock * look.fall) % 844;
       final left = -((world.scroll * 0.2) % 392);
       for (var y = fallen - 844; y < height; y += 844) {

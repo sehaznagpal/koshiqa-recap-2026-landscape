@@ -74,6 +74,30 @@ abstract final class RecapColors {
     headerShine: Color(0xFF7A2350),
   );
 
+  /// Golden hour, a little deeper for each of its four screens.
+  static final List<RecapTheme> golden = [
+    for (var step = 0; step < 4; step++)
+      RecapTheme(
+        sky: [
+          for (final colour in const [
+            Color(0xFF8E7CC3),
+            Color(0xFFB98AC6),
+            Color(0xFFE59DB4),
+            Color(0xFFF8B79A),
+            Color(0xFFFFDDA8),
+          ])
+            Color.lerp(colour, const Color(0xFF6A3F78), step * 0.07)!,
+        ],
+        ink: const Color(0xFF43103A),
+        lip: const Color(0xFFB9707E),
+        label: const Color(0xFFFFE9C9),
+        dialog: const Color(0xFFFFF4E0),
+        header: const Color(0xFF43103A),
+        headerDepth: const Color(0xFFB9707E),
+        headerShine: const Color(0xFF43103A),
+      ),
+  ];
+
   static const RecapTheme monsoon = RecapTheme(
     sky: [
       Color(0xFF5C87A3),
@@ -141,6 +165,12 @@ abstract final class RecapColors {
   static const Color starDeep = Color(0xFF9A5B00);
   static const Color boomerangDeep = Color(0xFFB23A0E);
   static const Color crownDeep = Color(0xFFB12D63);
+  static const Color boltGold = Color(0xFFF6C945);
+  static const Color boltDeep = Color(0xFF9A5B00);
+  static const Color flameOrange = Color(0xFFF3793C);
+  static const Color flameDeep = Color(0xFFB8310E);
+  static const Color bandageTan = Color(0xFFF2B98B);
+  static const Color bandageDeep = Color(0xFF9C4A34);
   static const Color clear = Color(0x00000000);
   static const Color consoleOuter = Color(0xFF0E0F11);
   static const Color background = Color(0xFF6CB2DB);

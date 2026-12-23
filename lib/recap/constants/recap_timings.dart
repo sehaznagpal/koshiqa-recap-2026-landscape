@@ -41,6 +41,13 @@ abstract final class RecapTimings {
   static const double glintEvery = 1;
   static const double glint = 0.3;
 
+  /// How long the sun takes to reach the land.
+  static const double sunset = 5;
+  static const double boltDrop = 0.35;
+  static const double boltGlow = 0.9;
+  static const double flameHop = 0.45;
+  static const double stumble = 0.35;
+
   /// Between chapters.
   static const double walkOffSpeed = 150;
   static const double walkOff = 2.2;

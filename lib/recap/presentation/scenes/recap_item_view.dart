@@ -76,10 +76,64 @@ class RecapItemView {
   double _stay(double t, double leaveAt) => 1 - recapLeave(t - leaveAt);
 
   /// How dark the world behind is, 0 to 1.
-  double dim(double t, double leaveAt) =>
-      (recapSpan(t, moment.grab, moment.grab + RecapTimings.dim) -
-          recapSpan(t, moment.close, moment.close + RecapTimings.modalClose)) *
-      _stay(t, leaveAt);
+  double dim(double t, double leaveAt) {
+    var dark = recapSpan(t, moment.grab, moment.grab + RecapTimings.dim) -
+        recapSpan(t, moment.close, moment.close + RecapTimings.modalClose);
+    // The sky darkens once, gently, before the bolt.
+    if (moment.arrival == RecapArrival.bolt) {
+      final p = recapSpan(t, moment.notice - 1.4, moment.notice + 0.4);
+      dark = max(dark, sin(p * pi) * 0.9);
+    }
+    return dark * _stay(t, leaveAt);
+  }
+
+  /// One soft glow where the bolt lands.
+  void _glow(Canvas canvas, double t, Offset centre, double stay) {
+    final p = recapSpan(t, moment.notice, moment.notice + RecapTimings.boltGlow);
+    if (p <= 0 || p >= 1) return;
+    const reach = 80.0;
+    final colour = moment.color.withValues(alpha: 0.45 * sin(p * pi) * stay);
+    canvas.drawCircle(
+        centre,
+        reach,
+        Paint()
+          ..shader = ui.Gradient.radial(
+              centre, reach, [colour, colour.withValues(alpha: 0)]));
+  }
+
+  /// Three hops away, each landing bigger.
+  (Offset, double, double) _flame(double t, double feet) {
+    const hops = [1.6, 3.7, 5.8];
+    const sizes = [34.0, 43.0, 53.0, RecapDimens.itemFound];
+    var from = 228.0, since = t, size = sizes[0], lift = 0.0, x = 0.0;
+    var done = 0;
+    while (done < hops.length && t >= hops[done] + RecapTimings.flameHop) {
+      done++;
+    }
+    if (done > 0) {
+      from = 236;
+      since = t - hops[done - 1] - RecapTimings.flameHop;
+      size = sizes[done];
+    }
+    // It waits on the ground, which carries it towards him until he stops.
+    final still = max(0.0, t - moment.notice);
+    x = from - RecapTimings.walkSpeed * (since - still);
+    if (done < hops.length && t >= hops[done]) {
+      final p = (t - hops[done]) / RecapTimings.flameHop;
+      final start = from -
+          RecapTimings.walkSpeed *
+              (done == 0
+                  ? hops[0]
+                  : hops[done] - hops[done - 1] - RecapTimings.flameHop);
+      x = start + (236 - start) * p;
+      lift = sin(p * pi) * 40;
+      size = sizes[done] + (sizes[done + 1] - sizes[done]) * p;
+    }
+    // A small, quick waver: size only, never brightness.
+    final waver = 1 + 0.05 * sin(t * 14);
+    final tall = size * waver;
+    return (Offset(x, feet - tall / 2 + 2 - lift), tall, 0);
+  }
 
   void paintPanel(Canvas canvas, double t, double height, double leaveAt) {
     final shown = recapEnter(t, moment.open, RecapTimings.modalOpen) *
@@ -186,6 +240,7 @@ class RecapItemView {
     final place = _place(t, height);
     if (place == null) return;
     var (centre, size, turn) = place;
+    if (moment.arrival == RecapArrival.bolt) _glow(canvas, t, centre, stay);
     final grow = Curves.easeOutCubic.transform(
         recapSpan(t, moment.open, moment.open + RecapTimings.modalOpen));
     if (grow > 0) {
@@ -260,9 +315,7 @@ class RecapItemView {
         // Lies on the land, nearing as he walks, until he picks it up.
         final near = recapSpan(t, 0, moment.notice);
         final ground = Offset(330 - 176 * near, feet - found / 2 + 2);
-        final held = Curves.easeInOutCubic
-            .transform(recapSpan(t, moment.grab, moment.grab + 0.3));
-        return (Offset.lerp(ground, overhead, held)!, found, 0);
+        return (Offset.lerp(ground, overhead, _held(t))!, found, 0);
       case RecapArrival.fall:
         if (t < 0.2) return null;
         final p = recapSpan(t, 0.2, moment.grab);
@@ -302,8 +355,44 @@ class RecapItemView {
           56,
           sin(p * pi * 3) * 0.2 * (1 - p),
         );
+      case RecapArrival.bolt:
+        final from = moment.notice - RecapTimings.boltDrop;
+        if (t < from) return null;
+        final p = Curves.easeIn.transform(recapSpan(t, from, moment.notice));
+        final ground = Offset(166, feet - found / 2 + 2);
+        final high = Offset(ground.dx, 90);
+        return (
+          Offset.lerp(Offset.lerp(high, ground, p), overhead, _held(t))!,
+          found,
+          0,
+        );
+      case RecapArrival.flame:
+        final (centre, size, turn) = _flame(t, feet);
+        final held = _held(t);
+        return (
+          Offset.lerp(centre, overhead, held)!,
+          size + (found - size) * held,
+          turn,
+        );
+      case RecapArrival.bandage:
+        final from = moment.notice + 0.2;
+        if (t < from) return null;
+        final landed = moment.notice + moment.startle;
+        final p = Curves.easeInOut.transform(recapSpan(t, from, landed));
+        final hands = Offset(torty + 26, feet - 56);
+        final down = Offset.lerp(Offset(hands.dx + 40, 90), hands, p)! +
+            Offset(sin(p * pi * 3) * 22 * (1 - p), 0);
+        return (
+          Offset.lerp(down, overhead, _held(t))!,
+          56,
+          sin(p * pi * 3) * 0.25 * (1 - p),
+        );
     }
   }
+
+  /// 0 where it lies, 1 once lifted over his head.
+  double _held(double t) => Curves.easeInOutCubic
+      .transform(recapSpan(t, moment.grab, moment.grab + 0.3));
 
   Offset _curve(Offset a, Offset control, Offset b, double t) =>
       Offset.lerp(
@@ -313,7 +402,9 @@ class RecapItemView {
   RecapPose? pose(double t) {
     final noticed = moment.notice;
     if (t < noticed || t >= moment.walkOn) return null;
-    if (t < noticed + RecapTimings.curious) return RecapPose.thinking;
+    final wondering = noticed + moment.startle;
+    if (t < wondering) return RecapPose.worried;
+    if (t < wondering + moment.curious) return RecapPose.thinking;
     if (t < moment.grab) return RecapPose.happy;
     if (moment.wave && t >= moment.open) {
       return (t / RecapTimings.waveFrame).floor().isEven
@@ -322,6 +413,13 @@ class RecapItemView {
     }
     return RecapPose.cheer;
   }
+
+  /// The small dip of a stumble.
+  double dip(double t) => moment.arrival == RecapArrival.bandage
+      ? -RecapDimens.stumbleDip *
+          sin(pi *
+              recapSpan(t, moment.notice, moment.notice + RecapTimings.stumble))
+      : 0;
 
   void dispose() {
     _tag.dispose();

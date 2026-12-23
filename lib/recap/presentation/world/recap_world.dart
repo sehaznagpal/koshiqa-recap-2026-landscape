@@ -4,15 +4,29 @@ import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 
-enum RecapSeason { openSky, spring, monsoon, autumn, winter }
+enum RecapSeason {
+  openSky,
+  spring,
+  monsoon,
+  autumn,
+  winter,
+  golden,
+  amber,
+  rose,
+  plum
+}
 
 extension RecapSeasonTheme on RecapSeason {
+  /// The four depths of Golden hour.
+  bool get isGolden => index >= RecapSeason.golden.index;
+
   RecapTheme get theme => switch (this) {
         RecapSeason.openSky => RecapColors.openSky,
         RecapSeason.spring => RecapColors.spring,
         RecapSeason.monsoon => RecapColors.monsoon,
         RecapSeason.autumn => RecapColors.autumn,
         RecapSeason.winter => RecapColors.winter,
+        _ => RecapColors.golden[index - RecapSeason.golden.index],
       };
 }
 
@@ -27,6 +41,9 @@ class RecapWorld {
   double scroll = 0;
   double speed = 0;
   double clock = 0;
+
+  /// How far the Golden hour sun has sunk, 0 to 1.
+  double sink = 0;
 
   /// How long Torty has been standing.
   double still = 10;
@@ -48,6 +65,7 @@ class RecapWorld {
     season = _from = first;
     _start = first.theme;
     _mix = 1;
+    sink = 0;
   }
 
   void advance(double dt,
@@ -63,6 +81,8 @@ class RecapWorld {
       _mix = 0;
     }
     _mix = min(1, _mix + dt / blend);
+    sink = (sink + (sky.isGolden ? dt / RecapTimings.sunset : -dt / blend))
+        .clamp(0.0, 1.0);
     speed += (targetSpeed - speed) * min(1, dt * RecapTimings.speedEase);
     if (targetSpeed == 0 && speed < 3) speed = 0;
     scroll += speed * dt;

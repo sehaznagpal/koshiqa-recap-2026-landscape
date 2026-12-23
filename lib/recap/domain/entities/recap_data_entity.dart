@@ -44,7 +44,22 @@ class RecapDataEntity {
     this.contestHitRate = 0,
     this.otherHitRate = 0,
     this.stateRank = 0,
+    this.bigHourSteps = 0,
+    this.bigHourDays = 0,
+    this.tenKRunDays = 0,
+    this.tenKRunFrom,
+    this.tenKRunTo,
+    this.brokenStreaks = 0,
+    this.comebacks = 0,
   });
+
+  /// Days with at least [bigHourSteps] in one hour.
+  final int bigHourSteps, bigHourDays;
+
+  /// The longest run of 10K days.
+  final int tenKRunDays;
+  final DateTime? tenKRunFrom, tenKRunTo;
+  final int brokenStreaks, comebacks;
 
   final int medals, firstContestDays, firstContestLength;
 

@@ -31,7 +31,7 @@ enum RecapPose {
 }
 
 /// Things Torty finds and keeps in his shell.
-enum RecapItem { trophy, star, boomerang, crown }
+enum RecapItem { trophy, star, boomerang, crown, bolt, flame, bandage }
 
 Future<ui.Image> recapImage(String asset) async {
   final data = await rootBundle.load(asset);
@@ -71,7 +71,8 @@ class RecapArt {
     'winter_ground', 'winter_sky', 'winter_falling', 'shell', 'button_ink',
     'button_lip', 'tail_lip', 'tail_border', 'tail_panel', 'next_arrow',
     'spring_land', 'spring_sky', 'spring_branch', 'spring_ground',
-    'spring_falling', 'sparkle', //
+    'spring_falling', 'sparkle', 'golden_sun', 'golden_cloud',
+    'golden_land', //
   ];
 
   static Future<RecapArt> load() async {

@@ -84,7 +84,7 @@ class RecapCue {
 }
 
 /// How a found item turns up.
-enum RecapArrival { ahead, fall, boomerang, crown }
+enum RecapArrival { ahead, fall, boomerang, crown, bolt, flame, bandage }
 
 /// Finding an item, the same for every item but for how it arrives. He notices
 /// it at [notice] and has it at [grab]; the rest follows from there.
@@ -97,7 +97,9 @@ class RecapMoment {
       required this.color,
       required this.depth,
       this.pass,
-      this.wave = false});
+      this.wave = false,
+      this.startle = 0,
+      this.curious = RecapTimings.curious});
   final RecapItem item;
   final RecapArrival arrival;
   final double notice;
@@ -110,7 +112,10 @@ class RecapMoment {
   /// Waves instead of cheering while the item is shown.
   final bool wave;
 
-  double get grab => notice + RecapTimings.curious + RecapTimings.delight;
+  /// How long he is taken aback before wondering, and how long he wonders.
+  final double startle, curious;
+
+  double get grab => notice + startle + curious + RecapTimings.delight;
   double get open => grab + RecapTimings.lift;
   double beat(int i) => open + RecapTimings.modalOpen + i * RecapTimings.beat;
   double get close =>
@@ -283,6 +288,76 @@ List<RecapScreenSpec> recapScript(RecapDataEntity data) {
       talk: RecapStrings.intoShell,
     ),
     ..._contests(data),
+    ..._pattern(data, number),
+  ];
+}
+
+/// Chapter 3, all in Golden hour, a little deeper each screen.
+List<RecapScreenSpec> _pattern(RecapDataEntity data, NumberFormat number) {
+  const walk = RecapTimings.walkSpeed;
+  String day(DateTime? date) =>
+      date == null ? '' : DateFormat('d MMMM').format(date);
+
+  // The header arrives as the sun touches the land.
+  final (evening, eveningEnd) = recapSequence(const [
+    RecapBeat.text([
+      RecapLine(RecapStrings.evenings, RecapLineKind.header),
+      RecapLine(RecapStrings.yourTime, RecapLineKind.small),
+    ]),
+    RecapBeat.talk(RecapStrings.afternoons),
+  ], from: RecapTimings.sunset);
+
+  return [
+    // 11. Evenings
+    RecapScreenSpec(
+      chapter: 2,
+      duration: eveningEnd,
+      seasons: const [(0, RecapSeason.golden)],
+      speeds: [(0, walk), (evening[1].at - RecapTimings.quiet, 0)],
+      poses: const [(0, RecapPose.thinking)],
+      cues: evening,
+    ),
+    // 12. The lightning bolt
+    _find(
+      RecapMoment(RecapItem.bolt, RecapArrival.bolt,
+          notice: 2,
+          startle: 0.7,
+          name: RecapStrings.bolt,
+          stat: RecapStrings.boltStat(
+              number.format(data.bigHourSteps), data.bigHourDays),
+          message: RecapStrings.boltMessage,
+          color: RecapColors.boltGold,
+          depth: RecapColors.boltDeep),
+      chapter: 2,
+      seasons: const [(0, RecapSeason.amber)],
+    ),
+    // 13. The flame: three hops, then it lets him.
+    _find(
+      RecapMoment(RecapItem.flame, RecapArrival.flame,
+          notice: 7.6,
+          name: RecapStrings.flame,
+          stat: RecapStrings.flameStat(data.tenKRunDays),
+          message: RecapStrings.flameMessage(
+              day(data.tenKRunFrom), day(data.tenKRunTo)),
+          color: RecapColors.flameOrange,
+          depth: RecapColors.flameDeep),
+      chapter: 2,
+      seasons: const [(0, RecapSeason.rose)],
+    ),
+    // 14. The bandage: a stumble, then it floats to him.
+    _find(
+      RecapMoment(RecapItem.bandage, RecapArrival.bandage,
+          notice: 1.6,
+          startle: 1.8,
+          curious: 0,
+          name: RecapStrings.bandage,
+          stat: RecapStrings.bandageStat(data.brokenStreaks, data.comebacks),
+          message: RecapStrings.bandageMessage,
+          color: RecapColors.bandageTan,
+          depth: RecapColors.bandageDeep),
+      chapter: 2,
+      seasons: const [(0, RecapSeason.plum)],
+    ),
   ];
 }
 

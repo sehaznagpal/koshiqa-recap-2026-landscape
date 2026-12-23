@@ -64,8 +64,10 @@ class SandboxScenePainter extends CustomPainter {
         prop('spring_branch', Rect.fromLTWH(w - 104, 0, 104, 62),
             const Rect.fromLTWH(220, 52, 130, 78));
       case SandboxScene.goldenHour:
-        prop('golden_cloud', const Rect.fromLTWH(150, 6, 96, 21));
-        prop('golden_sun', Rect.fromLTWH(w * 0.58, h - 40, 52, 36));
+        prop('golden_cloud', const Rect.fromLTWH(150, 6, 96, 21),
+            const Rect.fromLTWH(30, 62, 96, 21));
+        prop('golden_sun', Rect.fromLTWH(w * 0.58, h - 40, 52, 36),
+            const Rect.fromLTWH(262, 54, 76, 52));
       case SandboxScene.lilac:
         prop('lilac_cloud', const Rect.fromLTWH(150, 4, 72, 25));
         prop('lilac_sparkle', Rect.fromLTWH(w - 100, 8, 20, 20));

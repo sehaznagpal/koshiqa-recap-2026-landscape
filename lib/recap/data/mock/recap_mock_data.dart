@@ -19,6 +19,13 @@ Map<String, dynamic> recapMockJson(List<Map<String, Object>> stickers) => {
         'contestHitRate': 87,
         'otherHitRate': 56,
         'stateRank': 2,
+        'bigHourSteps': 4000,
+        'bigHourDays': 64,
+        'tenKRunDays': 62,
+        'tenKRunFrom': '2026-10-01',
+        'tenKRunTo': '2026-12-01',
+        'brokenStreaks': 6,
+        'comebacks': 6,
         'totalSteps': 4312480,
         'activeDays': 331,
         'bestDay': {

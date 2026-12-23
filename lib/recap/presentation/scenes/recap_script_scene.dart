@@ -143,7 +143,8 @@ class RecapScriptScene extends RecapScene {
     }
     final shift = _shift(t, leaveAt);
     stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
-        lift: shift != 0 ? 0 : _bob(t), shift: shift);
+        lift: shift != 0 ? 0 : _bob(t) + (item?.dip(t) ?? 0),
+        shift: shift);
     item?.paintPanel(canvas, t, height, leaveAt);
     for (final block in _blocks) {
       block.paint(canvas, t, height, leaveAt: leaveAt, pressAt: spec.pressAt);

@@ -61,4 +61,6 @@ abstract final class RecapDimens {
 
   /// An item lying in wait, large enough to notice from far off.
   static const double itemFound = 64;
+  static const Size sun = Size(76, 52);
+  static const double stumbleDip = 8;
 }

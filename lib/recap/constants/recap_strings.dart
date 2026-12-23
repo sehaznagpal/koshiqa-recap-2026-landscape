@@ -65,6 +65,25 @@ abstract final class RecapStrings {
   static String stateStat(int place) => '#$place in all of Telangana';
   static const String pleaseWave = 'Please wave, your majesty.';
 
+  static const String evenings = 'EVENINGS';
+  static const String yourTime = 'were your time.';
+  static const String afternoons =
+      "Afternoons? We don't talk about afternoons.";
+  static const String bolt = 'LIGHTNING BOLT';
+  static String boltStat(String steps, int days) =>
+      '$steps+ steps in one hour, on $days\u00A0days';
+  static const String boltMessage = "Blink and we'd have missed you!";
+  static const String flame = 'THE FLAME';
+  static String flameStat(int days) => '10K every day for $days\u00A0days';
+  static String flameMessage(String from, String to) =>
+      '${from.replaceAll(' ', '\u00A0')} to ${to.replaceAll(' ', '\u00A0')}. '
+      'You were on fire!';
+  static const String bandage = 'THE BANDAGE';
+  static String bandageStat(int broken, int back) =>
+      '$broken broken streaks, $back comebacks';
+  static const String bandageMessage =
+      'You patched it up every single time. Keep going!';
+
   static const String keyLeft = 'Previous scene';
   static const String keyRight = 'Next scene';
   static const String keyUp = 'Up';
