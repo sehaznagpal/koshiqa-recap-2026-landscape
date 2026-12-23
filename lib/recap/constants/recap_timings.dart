@@ -60,6 +60,15 @@ abstract final class RecapTimings {
   static const double toot = 0.7;
   static const double climbLift = 0.5;
 
+  static const double joinStagger = 0.2;
+  static const double treeGrow = 0.9;
+
+  /// The last chapter, calmer than the rest.
+  static const double calmSpeed = 26;
+  static const double starWave = 2.5;
+  static const double lingerLast = 1;
+  static const double walkOnLast = 1.5;
+
   /// Between chapters.
   static const double walkOffSpeed = 150;
   static const double walkOff = 2.2;

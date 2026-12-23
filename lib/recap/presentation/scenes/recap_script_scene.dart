@@ -1,3 +1,4 @@
+import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
@@ -8,6 +9,7 @@ import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_block_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_climb_view.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_crowd_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hud.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_view.dart';
@@ -32,12 +34,15 @@ class RecapScriptScene extends RecapScene {
   final int segment, segments;
 
   /// A chapter's last screen sees Torty off; later chapters see him in.
-  bool get _ends => segment == segments - 1;
+  bool get _ends => segment == segments - 1 && spec.walkOff;
   bool get _begins => segment == 0 && spec.chapter > 0;
 
   List<RecapBlockView> _blocks = const [];
   List<RecapDialog> _dialogs = const [];
   RecapItemView? _item;
+  late final RecapCrowdView? _crowd = spec.crowd == null
+      ? null
+      : RecapCrowdView(spec.crowd!, stage);
   late final RecapClimbView? _climb = spec.climb == null
       ? null
       : RecapClimbView(spec.climb!, stage);
@@ -49,7 +54,9 @@ class RecapScriptScene extends RecapScene {
         intro: spec.duration,
         hold: 0,
         outro: RecapTimings.textLeave +
-            (_ends ? RecapTimings.walkOff : RecapTimings.quiet),
+            (_ends
+                ? RecapTimings.walkOff
+                : spec.tail ?? RecapTimings.quiet),
       );
 
   @override
@@ -94,6 +101,8 @@ class RecapScriptScene extends RecapScene {
           ? 0
           : RecapScreenSpec.at(spec.speeds, time),
       blend: spec.blend,
+      glimmer: spec.glimmer,
+      starry: spec.starsAt != null && time >= spec.starsAt!,
     );
     keys.walking = stage.world.speed > 0 || _shift(time, leaveAt) != 0;
     if (time < _previous) _previous = 0;
@@ -127,7 +136,8 @@ class RecapScriptScene extends RecapScene {
     ];
     if (spec.moment case final moment?) {
       _item =
-          RecapItemView(moment, stage, textScale, climb: _climb);
+          RecapItemView(moment, stage, textScale,
+          climb: _climb, ahead: spec.ahead.first.$2);
     }
   }
 
@@ -147,6 +157,7 @@ class RecapScriptScene extends RecapScene {
     } else {
       climb.paintWorld(canvas, t, height);
     }
+    _crowd?.paint(canvas, t, height, leaveAt);
     // Only the world dims: Torty and the item are drawn after.
     final dim = item?.dim(t, leaveAt) ?? 0;
     if (dim > 0) {
@@ -158,7 +169,7 @@ class RecapScriptScene extends RecapScene {
     if (climb == null) {
       stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
           lift: shift != 0 ? 0 : _bob(t) + (item?.dip(t) ?? 0),
-          shift: shift);
+          shift: shift + _ahead(t));
     } else {
       climb.paintTorty(canvas, t, height, pose: item?.pose(t), shift: shift);
     }
@@ -183,6 +194,16 @@ class RecapScriptScene extends RecapScene {
               t, moment.land, moment.land + RecapTimings.shellPulse),
     );
     item?.paintItem(canvas, t, height, hud.shellCentre(carried), leaveAt);
+  }
+
+  /// He eases to each new place ahead over a second or so.
+  double _ahead(double t) {
+    var value = spec.ahead.first.$2;
+    for (final (from, next) in spec.ahead.skip(1)) {
+      value += (next - value) *
+          Curves.easeInOut.transform(recapSpan(t, from, from + 1.2));
+    }
+    return value;
   }
 
   /// The walk frame for ground covered beyond the world's own.

@@ -115,6 +115,40 @@ abstract final class RecapColors {
     headerShine: Color(0xFF340A80),
   );
 
+  static const RecapTheme dusk = RecapTheme(
+    sky: [
+      Color(0xFF393670),
+      Color(0xFF514078),
+      Color(0xFF6C4E82),
+      Color(0xFF825C86),
+      Color(0xFF937290),
+    ],
+    ink: Color(0xFFFFFFFF),
+    lip: Color(0xFF8E9DE0),
+    label: Color(0xFF0F1B4D),
+    dialog: Color(0xFF1A2A6B),
+    header: Color(0xFFFFFFFF),
+    headerDepth: Color(0xFF8E9DE0),
+    headerShine: Color(0xFFFFFFFF),
+  );
+
+  static const RecapTheme midnight = RecapTheme(
+    sky: [
+      Color(0xFF0F1B4D),
+      Color(0xFF121F59),
+      Color(0xFF172868),
+      Color(0xFF1F347C),
+      Color(0xFF2A4092),
+    ],
+    ink: Color(0xFFFFFFFF),
+    lip: Color(0xFF8E9DE0),
+    label: Color(0xFF0F1B4D),
+    dialog: Color(0xFF1A2A6B),
+    header: Color(0xFFFFFFFF),
+    headerDepth: Color(0xFF8E9DE0),
+    headerShine: Color(0xFFFFFFFF),
+  );
+
   static const RecapTheme monsoon = RecapTheme(
     sky: [
       Color(0xFF5C87A3),
@@ -198,6 +232,13 @@ abstract final class RecapColors {
   static const Color whistleDeep = Color(0xFF2456A8);
   static const Color packGreen = Color(0xFF8CC63F);
   static const Color packDeep = Color(0xFF3F7A1E);
+
+  static const Color torchAmber = Color(0xFFFFA63D);
+  static const Color torchDeep = Color(0xFFB4520A);
+  static const Color seedGreen = Color(0xFF86C440);
+  static const Color seedDeep = Color(0xFF3B6E1C);
+  static const Color lantern = Color(0xFFFFC86B);
+  static const Color nightTree = Color(0xFF0B1338);
 
   /// The cloud bars: Lilac's dark purple.
   static const Color barPurple = Color(0xFF340A80);

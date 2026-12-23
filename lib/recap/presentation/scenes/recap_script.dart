@@ -1,6 +1,7 @@
 import 'package:flutter/painting.dart';
 import 'package:intl/intl.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
+import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
@@ -92,7 +93,8 @@ enum RecapArrival { ahead, fall, boomerang, crown, bolt,
   bingo,
   gloves,
   whistle,
-  backpack
+  backpack,
+  torch
 }
 
 /// Finding an item, the same for every item but for how it arrives. He notices
@@ -175,6 +177,15 @@ class RecapClimb {
   final List<(double, RecapKey)> keys;
 }
 
+enum RecapCrowdKind { join, followers, grove, multitude, forest }
+
+/// Who else is on the land, from [from] on.
+class RecapCrowd {
+  const RecapCrowd(this.kind, {this.from = 0, this.growAt = 0});
+  final RecapCrowdKind kind;
+  final double from, growAt;
+}
+
 /// One screen. Later chapters only add entries to [recapScript].
 class RecapScreenSpec {
   const RecapScreenSpec({
@@ -189,7 +200,29 @@ class RecapScreenSpec {
     this.pressAt,
     this.moment,
     this.climb,
+    this.crowd,
+    this.ahead = const [(0, 0)],
+    this.glimmer = 0,
+    this.starsAt,
+    this.walkOff = true,
+    this.tail,
   });
+
+  final RecapCrowd? crowd;
+
+  /// (from, how far ahead of his usual place he walks).
+  final List<(double, double)> ahead;
+
+  /// How many fireflies are out, 0 to 1.
+  final double glimmer;
+
+  /// When the stars start to come on.
+  final double? starsAt;
+
+  /// Whether he leaves the screen when this one ends a chapter, and how long
+  /// the walk goes on after the text if not the usual.
+  final bool walkOff;
+  final double? tail;
 
   final RecapClimb? climb;
 
@@ -233,6 +266,11 @@ RecapScreenSpec _find(
   List<(double, RecapSeason)> seasons = const [(0, RecapSeason.openSky)],
   List<RecapBeat> before = const [],
   String? talk,
+  RecapCrowd? crowd,
+  List<(double, double)> ahead = const [(0, 0)],
+  double glimmer = 0,
+  double blend = RecapTimings.themeBlend,
+  double linger = 0,
 }) {
   final (said, _) = recapSequence(before);
   final (after, end) = recapSequence(
@@ -241,7 +279,11 @@ RecapScreenSpec _find(
   );
   return RecapScreenSpec(
     chapter: chapter,
-    duration: talk == null ? moment.end : end,
+    duration: (talk == null ? moment.end : end) + linger,
+    crowd: crowd,
+    ahead: ahead,
+    glimmer: glimmer,
+    blend: blend,
     seasons: seasons,
     speeds: [
       (0, RecapTimings.walkSpeed),
@@ -338,6 +380,140 @@ List<RecapScreenSpec> recapScript(RecapDataEntity data) {
     ..._contests(data),
     ..._pattern(data, number),
     ..._sideStuff(data),
+    ..._community(data),
+    ..._koshiqa(data, number),
+  ];
+}
+
+/// Chapter 5: golden hour deepening towards midnight as others join him.
+List<RecapScreenSpec> _community(RecapDataEntity data) {
+  const walk = RecapTimings.walkSpeed;
+  final (cues, end) = recapSequence([
+    const RecapBeat.text([
+      RecapLine(RecapStrings.started, RecapLineKind.large),
+      RecapLine(RecapStrings.alone, RecapLineKind.header),
+    ]),
+    RecapBeat.text([
+      const RecapLine(RecapStrings.hadTeam, RecapLineKind.large),
+      RecapLine(RecapStrings.team(data.teamSize), RecapLineKind.header),
+    ]),
+  ]);
+  final join = cues[0].until + RecapTimings.textLeave;
+  final cheer =
+      cues[1].at + RecapTimings.lineStagger + RecapTimings.headerEnter;
+
+  RecapMoment torch() => RecapMoment(RecapItem.torch, RecapArrival.torch,
+      notice: 2.8,
+      name: RecapStrings.torch,
+      stat: RecapStrings.torchStat(data.referrals),
+      message: RecapStrings.torchMessage,
+      color: RecapColors.torchAmber,
+      depth: RecapColors.torchDeep);
+  RecapMoment seed() => RecapMoment(RecapItem.seed, RecapArrival.ahead,
+      notice: 1.6,
+      name: RecapStrings.seed,
+      stat: RecapStrings.seedStat(data.treesPlanted),
+      message: RecapStrings.seedMessage,
+      color: RecapColors.seedGreen,
+      depth: RecapColors.seedDeep);
+  final lit = torch().walkOn;
+  final grow = seed().walkOn + 0.2;
+
+  return [
+    // Alone, then a team
+    RecapScreenSpec(
+      chapter: 4,
+      duration: end,
+      seasons: const [(0, RecapSeason.plum)],
+      speeds: const [(0, walk)],
+      glimmer: 0.25,
+      emotes: [(cheer, cheer + 1, RecapPose.cheer)],
+      cues: cues,
+      crowd: RecapCrowd(RecapCrowdKind.join, from: join),
+    ),
+    // The torch
+    _find(
+      torch(),
+      chapter: 4,
+      seasons: const [(0, RecapSeason.dusk)],
+      blend: 5,
+      glimmer: 0.6,
+      crowd: RecapCrowd(RecapCrowdKind.followers, from: lit),
+      ahead: [(0, 0), (lit, RecapDimens.leadOn)],
+      linger: 2.2,
+    ),
+    // The seed
+    _find(
+      seed(),
+      chapter: 4,
+      seasons: const [(0, RecapSeason.dusk)],
+      glimmer: 1,
+      crowd: RecapCrowd(RecapCrowdKind.grove, from: -2, growAt: grow),
+      ahead: const [(0, RecapDimens.leadOn)],
+      linger: 3.2,
+    ),
+  ];
+}
+
+/// Chapter 6: midnight, slower, everyone together.
+List<RecapScreenSpec> _koshiqa(RecapDataEntity data, NumberFormat number) {
+  const walk = RecapTimings.calmSpeed;
+  const sky = [(0.0, RecapSeason.midnight)];
+  final (look, lookEnd) = recapSequence(
+      [RecapBeat.talk(RecapStrings.lookUp(data.userName))],
+      from: 2.2);
+  final (steps, stepsEnd) = recapSequence([
+    RecapBeat.text([
+      const RecapLine(RecapStrings.together, RecapLineKind.large),
+      RecapLine(
+          RecapStrings.billions(data.communitySteps), RecapLineKind.header),
+      const RecapLine(RecapStrings.stepsWord, RecapLineKind.small),
+    ]),
+  ], from: 1.6);
+  final (trees, treesEnd) = recapSequence([
+    RecapBeat.text([
+      const RecapLine(RecapStrings.planted, RecapLineKind.large),
+      RecapLine(
+          number.format(data.communityTrees), RecapLineKind.header),
+      const RecapLine(RecapStrings.treesWord, RecapLineKind.small),
+    ]),
+  ], from: 1);
+  final wave = lookEnd + RecapTimings.textLeave;
+
+  return [
+    RecapScreenSpec(
+      chapter: 5,
+      duration: wave + RecapTimings.starWave + 1.2,
+      seasons: sky,
+      speeds: const [(0, walk), (1.4, 0)],
+      poses: const [(0, RecapPose.thinking)],
+      starsAt: wave,
+      glimmer: 0.3,
+      cues: look,
+    ),
+    RecapScreenSpec(
+      chapter: 5,
+      duration: stepsEnd,
+      seasons: sky,
+      speeds: const [(0, walk)],
+      starsAt: 0,
+      glimmer: 0.3,
+      cues: steps,
+      crowd: const RecapCrowd(RecapCrowdKind.multitude),
+    ),
+    // Held a second longer, then everyone walks on.
+    RecapScreenSpec(
+      chapter: 5,
+      duration: treesEnd + RecapTimings.lingerLast,
+      seasons: sky,
+      speeds: const [(0, walk)],
+      starsAt: 0,
+      glimmer: 0.3,
+      cues: trees,
+      crowd: const RecapCrowd(RecapCrowdKind.forest, from: -4),
+      walkOff: false,
+      tail: RecapTimings.walkOnLast,
+    ),
   ];
 }
 

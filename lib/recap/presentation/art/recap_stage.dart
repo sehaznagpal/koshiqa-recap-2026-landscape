@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
@@ -54,7 +55,11 @@ const Map<RecapSeason, _Season> _seasons = {
   RecapSeason.amber: _golden,
   RecapSeason.rose: _golden,
   RecapSeason.plum: _golden,
+  RecapSeason.dusk: _night,
+  RecapSeason.midnight: _night,
 };
+
+const _Season _night = _Season('night', 28, [], [], 0);
 
 const _Season _golden = _Season('golden', 20, [], [], 0);
 
@@ -141,6 +146,8 @@ class RecapStage {
           golden);
     }
 
+    _nightSky(canvas);
+
     // The earlier land stays solid underneath while the next fades over it.
     final layers = [
       for (final season in _seasons.keys)
@@ -170,6 +177,32 @@ class RecapStage {
     }
   }
 
+  static const List<Offset> _firstStars = [
+    Offset(44, 92), Offset(128, 70), Offset(214, 128), Offset(70, 196),
+    Offset(304, 176), Offset(176, 232), //
+  ];
+
+  /// A moon and a few stars; the rest come on in a wave from the left.
+  void _nightSky(Canvas canvas) {
+    final night = world.share(RecapSeason.midnight);
+    final dark = night + world.share(RecapSeason.dusk) * 0.6;
+    if (dark <= 0) return;
+    final paint = Paint()
+      ..color = RecapColors.opaque.withValues(alpha: dark.clamp(0.0, 1.0));
+    for (final star in _firstStars) {
+      canvas.drawRect(star & const Size(3, 3), paint);
+    }
+    vector(canvas, 'night_moon', const Rect.fromLTWH(274, 54, 52, 52), night);
+    if (world.stars > 0) {
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(
+          0, RecapDimens.barBottom, _w * world.stars, 570));
+      vector(canvas, 'night_stars',
+          const Rect.fromLTWH(-22, 0, 390, 570), night);
+      canvas.restore();
+    }
+  }
+
   void weather(Canvas canvas, double height) {
     canvas.save();
     canvas.clipRect(
@@ -185,6 +218,15 @@ class RecapStage {
               Rect.fromLTWH(x, y, 392, 844), alpha);
         }
       }
+    }
+    if (world.fireflies > 0.01) {
+      final sway = sin(world.clock * 0.6) * 10;
+      vector(
+          canvas,
+          'fireflies',
+          Rect.fromLTWH(-23 + sway, height - 844 + sin(world.clock) * 4, 392,
+              844),
+          world.fireflies);
     }
     canvas.restore();
   }

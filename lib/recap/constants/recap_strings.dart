@@ -104,6 +104,25 @@ abstract final class RecapStrings {
   static const String backpackStat = 'You tried everything';
   static const String backpackMessage = 'We clearly need to build more.';
 
+  static const String started = 'You started Hyderabad';
+  static const String alone = 'ALONE';
+  static const String hadTeam = 'By Madhya\u00A0Pradesh, you had';
+  static String team(int size) => 'A TEAM OF $size';
+  static const String torch = 'THE TORCH';
+  static String torchStat(int people) => '$people people joined through you';
+  static const String torchMessage = "They're walking today because of you!";
+  static const String seed = 'THE SEED';
+  static String seedStat(int trees) => '$trees trees planted';
+  static const String seedMessage = 'Small seed, big shade. Keep them coming!';
+  static String lookUp(String name) =>
+      'Look up, $name. You were never walking alone.';
+  static const String together = 'Together, we walked';
+  static String billions(int steps) =>
+      '${(steps / 1e9).toStringAsFixed(1)} BILLION';
+  static const String stepsWord = 'steps.';
+  static const String planted = 'And planted';
+  static const String treesWord = 'trees.';
+
   static const String keyLeft = 'Previous scene';
   static const String keyRight = 'Next scene';
   static const String keyUp = 'Up';

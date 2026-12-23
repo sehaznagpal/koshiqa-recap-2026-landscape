@@ -246,7 +246,8 @@ class RecapClimbView {
             RecapArrival.crown ||
             RecapArrival.bolt ||
             RecapArrival.flame ||
-            RecapArrival.bandage:
+            RecapArrival.bandage ||
+            RecapArrival.torch:
         return null;
     }
   }
@@ -301,7 +302,8 @@ class RecapClimbView {
             RecapArrival.crown ||
             RecapArrival.bolt ||
             RecapArrival.flame ||
-            RecapArrival.bandage:
+            RecapArrival.bandage ||
+            RecapArrival.torch:
         break;
     }
   }

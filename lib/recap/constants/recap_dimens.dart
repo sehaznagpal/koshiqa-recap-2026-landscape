@@ -70,4 +70,12 @@ abstract final class RecapDimens {
   static const double barGap = 180;
   static const double barFeet = 0.78;
   static const double barDip = 4;
+
+  /// The others, about 65% of him.
+  static const Size walker = Size(62, 78);
+
+  /// How far he steps ahead to make room behind, and how tall new trees are:
+  /// short of his head.
+  static const double leadOn = 84;
+  static const double treeHeight = 62;
 }

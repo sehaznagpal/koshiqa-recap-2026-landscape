@@ -31,7 +31,7 @@ enum RecapPose {
 }
 
 /// Things Torty finds and keeps in his shell.
-enum RecapItem { trophy, star, boomerang, crown, bolt, flame, bandage, clock, bingo, gloves, whistle, backpack }
+enum RecapItem { trophy, star, boomerang, crown, bolt, flame, bandage, clock, bingo, gloves, whistle, backpack, torch, seed }
 
 Future<ui.Image> recapImage(String asset) async {
   final data = await rootBundle.load(asset);
@@ -57,7 +57,13 @@ Future<ui.Image> recapSvg(String asset, {double density = 3}) async {
 /// Every image the story draws, decoded before it starts.
 class RecapArt {
   const RecapArt(
-      {required this.torty, required this.vector, required this.items});
+      {required this.torty,
+      required this.walkers,
+      required this.vector,
+      required this.items});
+
+  /// The others' walk frames, drawn without an outline.
+  final List<ui.Image> walkers;
 
   final List<ui.Image> torty;
   final Map<String, ui.Image> vector;
@@ -74,7 +80,8 @@ class RecapArt {
     'spring_falling', 'sparkle', 'golden_sun', 'golden_cloud',
     'golden_land', 'puff_pink_large', 'puff_pink_tall', 'puff_pink_long',
     'puff_pink_small', 'puff_peach_large', 'puff_peach_tall',
-    'puff_peach_long', 'puff_peach_small', //
+    'puff_peach_long', 'puff_peach_small', 'night_stars', 'night_moon',
+    'night_land', 'fireflies', 'round_tree', //
   ];
 
   static Future<RecapArt> load() async {
@@ -83,6 +90,9 @@ class RecapArt {
       torty: [
         for (final pose in RecapPose.values)
           await recapImage(RecapAssets.torty(pose.file)),
+      ],
+      walkers: [
+        for (var i = 0; i < 8; i++) await recapImage(RecapAssets.walker(i)),
       ],
       vector: {
         for (final name in _vectors)

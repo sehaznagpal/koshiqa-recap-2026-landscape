@@ -57,7 +57,17 @@ class RecapDataEntity {
     this.matchesPlayed = 0,
     this.tortyHours = 0,
     this.triedEverything = false,
+    this.teamSize = 0,
+    this.referrals = 0,
+    this.treesPlanted = 0,
+    this.communitySteps = 0,
+    this.communityTrees = 0,
   });
+
+  final int teamSize, referrals, treesPlanted;
+
+  /// Everyone's totals.
+  final int communitySteps, communityTrees;
 
   final int sunMornings, bingoCards, matchesWon, matchesPlayed, tortyHours;
   final bool triedEverything;

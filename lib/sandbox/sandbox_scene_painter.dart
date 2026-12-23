@@ -76,7 +76,8 @@ class SandboxScenePainter extends CustomPainter {
         break;
       case SandboxScene.midnight:
         _image(canvas, 'night_stars', const Rect.fromLTWH(0, -20, 390, 570));
-        prop('night_moon', Rect.fromLTWH(w * 0.55, 8, 28, 28));
+        prop('night_moon', Rect.fromLTWH(w * 0.55, 8, 28, 28),
+            const Rect.fromLTWH(274, 54, 52, 52));
     }
 
     final land = art.scene(switch (scene) {

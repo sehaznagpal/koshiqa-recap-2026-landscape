@@ -14,7 +14,9 @@ enum RecapSeason {
   amber,
   rose,
   plum,
-  lilac
+  lilac,
+  dusk,
+  midnight
 }
 
 extension RecapSeasonTheme on RecapSeason {
@@ -29,6 +31,8 @@ extension RecapSeasonTheme on RecapSeason {
         RecapSeason.autumn => RecapColors.autumn,
         RecapSeason.winter => RecapColors.winter,
         RecapSeason.lilac => RecapColors.lilac,
+        RecapSeason.dusk => RecapColors.dusk,
+        RecapSeason.midnight => RecapColors.midnight,
         _ => RecapColors.golden[index - RecapSeason.golden.index],
       };
 }
@@ -47,6 +51,10 @@ class RecapWorld {
 
   /// How far the Golden hour sun has sunk, 0 to 1.
   double sink = 0;
+
+  /// How many fireflies are out, and how far the stars have come on.
+  double fireflies = 0;
+  double stars = 0;
 
   /// How long Torty has been standing.
   double still = 10;
@@ -69,13 +77,17 @@ class RecapWorld {
     _start = first.theme;
     _mix = 1;
     sink = 0;
+    fireflies = 0;
+    stars = 0;
   }
 
   void advance(double dt,
       {required RecapSeason sky,
       required RecapSeason falling,
       required double targetSpeed,
-      double blend = RecapTimings.themeBlend}) {
+      double blend = RecapTimings.themeBlend,
+      double glimmer = 0,
+      bool starry = false}) {
     clock += dt;
     if (sky != season) {
       _start = theme;
@@ -86,6 +98,10 @@ class RecapWorld {
     _mix = min(1, _mix + dt / blend);
     sink = (sink + (sky.isGolden ? dt / RecapTimings.sunset : -dt / blend))
         .clamp(0.0, 1.0);
+    fireflies += (glimmer - fireflies) * min(1, dt * 0.5);
+    stars = sky != RecapSeason.midnight
+        ? 0
+        : (starry ? min(1, stars + dt / RecapTimings.starWave) : stars);
     speed += (targetSpeed - speed) * min(1, dt * RecapTimings.speedEase);
     if (targetSpeed == 0 && speed < 3) speed = 0;
     scroll += speed * dt;

@@ -20,7 +20,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 /// The new item moment: how the item arrives, the panel that opens behind it
 /// and its flight into the shell.
 class RecapItemView {
-  RecapItemView(this.moment, this.stage, double textScale, {this.climb})
+  RecapItemView(this.moment, this.stage, double textScale, {this.climb, this.ahead = 0})
       : _tag = RecapTextImage(RecapStrings.newItem, RecapTextStyles.tag),
         _name = RecapOdometer(moment.name, RecapTextStyles.number,
             maxWidth: _textWidth - 10),
@@ -35,10 +35,13 @@ class RecapItemView {
   /// Set on the cloud bars, where he and the item are elsewhere.
   final RecapClimbView? climb;
 
+  /// How far ahead of his usual place he is.
+  final double ahead;
+
   /// His middle and the top of his head.
   (double, double) _torty(double height) =>
       climb?.anchor(height) ??
-      (RecapDimens.tortyLeft + 48, RecapStage.headTop(height));
+      (RecapDimens.tortyLeft + 48 + ahead, RecapStage.headTop(height));
   final RecapTextImage _tag;
   final RecapOdometer _name;
   final RecapWords _stat, _message;
@@ -108,6 +111,22 @@ class RecapItemView {
         Paint()
           ..shader = ui.Gradient.radial(
               centre, reach, [colour, colour.withValues(alpha: 0)]));
+  }
+
+  /// It starts beyond the edge, so its glow is seen before it is.
+  double _torchX(double t) =>
+      420 - 266 * recapSpan(t, 0, moment.notice);
+
+  void _warmth(Canvas canvas, Offset centre, double stay) {
+    const reach = 110.0;
+    canvas.drawCircle(
+        centre,
+        reach,
+        Paint()
+          ..shader = ui.Gradient.radial(centre, reach, [
+            moment.color.withValues(alpha: 0.5 * stay),
+            moment.color.withValues(alpha: 0),
+          ]));
   }
 
   /// Three hops away, each landing bigger.
@@ -250,6 +269,9 @@ class RecapItemView {
     if (place == null) return;
     var (centre, size, turn) = place;
     if (moment.arrival == RecapArrival.bolt) _glow(canvas, t, centre, stay);
+    if (moment.arrival == RecapArrival.torch && t < moment.open) {
+      _warmth(canvas, centre, stay);
+    }
     final grow = Curves.easeOutCubic.transform(
         recapSpan(t, moment.open, moment.open + RecapTimings.modalOpen));
     if (grow > 0) {
@@ -338,7 +360,11 @@ class RecapItemView {
       case RecapArrival.ahead:
         // Lies on the land, nearing as he walks, until he picks it up.
         final near = recapSpan(t, 0, moment.notice);
-        final ground = Offset(330 - 176 * near, feet - found / 2 + 2);
+        final ground =
+            Offset(330 - 176 * near + ahead, feet - found / 2 + 2);
+        return (Offset.lerp(ground, overhead, _held(t))!, found, 0);
+      case RecapArrival.torch:
+        final ground = Offset(_torchX(t), feet - found / 2 + 2);
         return (Offset.lerp(ground, overhead, _held(t))!, found, 0);
       case RecapArrival.fall:
         if (t < 0.2) return null;
