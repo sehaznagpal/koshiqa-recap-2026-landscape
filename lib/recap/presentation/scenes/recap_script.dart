@@ -1,113 +1,120 @@
+import 'package:flutter/painting.dart';
 import 'package:intl/intl.dart';
+import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
-import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
-enum RecapCopyStyle { large, small }
+enum RecapLineKind { large, small, header, title, button }
 
-/// A line of body text. [top] is in design units.
-class RecapCopy {
-  const RecapCopy(this.text, this.style,
-      {required this.top, required this.at, this.until});
-  final String text;
-  final RecapCopyStyle style;
-  final double top, at;
+/// One line of a text block, entering at [at].
+class RecapLine {
+  const RecapLine(this.text, this.kind,
+      {required this.at, this.suffix = '', this.count, this.slide = false});
+  final String text, suffix;
+  final RecapLineKind kind;
+  final double at;
 
-  /// Leaves early, to make room.
+  /// Set on the one number that counts up: (start, end).
+  final (double, double)? count;
+
+  /// Comes in sideways with the world instead of rising.
+  final bool slide;
+}
+
+/// Lines laid out together, centred between the top bar and Torty.
+class RecapBlock {
+  const RecapBlock(this.lines, {this.until});
+  final List<RecapLine> lines;
   final double? until;
 }
 
-/// A header. With [countFrom] it starts there and counts through [counts],
-/// each (start, end, value), resting in between.
-class RecapHeader {
-  const RecapHeader(this.text,
-      {required this.top,
-      required this.at,
-      this.suffix = '',
-      this.big = false,
-      this.countFrom,
-      this.counts = const []});
-  final String text, suffix;
-  final double top, at;
-  final bool big;
-  final double? countFrom;
-  final List<(double, double, double)> counts;
-}
-
+/// Torty talking. It holds for [RecapTimings.dialogHold].
 class RecapDialogSpec {
-  const RecapDialogSpec(this.text, {required this.at, this.until, this.item});
+  const RecapDialogSpec(this.text, {required this.at});
   final String text;
   final double at;
-  final double? until;
-
-  /// Set for a "NEW ITEM" box.
-  final RecapItem? item;
+  double get until =>
+      at + RecapTimings.dialogOpen + RecapTimings.dialogHold;
 }
 
 /// How a found item turns up.
 enum RecapArrival { ahead, fall, boomerang, crown }
 
-/// An item arrives at [arriveAt], rises to the centre at [riseAt] unless it is
-/// worn, then flies into the shell.
-class RecapItemSpec {
-  const RecapItemSpec(this.item, this.arrival,
-      {this.arriveAt = 0,
-      this.passAt,
-      this.riseAt,
-      this.riseY = 285,
-      this.riseSize = 120,
-      required this.flyAt,
-      required this.landAt});
+/// Finding an item, the same for every item but for how it arrives. He notices
+/// it at [notice] and has it at [grab]; the rest follows from there.
+class RecapMoment {
+  const RecapMoment(this.item, this.arrival,
+      {required this.notice,
+      required this.grab,
+      required this.name,
+      required this.stat,
+      required this.message,
+      required this.color,
+      this.pass,
+      this.wave = false});
   final RecapItem item;
   final RecapArrival arrival;
-  final double arriveAt, riseY, riseSize, flyAt, landAt;
-  final double? passAt, riseAt;
+  final double notice, grab;
+  final String name, stat, message;
+  final Color color;
+
+  /// When the boomerang first whips past.
+  final double? pass;
+
+  /// Waves instead of cheering while the item is shown.
+  final bool wave;
+
+  double get open => grab + RecapTimings.lift;
+  double beat(int i) => open + RecapTimings.beatAfter + i * RecapTimings.beat;
+  double get close => beat(3) + RecapTimings.itemHold;
+  double get fly => close + RecapTimings.modalClose - 0.05;
+  double get land => fly + RecapTimings.itemFly;
+  double get end => land + RecapTimings.shellPulse;
+
+  /// He walks on as the item leaves.
+  double get walkOn => close + RecapTimings.modalClose;
 }
 
 /// One screen. Later chapters only add entries to [recapScript].
 class RecapScreenSpec {
   const RecapScreenSpec({
     required this.chapter,
-    required this.intro,
-    this.hold = 2,
+    required this.duration,
     this.seasons = const [(0, RecapSeason.openSky)],
+    this.blend = RecapTimings.themeBlend,
     this.speeds = const [(0, 0)],
     this.poses = const [],
-    this.headers = const [],
-    this.copy = const [],
-    this.dialogs = const [],
-    this.cues = const [],
-    this.button,
-    this.pressAt,
-    this.jumpAt,
-    this.item,
     this.emotes = const [],
+    this.blocks = const [],
+    this.dialogs = const [],
+    this.pressAt,
+    this.moment,
   });
 
   final int chapter;
-  final double intro, hold;
+  final double duration;
 
   /// Each entry holds from its time onwards.
   final List<(double, RecapSeason)> seasons;
+
+  /// Seconds one season takes to turn into the next.
+  final double blend;
   final List<(double, double)> speeds;
 
   /// How Torty stands, when not walking.
   final List<(double, RecapPose)> poses;
-  final List<RecapHeader> headers;
-  final List<RecapCopy> copy;
-  final List<RecapDialogSpec> dialogs;
-  final List<(double, RecapKey)> cues;
-
-  /// The on-screen button appears at this time and presses itself at [pressAt].
-  final (String, double)? button;
-  final double? pressAt, jumpAt;
-  final RecapItemSpec? item;
 
   /// (from, to, pose) shown even while he is walking.
   final List<(double, double, RecapPose)> emotes;
+  final List<RecapBlock> blocks;
+  final List<RecapDialogSpec> dialogs;
+
+  /// When the on-screen button presses itself.
+  final double? pressAt;
+  final RecapMoment? moment;
 
   static T at<T>(List<(double, T)> keys, double time) {
     var value = keys.first.$2;
@@ -118,6 +125,36 @@ class RecapScreenSpec {
   }
 }
 
+/// A screen built around a found item. It ends as the item reaches the shell,
+/// unless [talk] follows.
+RecapScreenSpec _find(
+  RecapMoment moment, {
+  required int chapter,
+  required double stopAt,
+  List<(double, RecapSeason)> seasons = const [(0, RecapSeason.openSky)],
+  List<(double, double, RecapPose)> emotes = const [],
+  List<RecapBlock> blocks = const [],
+  String? talk,
+}) {
+  final dialog = talk == null
+      ? null
+      : RecapDialogSpec(talk, at: moment.walkOn + 0.5);
+  return RecapScreenSpec(
+    chapter: chapter,
+    duration: dialog == null ? moment.end : dialog.until,
+    seasons: seasons,
+    speeds: [
+      (0, RecapTimings.walkSpeed),
+      (stopAt, 0),
+      (moment.walkOn, RecapTimings.walkSpeed),
+    ],
+    emotes: emotes,
+    blocks: blocks,
+    dialogs: [if (dialog != null) dialog],
+    moment: moment,
+  );
+}
+
 List<RecapScreenSpec> recapScript(RecapDataEntity data) {
   final number = NumberFormat.decimalPattern('en_IN');
   final best = data.bestDay;
@@ -126,126 +163,93 @@ List<RecapScreenSpec> recapScript(RecapDataEntity data) {
     // 1. Opening
     RecapScreenSpec(
       chapter: 0,
-      intro: 12.4,
-      hold: 0.2,
-      speeds: const [(0, 0), (11.9, walk)],
-      poses: const [(0, RecapPose.wave), (2.6, RecapPose.happy)],
+      duration: 6.4,
+      speeds: const [(0, 0), (6.1, walk)],
+      poses: const [(0, RecapPose.wave), (2.2, RecapPose.happy)],
       dialogs: [
-        RecapDialogSpec(RecapStrings.hello(data.userName), at: 0.5, until: 3.8),
-        const RecapDialogSpec(RecapStrings.comeAlong, at: 4.2, until: 8.4),
+        RecapDialogSpec(RecapStrings.hello(data.userName), at: 0.2),
+        const RecapDialogSpec(RecapStrings.comeAlong, at: 2.2),
       ],
-      copy: const [
-        RecapCopy(RecapStrings.presents, RecapCopyStyle.large,
-            top: 90, at: 8.8),
+      blocks: const [
+        RecapBlock([
+          RecapLine(RecapStrings.presents, RecapLineKind.large, at: 4.3),
+          RecapLine(RecapStrings.titleTop, RecapLineKind.title, at: 4.4),
+          RecapLine(RecapStrings.titleBottom, RecapLineKind.title, at: 4.5),
+          RecapLine(RecapStrings.start, RecapLineKind.button, at: 4.8),
+        ]),
       ],
-      headers: const [
-        RecapHeader(RecapStrings.titleTop, top: 96, at: 9.0, big: true),
-        RecapHeader(RecapStrings.titleBottom, top: 190, at: 9.2, big: true),
-      ],
-      button: (RecapStrings.start, 10),
-      pressAt: 11.5,
-      cues: const [(11.5, RecapKey.a)],
+      pressAt: 5.9,
     ),
     // 2. Total steps
     RecapScreenSpec(
       chapter: 0,
-      intro: 6,
+      duration: 3.6,
       speeds: const [(0, walk)],
-      copy: const [
-        RecapCopy(RecapStrings.stepsLead, RecapCopyStyle.large,
-            top: 64, at: 0.3),
-        RecapCopy(RecapStrings.stepsMore, RecapCopyStyle.large,
-            top: 232, at: 5.2),
-      ],
-      headers: [
-        RecapHeader(number.format(data.totalSteps),
-            top: 128,
-            at: 1.0,
-            countFrom: 1,
-            counts: [(2.2, 5.0, data.totalSteps.toDouble())]),
+      blocks: [
+        RecapBlock([
+          const RecapLine(RecapStrings.stepsLead, RecapLineKind.large, at: 0),
+          RecapLine(number.format(data.totalSteps), RecapLineKind.header,
+              at: 0.15, count: (0.2, 1.1)),
+          const RecapLine(RecapStrings.stepsMore, RecapLineKind.large,
+              at: 0.55),
+        ]),
       ],
     ),
     // 3. Active days
     RecapScreenSpec(
       chapter: 0,
-      intro: 9.2,
+      duration: 3.6,
       speeds: const [(0, walk)],
+      blend: 0.4,
       seasons: const [
         (0, RecapSeason.openSky),
-        (2.4, RecapSeason.monsoon),
-        (4.6, RecapSeason.autumn),
-        (6.8, RecapSeason.winter),
+        (0.4, RecapSeason.monsoon),
+        (1.0, RecapSeason.autumn),
+        (1.6, RecapSeason.winter),
       ],
-      copy: const [
-        RecapCopy(RecapStrings.daysLead, RecapCopyStyle.large,
-            top: 64, at: 0.3),
-        RecapCopy(RecapStrings.daysAside, RecapCopyStyle.small,
-            top: 210, at: 8.4),
-      ],
-      headers: [
-        RecapHeader(number.format(data.activeDays),
-            suffix: RecapStrings.daysSuffix,
-            top: 84,
-            at: 0.8,
-            countFrom: 1,
-            counts: [(1.4, 8.2, data.activeDays.toDouble())]),
+      blocks: [
+        RecapBlock([
+          const RecapLine(RecapStrings.daysLead, RecapLineKind.large, at: 0),
+          RecapLine(number.format(data.activeDays), RecapLineKind.header,
+              suffix: RecapStrings.daysSuffix, at: 0.15),
+          const RecapLine(RecapStrings.daysAside, RecapLineKind.small,
+              at: 0.5),
+        ]),
       ],
     ),
     // 4. Best day
     if (best != null)
       RecapScreenSpec(
         chapter: 0,
-        intro: 6,
+        duration: 3.8,
         seasons: const [(0, RecapSeason.winter)],
-        speeds: const [(0, walk), (1.2, RecapTimings.sprintSpeed), (3.9, 0)],
+        speeds: const [(0, RecapTimings.stormSpeed), (0.6, 0)],
         poses: const [(0, RecapPose.worried)],
-        copy: [
-          RecapCopy(
-              RecapStrings.bestLead(DateFormat('d MMMM').format(best.date)),
-              RecapCopyStyle.large,
-              top: 64,
-              at: 0.3),
-          const RecapCopy(RecapStrings.bestAside, RecapCopyStyle.small,
-              top: 238, at: 4.8),
-        ],
-        headers: [
-          RecapHeader(number.format(best.steps),
-              suffix: RecapStrings.bestSuffix,
-              top: 130,
-              at: 0.9,
-              countFrom: 1,
-              counts: [(1.2, 4.2, best.steps.toDouble())]),
+        blocks: [
+          RecapBlock([
+            RecapLine(
+                RecapStrings.bestLead(DateFormat('d MMMM').format(best.date)),
+                RecapLineKind.large,
+                at: 0),
+            RecapLine(number.format(best.steps), RecapLineKind.header,
+                suffix: RecapStrings.bestSuffix, at: 0.6, slide: true),
+            const RecapLine(RecapStrings.bestAside, RecapLineKind.small,
+                at: 0.9),
+          ]),
         ],
       ),
     // 5. The streak trophy
-    RecapScreenSpec(
+    _find(
+      RecapMoment(RecapItem.trophy, RecapArrival.ahead,
+          notice: 1.2,
+          grab: 2.0,
+          name: RecapStrings.trophy,
+          stat: RecapStrings.streakStat(data.streakDays),
+          message: RecapStrings.streakMessage(data.streakRank),
+          color: RecapColors.trophyGold),
       chapter: 0,
-      intro: 13,
-      hold: 3,
-      speeds: const [(0, 68), (3.4, 0)],
-      poses: const [
-        (0, RecapPose.happy),
-        (9.6, RecapPose.cheer),
-        (11.4, RecapPose.happy),
-      ],
-      jumpAt: 3.5,
-      item: const RecapItemSpec(RecapItem.trophy, RecapArrival.ahead,
-          arriveAt: 3.4, riseAt: 3.9, flyAt: 8.6, landAt: 9.6),
-      headers: [
-        RecapHeader(number.format(data.streakDays),
-            suffix: RecapStrings.streakSuffix, top: 76, at: 4.6),
-      ],
-      copy: [
-        RecapCopy(RecapStrings.streakAside(data.streakRank),
-            RecapCopyStyle.small,
-            top: 188, at: 5.0),
-      ],
-      dialogs: const [
-        RecapDialogSpec(RecapStrings.foundTrophy,
-            at: 5.6, until: 8.6, item: RecapItem.trophy),
-        RecapDialogSpec(RecapStrings.intoShell, at: 10.2),
-      ],
-      cues: const [(3.5, RecapKey.up), (4.1, RecapKey.a), (9.6, RecapKey.a)],
+      stopAt: 1.6,
+      talk: RecapStrings.intoShell,
     ),
     ..._contests(data),
   ];
@@ -258,153 +262,95 @@ List<RecapScreenSpec> _contests(RecapDataEntity data) {
     // 6. Medals
     RecapScreenSpec(
       chapter: 1,
-      intro: 9,
-      seasons: const [(0, RecapSeason.openSky), (2.0, RecapSeason.spring)],
+      duration: 4.6,
+      blend: 1,
+      seasons: const [(0, RecapSeason.spring)],
       speeds: const [(0, walk)],
-      emotes: const [(6.2, 7.4, RecapPose.cheer)],
-      jumpAt: 6.2,
-      cues: const [(6.2, RecapKey.up)],
-      copy: const [
-        RecapCopy(RecapStrings.bigOnes, RecapCopyStyle.large,
-            top: 120, at: 0.3, until: 2.4),
-        RecapCopy(RecapStrings.medalsLead, RecapCopyStyle.large,
-            top: 64, at: 3.2),
-        RecapCopy(RecapStrings.medalsAside, RecapCopyStyle.small,
-            top: 232, at: 5.4),
-      ],
-      headers: [
-        RecapHeader('${data.medals}',
-            suffix: RecapStrings.medalsSuffix, top: 128, at: 4.4),
+      emotes: const [(1.8, 2.6, RecapPose.cheer)],
+      blocks: [
+        const RecapBlock([
+          RecapLine(RecapStrings.bigOnes, RecapLineKind.large, at: 0),
+        ], until: 1.1),
+        RecapBlock([
+          const RecapLine(RecapStrings.hyderabad, RecapLineKind.large,
+              at: 1.1),
+          const RecapLine(RecapStrings.madhya, RecapLineKind.large, at: 1.4),
+          RecapLine('${data.medals}', RecapLineKind.header,
+              suffix: RecapStrings.medalsSuffix, at: 1.7),
+          const RecapLine(RecapStrings.medalsAside, RecapLineKind.small,
+              at: 2.0),
+        ]),
       ],
     ),
     // 7. The star
-    RecapScreenSpec(
+    _find(
+      RecapMoment(RecapItem.star, RecapArrival.fall,
+          notice: 0.5,
+          grab: 1.7,
+          name: RecapStrings.star,
+          stat: RecapStrings.firstStat(
+              data.firstContestDays, data.firstContestLength),
+          message: RecapStrings.firstMessage,
+          color: RecapColors.starYellow),
       chapter: 1,
-      intro: 12,
+      stopAt: 0.7,
       seasons: const [(0, RecapSeason.spring)],
-      speeds: const [(0, walk), (6.6, 0)],
-      jumpAt: 5.8,
-      item: const RecapItemSpec(RecapItem.star, RecapArrival.fall,
-          arriveAt: 4.2,
-          riseAt: 6.5,
-          riseY: 310,
-          riseSize: 88,
-          flyAt: 10.4,
-          landAt: 11.4),
-      cues: const [
-        (5.8, RecapKey.up),
-        (6.15, RecapKey.a),
-        (11.4, RecapKey.a),
-      ],
-      copy: const [
-        RecapCopy(RecapStrings.firstLead, RecapCopyStyle.large,
-            top: 64, at: 0.4),
-        RecapCopy(RecapStrings.firstAside, RecapCopyStyle.large,
-            top: 232, at: 3.8),
-      ],
-      headers: [
-        RecapHeader('${data.firstContestDays}',
-            suffix: RecapStrings.ofDays(data.firstContestLength),
-            top: 128,
-            at: 1.2,
-            countFrom: 1,
-            counts: [(1.6, 3.6, data.firstContestDays.toDouble())]),
-      ],
-      dialogs: const [
-        RecapDialogSpec(RecapStrings.foundStar,
-            at: 7.6, until: 10.4, item: RecapItem.star),
-      ],
     ),
     // 8. The boomerang
-    RecapScreenSpec(
+    _find(
+      const RecapMoment(RecapItem.boomerang, RecapArrival.boomerang,
+          pass: 1.0,
+          notice: 2.3,
+          grab: 3.2,
+          name: RecapStrings.boomerang,
+          stat: RecapStrings.cameBack,
+          message: RecapStrings.cameBackMessage,
+          color: RecapColors.boomerangOrange),
       chapter: 1,
-      intro: 15,
-      seasons: const [
-        (0, RecapSeason.spring),
-        (0.8, RecapSeason.monsoon),
-        (6.6, RecapSeason.autumn),
-      ],
-      speeds: const [(0, walk), (8.6, 0)],
-      emotes: const [(0.4, 8.4, RecapPose.worried)],
-      item: const RecapItemSpec(RecapItem.boomerang, RecapArrival.boomerang,
-          passAt: 3.2,
-          arriveAt: 7.2,
-          riseAt: 9,
-          riseY: 305,
-          riseSize: 100,
-          flyAt: 13.4,
-          landAt: 14.4),
-      cues: const [(8.6, RecapKey.a), (14.4, RecapKey.a)],
-      copy: const [
-        RecapCopy(RecapStrings.missed, RecapCopyStyle.large,
-            top: 120, at: 1.8, until: 7.0),
-        RecapCopy(RecapStrings.butYou, RecapCopyStyle.large,
-            top: 80, at: 9.2),
-        RecapCopy(RecapStrings.nextOne, RecapCopyStyle.large,
-            top: 214, at: 10.0),
-      ],
-      headers: const [
-        RecapHeader(RecapStrings.cameBack, top: 112, at: 9.5),
-      ],
-      dialogs: const [
-        RecapDialogSpec(RecapStrings.foundBoomerang,
-            at: 10.8, until: 13.4, item: RecapItem.boomerang),
+      stopAt: 2.7,
+      seasons: const [(0, RecapSeason.monsoon), (1.5, RecapSeason.autumn)],
+      emotes: const [(0, 2.3, RecapPose.worried)],
+      blocks: const [
+        RecapBlock([
+          RecapLine(RecapStrings.missed, RecapLineKind.large, at: 0),
+        ], until: 2.2),
       ],
     ),
     // 9. Contest days
     RecapScreenSpec(
       chapter: 1,
-      intro: 11.5,
+      duration: 4.8,
       seasons: const [(0, RecapSeason.autumn)],
-      speeds: const [(0, walk), (4.8, RecapTimings.sprintSpeed), (8.0, 0)],
-      copy: [
-        const RecapCopy(RecapStrings.contestLead, RecapCopyStyle.large,
-            top: 72, at: 8.2),
-        RecapCopy(RecapStrings.contestAside(data.otherHitRate),
-            RecapCopyStyle.small,
-            top: 270, at: 8.6),
+      speeds: const [(0, walk), (2.0, RecapTimings.sprintSpeed)],
+      blocks: [
+        RecapBlock([
+          const RecapLine(RecapStrings.otherLead, RecapLineKind.large, at: 0),
+          RecapLine('${data.otherHitRate}', RecapLineKind.header,
+              suffix: RecapStrings.percent, at: 0.15),
+          const RecapLine(RecapStrings.ofTime, RecapLineKind.large, at: 0.45),
+        ], until: 2.0),
+        RecapBlock([
+          const RecapLine(RecapStrings.contestLead, RecapLineKind.large,
+              at: 2.0),
+          RecapLine('${data.contestHitRate}', RecapLineKind.header,
+              suffix: RecapStrings.percent, at: 2.0),
+          const RecapLine(RecapStrings.contests, RecapLineKind.large,
+              at: 2.2),
+        ]),
       ],
-      headers: [
-        RecapHeader('${data.contestHitRate}',
-            suffix: RecapStrings.percent,
-            big: true,
-            top: 108,
-            at: 0.6,
-            countFrom: 1,
-            counts: [
-              (1.0, 3.0, data.otherHitRate.toDouble()),
-              (5.0, 7.8, data.contestHitRate.toDouble()),
-            ]),
-      ],
-      dialogs: const [RecapDialogSpec(RecapStrings.contests, at: 9.4)],
     ),
     // 10. The crown
-    RecapScreenSpec(
+    _find(
+      RecapMoment(RecapItem.crown, RecapArrival.crown,
+          notice: 1.4,
+          grab: 2.3,
+          name: RecapStrings.crown,
+          stat: RecapStrings.stateStat(data.stateRank),
+          message: RecapStrings.pleaseWave,
+          color: RecapColors.crownPink,
+          wave: true),
       chapter: 1,
-      intro: 14,
-      hold: 3,
-      seasons: const [(0, RecapSeason.autumn), (0.6, RecapSeason.openSky)],
-      speeds: const [(0, walk), (3.2, 0)],
-      poses: const [
-        (0, RecapPose.happy),
-        (9.4, RecapPose.wave),
-        (11.8, RecapPose.happy),
-      ],
-      item: const RecapItemSpec(RecapItem.crown, RecapArrival.crown,
-          arriveAt: 1.0, flyAt: 12.0, landAt: 13.0),
-      cues: const [(3.4, RecapKey.a), (13.0, RecapKey.a)],
-      headers: [
-        RecapHeader(RecapStrings.rank(data.stateRank), top: 84, at: 4.0),
-      ],
-      copy: const [
-        RecapCopy(RecapStrings.stateAside, RecapCopyStyle.large,
-            top: 188, at: 4.5),
-      ],
-      dialogs: const [
-        RecapDialogSpec(RecapStrings.foundCrown,
-            at: 5.4, until: 8.4, item: RecapItem.crown),
-        RecapDialogSpec(RecapStrings.pleaseWave, at: 8.8, until: 11.8),
-      ],
+      stopAt: 1.2,
     ),
   ];
 }

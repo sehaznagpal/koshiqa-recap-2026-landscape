@@ -21,38 +21,46 @@ abstract final class RecapStrings {
   static const String daysSuffix = ' DAYS';
   static const String daysAside = 'Rain, weddings, Mondays and all.';
 
-  static String bestLead(String date) => 'Your biggest day? $date.';
+  // A no-break space (\u00A0) keeps a date, place or "10K" on its line.
+  static String bestLead(String date) =>
+      'Your biggest day? ${date.replaceAll(' ', '\u00A0')}.';
   static const String bestSuffix = ' STEPS';
   static const String bestAside = 'What were you running from?';
 
-  static const String streakSuffix = ' DAYS';
-  static String streakAside(int rank) =>
-      'in a row. #$rank on the streak board.';
-  static const String foundTrophy = 'You found: The Trophy!';
+  static const String trophy = 'THE TROPHY';
+  static String streakStat(int days) => '$days days in a row';
+  static String streakMessage(int rank) =>
+      '#$rank on the streak board. That takes heart. Keep it up!';
   static const String intoShell =
       "Into the shell it goes. Let's see what else is out there.";
 
   static const String bigOnes = 'Then came the big ones.';
-  static const String medalsLead = 'Hyderabad, done. Madhya Pradesh, done.';
+  static const String hyderabad = 'Hyderabad,\u00A0done.';
+  static const String madhya = 'Madhya\u00A0Pradesh,\u00A0done.';
   static const String medalsSuffix = ' MEDALS';
   static const String medalsAside =
-      'home, and up from the 10K Club to the 12K Club.';
-  static const String firstLead = 'Your first contest ever. You hit 10K on';
-  static String ofDays(int total) => ' OF $total';
-  static const String firstAside = 'days.';
-  static const String foundStar = 'You found: The Star!';
+      'Up from the 10K\u00A0Club to the 12K\u00A0Club.';
+
+  static const String star = 'THE STAR';
+  static String firstStat(int hit, int total) =>
+      '10K on $hit of $total days';
+  static const String firstMessage =
+      'Your first contest ever. What a way to start!';
+
   static const String missed = 'You missed Assam.';
-  static const String butYou = 'But you';
-  static const String cameBack = 'CAME BACK';
-  static const String nextOne = 'for the very next one.';
-  static const String foundBoomerang = 'You found: The Boomerang!';
-  static const String contestLead = 'On contest days, you hit 10K';
+  static const String boomerang = 'THE BOOMERANG';
+  static const String cameBack = 'You came back';
+  static const String cameBackMessage =
+      "Missed Assam, showed up for the very next one. That's the spirit!";
+
+  static const String otherLead = 'On other days, you hit\u00A010K';
+  static const String contestLead = 'On contest days, you hit\u00A010K';
   static const String percent = '%';
-  static String contestAside(int other) => 'of the time. Other days? $other%.';
+  static const String ofTime = 'of the time.';
   static const String contests = 'Contests bring out something in you.';
-  static String rank(int place) => '#$place';
-  static const String stateAside = 'in all of Telangana.';
-  static const String foundCrown = 'You found: The Crown!';
+
+  static const String crown = 'THE CROWN';
+  static String stateStat(int place) => '#$place in all of Telangana';
   static const String pleaseWave = 'Please wave, your majesty.';
 
   static const String keyLeft = 'Previous scene';

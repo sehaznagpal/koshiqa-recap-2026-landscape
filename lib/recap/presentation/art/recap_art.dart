@@ -12,6 +12,7 @@ enum RecapPose {
   blink('blink'),
   wave('wave'),
   laugh('laugh'),
+  thinking('thinking'),
   worried('worried'),
   cheer('cheer'),
   frontQuarter('front_quarter'),
@@ -70,7 +71,7 @@ class RecapArt {
     'winter_ground', 'winter_sky', 'winter_falling', 'shell', 'button_ink',
     'button_lip', 'tail_lip', 'tail_border', 'tail_panel', 'next_arrow',
     'spring_land', 'spring_sky', 'spring_branch', 'spring_ground',
-    'spring_falling', //
+    'spring_falling', 'sparkle', //
   ];
 
   static Future<RecapArt> load() async {

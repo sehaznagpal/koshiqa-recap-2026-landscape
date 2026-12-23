@@ -7,6 +7,13 @@ class RecapPlaybackController extends ChangeNotifier {
   int _index = 0;
   double _time = 0;
   double? _leftAt;
+  int? _previousIndex;
+  double _previousTime = 0;
+
+  /// The scene just left and how far it had got, so its text can leave as the
+  /// next one's arrives.
+  int? get previousIndex => _previousIndex;
+  double get previousTime => _previousTime;
   bool _paused = false;
   double _speed = 1;
 
@@ -31,6 +38,7 @@ class RecapPlaybackController extends ChangeNotifier {
   void attach(List<RecapTimeline> timelines) {
     _timelines = timelines;
     _index = 0;
+    _previousIndex = null;
     _time = 0;
     _leftAt = null;
     _paused = false;
@@ -41,6 +49,8 @@ class RecapPlaybackController extends ChangeNotifier {
     if (current == null || _paused) return;
     _time += seconds * _speed;
     if (_time >= _total && !isLast) {
+      _previousIndex = _index;
+      _previousTime = leaveAt;
       _time -= _total;
       _leftAt = null;
       _index++;
@@ -67,6 +77,8 @@ class RecapPlaybackController extends ChangeNotifier {
 
   void jumpTo(int index) {
     if (_timelines.isEmpty) return;
+    _previousIndex = _index;
+    _previousTime = _time;
     _index = index.clamp(0, _timelines.length - 1);
     _time = 0;
     _leftAt = null;

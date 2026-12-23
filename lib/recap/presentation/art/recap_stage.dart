@@ -19,7 +19,7 @@ class _Season {
   /// (art, size, starting x, how far its base sits below the land top).
   final List<(String, Size, double, double)> props;
 
-  /// (art, size, starting x, height as a share of the screen).
+  /// (art, size, starting x, y), high enough to stay clear of the text.
   final List<(String, Size, double, double)> clouds;
   final double fall;
 }
@@ -28,8 +28,8 @@ const Map<RecapSeason, _Season> _seasons = {
   RecapSeason.openSky: _Season('open', 20, [
     ('open_ground', Size(20, 28), 290, 24),
   ], [
-    ('open_cloud', Size(128, 44), 30, 0.50),
-    ('open_cloud', Size(128, 44), 300, 0.38),
+    ('open_cloud', Size(96, 33), 30, 58),
+    ('open_cloud', Size(72, 25), 230, 96),
   ], 0),
   RecapSeason.spring: _Season('spring', 20, [
     ('spring_ground', Size(20, 28), 180, 20),
@@ -37,14 +37,14 @@ const Map<RecapSeason, _Season> _seasons = {
   RecapSeason.monsoon: _Season('monsoon', 20, [
     ('monsoon_ground', Size(96, 16), 250, 36),
   ], [
-    ('monsoon_cloud', Size(128, 44), 10, 0.09),
-    ('monsoon_cloud2', Size(132, 52), 260, 0.44),
+    ('monsoon_cloud', Size(96, 33), 10, 56),
+    ('monsoon_cloud2', Size(99, 39), 220, 70),
   ], RecapTimings.rainFall),
   RecapSeason.autumn: _Season('autumn', 28, [
-    ('autumn_tree', Size(120, 152), 250, 24),
+    ('autumn_tree', Size(96, 122), 250, 24),
     ('autumn_ground', Size(88, 24), 40, 24),
   ], [
-    ('autumn_cloud', Size(44, 16), 270, 0.42),
+    ('autumn_cloud', Size(44, 16), 270, 66),
   ], RecapTimings.leafFall),
   RecapSeason.winter: _Season('winter', 20, [
     ('winter_ground', Size(44, 20), 230, 32),
@@ -96,16 +96,15 @@ class RecapStage {
     final spring = world.share(RecapSeason.spring);
     vector(canvas, 'spring_sky', const Rect.fromLTWH(-22, -100, 390, 844),
         spring);
-    vector(canvas, 'spring_branch', const Rect.fromLTWH(88, -48, 280, 168),
+    vector(canvas, 'spring_branch', const Rect.fromLTWH(220, 52, 130, 78),
         spring);
     // The sun drifts from one season's place to the next.
     final winter = world.share(RecapSeason.winter);
     final open = world.share(RecapSeason.openSky);
-    final drift = (world.clock * 0.8) % 40;
     vector(canvas, 'open_sun',
-        Rect.fromLTWH(268 - drift, height * 0.40, 68, 68), open);
+        const Rect.fromLTWH(274, 54, 52, 52), open);
     vector(canvas, 'winter_sun',
-        Rect.fromLTWH(20 + drift, height * 0.40, 68, 68), winter);
+        const Rect.fromLTWH(274, 54, 52, 52), winter);
 
     for (final MapEntry(key: season, value: look) in _seasons.entries) {
       final share = world.share(season);
@@ -114,7 +113,7 @@ class RecapStage {
         final travel = world.clock * 1.6 + world.scroll * 0.04;
         final left = (x - travel + size.width) % (_w + size.width + 60) -
             size.width;
-        vector(canvas, name, Offset(left, height * y) & size, share);
+        vector(canvas, name, Offset(left, y) & size, share);
       }
     }
 
@@ -136,13 +135,23 @@ class RecapStage {
       }
       for (final (name, size, x, base) in look.props) {
         final left = world.loop(x, size.width);
-        vector(canvas, name,
-            Offset(left, top + base - size.height) & size, world.share(season));
+        // A tall prop never comes to rest behind Torty.
+        final behind = size.height > 60 &&
+            left < RecapDimens.tortyLeft + RecapDimens.torty.width &&
+            left + size.width > RecapDimens.tortyLeft;
+        final moving = behind
+            ? (world.speed / RecapTimings.walkSpeed).clamp(0.0, 1.0)
+            : 1.0;
+        vector(canvas, name, Offset(left, top + base - size.height) & size,
+            world.share(season) * moving);
       }
     }
   }
 
   void weather(Canvas canvas, double height) {
+    canvas.save();
+    canvas.clipRect(
+        Rect.fromLTRB(0, RecapDimens.barBottom, _w, height));
     for (final MapEntry(key: season, value: look) in _seasons.entries) {
       final alpha = world.weather[season]!;
       if (alpha <= 0) continue;
@@ -155,6 +164,7 @@ class RecapStage {
         }
       }
     }
+    canvas.restore();
   }
 
   void torty(Canvas canvas, double height, RecapPose pose, {double lift = 0}) {

@@ -45,6 +45,9 @@ class RecapKeys extends ChangeNotifier {
   bool isDown(RecapKey key) =>
       _held.containsKey(key) || (_walking && key == RecapKey.right);
 
+  /// A light tap in the hand.
+  void buzz() => _haptic();
+
   /// Lights a key for something Torty does, without navigating.
   void cue(RecapKey key) {
     _held[key] = 0;

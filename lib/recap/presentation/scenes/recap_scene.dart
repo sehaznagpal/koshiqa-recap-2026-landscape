@@ -16,18 +16,18 @@ class RecapFrame {
     required this.height,
     required this.textScale,
     this.time = 0,
-    this.leaveAt,
+    this.leaving,
   });
 
   /// Canvas height in design units. Width is always 346.
   final double height;
   final double textScale;
 
-  /// Seconds into the scene. Keeps running after the hold.
-  double time;
+  /// Seconds into the scene.
+  final double time;
 
-  /// When the text leaves. Null on the last screen.
-  final double? leaveAt;
+  /// Seconds since the scene was left, while its text is still going.
+  final double? leaving;
 }
 
 abstract class RecapScene {
@@ -36,6 +36,9 @@ abstract class RecapScene {
   String get semanticsLabel;
 
   void paint(Canvas canvas, RecapFrame frame);
+
+  /// Only the text, over the scene that follows.
+  void paintLeaving(Canvas canvas, RecapFrame frame);
 
   void dispose() {}
 }

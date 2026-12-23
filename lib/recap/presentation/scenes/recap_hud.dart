@@ -36,7 +36,7 @@ class RecapHud {
       required double fill,
       required int count,
       double pulse = 0}) {
-    final ink = stage.world.theme.ink;
+    final ink = stage.world.theme.bar;
     const bar = RecapDimens.progress;
     final width = (bar.width -
             RecapDimens.progressGap * (RecapDimens.chapters - 1)) /

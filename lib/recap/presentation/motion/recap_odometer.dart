@@ -1,8 +1,6 @@
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
-import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_text_image.dart';
-import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 
 class _Glyph {
   _Glyph(String text, TextStyle style)
@@ -73,41 +71,37 @@ class RecapOdometer {
     return width;
   }
 
-  /// [value] is the count to show; leave it out for the final text.
-  void paint(Canvas canvas, double time,
+  /// [value] is the count to show; leave it out for the final text. [top] is
+  /// the top of the line box. Entry and exit motion belong to the caller.
+  void paint(Canvas canvas,
       {required double centre,
       required double top,
-      required double at,
       required RecapTheme theme,
       double? value,
-      double? exitAt}) {
-    final enter = recapEnter(time, at);
-    final leave = recapLeave(time, exitAt);
-    final opacity = enter * (1 - leave);
+      double opacity = 1}) {
     if (opacity <= 0) return;
-
     final cells = _cells(value);
     var width = _suffix?.fill.width ?? 0;
     for (final cell in cells) {
       width += cell.$2;
     }
-    final y = top +
-        (1 - enter) * RecapTimings.wordRise;
-    final x0 = centre - width / 2 - leave * RecapTimings.textDrift;
+    final x0 = centre - width / 2;
 
     canvas.save();
-    canvas.translate(centre, y + height);
+    canvas.translate(centre, top + height);
     canvas.skew(_skew, 0);
-    canvas.translate(-centre, -(y + height));
+    canvas.translate(-centre, -(top + height));
     // All the depth first, so no column's face sits under its neighbour's.
     for (final step in _depth) {
-      _run(canvas, cells, x0 + step.dx, y + step.dy, theme.headerDepth,
+      _run(canvas, cells, x0 + step.dx, top + step.dy, theme.headerDepth,
           opacity, (g) => g.fill);
     }
-    _run(canvas, cells, x0, y, theme.header, opacity, (g) => g.fill);
-    _run(canvas, cells, x0, y, theme.headerShine, opacity, (g) => g.shine);
+    _run(canvas, cells, x0, top, theme.header, opacity, (g) => g.fill);
+    _run(canvas, cells, x0, top, theme.headerShine, opacity, (g) => g.shine);
     canvas.restore();
   }
+
+  double get width => _fullWidth;
 
   /// Each cell is (glyphs rolling through it, width, roll 0 to 1).
   List<(List<String>, double, double)> _cells(double? value) {

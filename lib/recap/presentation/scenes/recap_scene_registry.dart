@@ -23,16 +23,15 @@ abstract final class RecapSceneRegistry {
       var before = 0.0, length = 0.0;
       for (var j = 0; j < script.length; j++) {
         if (script[j].chapter != spec.chapter) continue;
-        final seconds = script[j].intro + script[j].hold;
+        final seconds = script[j].duration;
         length += seconds;
         if (j < i) before += seconds;
       }
       scenes.add(RecapScriptScene(spec, stage, hud,
-          isLast: i == script.length - 1,
           carried: carried,
           chapterBefore: before,
           chapterLength: length));
-      if (spec.item != null) carried++;
+      if (spec.moment != null) carried++;
     }
     return scenes;
   }

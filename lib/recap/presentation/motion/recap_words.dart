@@ -10,11 +10,11 @@ double recapEnter(double time, double at,
         [double duration = RecapTimings.wordEnter]) =>
     RecapTimings.textEnter.transform(recapSpan(time, at, at + duration));
 
-/// 0 in place, 1 gone with the world.
-double recapLeave(double time, double? at) => at == null
+/// 0 in place, 1 gone. [since] is the time since the exit began.
+double recapLeave(double? since) => since == null || since <= 0
     ? 0
     : RecapTimings.textExit
-        .transform(recapSpan(time, at, at + RecapTimings.textLeave));
+        .transform(recapSpan(since, 0, RecapTimings.textLeave));
 
 class _Word {
   _Word(this.image, this.line, this.x);
@@ -54,24 +54,22 @@ class RecapWords {
 
   double get height => lineHeight * _lines.length;
 
-  /// [left] is the centre when centred. With [byLine] each line fades in whole
-  /// and does not rise.
+  /// [left] is the centre when centred. With [whole] the text fades in at
+  /// once, without moving.
   void paint(Canvas canvas, double time,
       {required double left,
       required double top,
       required double at,
       required Color color,
-      double? exitAt,
+      double? exit,
       double opacity = 1,
-      bool byLine = false}) {
-    final leave = recapLeave(time, exitAt);
+      bool whole = false}) {
+    final leave = recapLeave(exit);
     final drift = -leave * RecapTimings.textDrift;
     for (var i = 0; i < _words.length; i++) {
       final word = _words[i];
-      final enter = byLine
-          ? recapEnter(time, at + word.line * RecapTimings.lineStagger,
-              RecapTimings.lineFade)
-          : recapEnter(time, at + i * RecapTimings.wordStagger);
+      final enter = recapEnter(
+          time, whole ? at : at + i * RecapTimings.wordStagger);
       final start = centred ? left - _lines[word.line] / 2 : left;
       word.image.paint(
         canvas,
@@ -79,7 +77,7 @@ class RecapWords {
           start + word.x + drift,
           top +
               word.line * lineHeight +
-              (byLine ? 0 : (1 - enter) * RecapTimings.wordRise),
+              (whole ? 0 : (1 - enter) * RecapTimings.wordRise),
         ),
         color,
         enter * (1 - leave) * opacity,

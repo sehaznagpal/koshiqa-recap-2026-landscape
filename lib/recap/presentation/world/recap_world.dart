@@ -46,7 +46,8 @@ class RecapWorld {
   void advance(double dt,
       {required RecapSeason sky,
       required RecapSeason falling,
-      required double targetSpeed}) {
+      required double targetSpeed,
+      double blend = RecapTimings.themeBlend}) {
     clock += dt;
     if (sky != season) {
       _start = theme;
@@ -54,7 +55,7 @@ class RecapWorld {
       season = sky;
       _mix = 0;
     }
-    _mix = min(1, _mix + dt / RecapTimings.themeBlend);
+    _mix = min(1, _mix + dt / blend);
     speed += (targetSpeed - speed) * min(1, dt * RecapTimings.speedEase);
     if (targetSpeed == 0 && speed < 3) speed = 0;
     scroll += speed * dt;

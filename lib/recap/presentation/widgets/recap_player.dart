@@ -103,7 +103,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
                 tooltip: RecapStrings.close,
                 onPressed: () => Navigator.maybePop(context),
                 icon: Icon(Icons.close,
-                    color: _scenes.first.stage.world.theme.ink),
+                    color: _scenes.first.stage.world.theme.bar),
               ),
             ),
           ),
