@@ -1,0 +1,11 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="52" height="52" viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Sparkle" clip-path="url(#clip0_0_154)">
+<path id="spark/1" d="M24 0H28V4H24V0ZM24 8H28V24H44V28H28V44H24V28H8V24H24V8ZM0 24H4V28H0V24ZM48 24H52V28H48V24ZM24 48H28V52H24V48Z" fill="#E9C94F"/>
+<path id="spark/2" d="M24 16H28V24H36V28H28V36H24V28H16V24H24V16Z" fill="#F7E07A"/>
+</g>
+<defs>
+<clipPath id="clip0_0_154">
+<rect width="52" height="52" fill="white"/>
+</clipPath>
+</defs>
+</svg>

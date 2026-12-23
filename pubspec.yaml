@@ -31,3 +31,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/recap/
+    # Sandbox only: the reviewers' chapter index.
+    - assets/sandbox/

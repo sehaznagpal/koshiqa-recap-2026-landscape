@@ -15,7 +15,11 @@ import 'package:provider/provider.dart';
 
 /// Public entry point of the recap.
 class RecapScreen extends StatefulWidget {
-  const RecapScreen({super.key, required this.onShare, this.playback});
+  const RecapScreen(
+      {super.key, required this.onShare, this.playback, this.startChapter});
+
+  /// Opens on this chapter, counting from 1, instead of the opening.
+  final int? startChapter;
 
   /// Receives the share card as PNG bytes.
   final ValueChanged<Uint8List> onShare;
@@ -72,6 +76,7 @@ class _RecapScreenState extends State<RecapScreen>
                     story: controller.story!,
                     art: controller.art!,
                     keys: _keys,
+                    startChapter: widget.startChapter,
                   ),
                 RecapLoadState.empty =>
                   const RecapMessageView(message: RecapStrings.emptyTitle),

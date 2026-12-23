@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
@@ -16,11 +18,13 @@ class RecapPlayer extends StatefulWidget {
     required this.story,
     required this.art,
     required this.keys,
+    this.startChapter,
   });
 
   final RecapStoryEntity story;
   final RecapArt art;
   final RecapKeys keys;
+  final int? startChapter;
 
   @override
   State<RecapPlayer> createState() => _RecapPlayerState();
@@ -34,7 +38,17 @@ class _RecapPlayerState extends State<RecapPlayer> {
   @override
   void initState() {
     super.initState();
-    _playback.attach([for (final scene in _scenes) scene.timeline]);
+    final chapter = widget.startChapter;
+    var start = 0;
+    if (chapter != null) {
+      start = max(
+          0, _scenes.indexWhere((scene) => scene.spec.chapter == chapter - 1));
+      // The world is already in that chapter's first season.
+      _scenes.first.stage.world
+          .startIn(_scenes[start].spec.seasons.first.$2);
+    }
+    _playback.attach([for (final scene in _scenes) scene.timeline],
+        start: start);
     widget.keys.onTick = (dt) =>
         _scenes[_playback.index].advance(_playback.time, dt, widget.keys);
   }

@@ -43,6 +43,13 @@ class RecapWorld {
   double share(RecapSeason s) =>
       (s == season ? eased : 0) + (s == _from ? 1 - eased : 0);
 
+  /// Begins in [first] with nothing to blend from.
+  void startIn(RecapSeason first) {
+    season = _from = first;
+    _start = first.theme;
+    _mix = 1;
+  }
+
   void advance(double dt,
       {required RecapSeason sky,
       required RecapSeason falling,

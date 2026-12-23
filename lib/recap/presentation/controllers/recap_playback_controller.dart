@@ -35,9 +35,9 @@ class RecapPlaybackController extends ChangeNotifier {
     return current == null ? 0 : (_time / _total).clamp(0.0, 1.0);
   }
 
-  void attach(List<RecapTimeline> timelines) {
+  void attach(List<RecapTimeline> timelines, {int start = 0}) {
     _timelines = timelines;
-    _index = 0;
+    _index = start;
     _previousIndex = null;
     _time = 0;
     _leftAt = null;
