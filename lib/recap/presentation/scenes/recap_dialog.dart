@@ -15,11 +15,11 @@ import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 class RecapDialog {
   RecapDialog(this.spec, this.stage, double textScale)
       : _words = RecapWords(spec.text, RecapTextStyles.dialog,
-            maxWidth: spec.item ? 162 : 246,
+            maxWidth: spec.item != null ? 162 : 246,
             textScale: textScale,
             centred: false),
         _tag = RecapTextImage(
-            spec.item ? RecapStrings.newItem : RecapStrings.speaker,
+            spec.item != null ? RecapStrings.newItem : RecapStrings.speaker,
             RecapTextStyles.tag);
 
   final RecapDialogSpec spec;
@@ -38,7 +38,7 @@ class RecapDialog {
     if (alpha <= 0) return;
     final theme = stage.world.theme;
     final inner =
-        spec.item ? max(_words.height, RecapDimens.itemSize) : _words.height;
+        spec.item != null ? max(_words.height, RecapDimens.itemSize) : _words.height;
     final box = Size(RecapDimens.dialogWidth, 24 + inner + 20);
     final left = RecapDimens.dialogLeft - leave * RecapTimings.textDrift;
     final top = RecapStage.headTop(height) -
@@ -82,7 +82,7 @@ class RecapDialog {
     rect(theme.dialog, 9, 3, 9, 3);
 
     final bottom = box.height;
-    if (!spec.item) {
+    if (spec.item == null) {
       part('tail_lip', Rect.fromLTWH(39, bottom + 3, 21, 12), theme.lip);
       part('tail_border', Rect.fromLTWH(39, bottom - 6, 21, 15), theme.ink);
       part('tail_panel', Rect.fromLTWH(42, bottom - 6, 15, 12), theme.dialog);
@@ -92,10 +92,10 @@ class RecapDialog {
           theme.ink);
     }
     var textLeft = 18.0;
-    if (spec.item) {
+    if (spec.item case final item?) {
       stage.image(
           canvas,
-          stage.art.trophy,
+          stage.art.items[item]!,
           const Rect.fromLTWH(
               18, 24, RecapDimens.itemSize, RecapDimens.itemSize),
           alpha);

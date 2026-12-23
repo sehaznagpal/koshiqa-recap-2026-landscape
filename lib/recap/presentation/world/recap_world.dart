@@ -4,11 +4,12 @@ import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 
-enum RecapSeason { openSky, monsoon, autumn, winter }
+enum RecapSeason { openSky, spring, monsoon, autumn, winter }
 
 extension RecapSeasonTheme on RecapSeason {
   RecapTheme get theme => switch (this) {
         RecapSeason.openSky => RecapColors.openSky,
+        RecapSeason.spring => RecapColors.spring,
         RecapSeason.monsoon => RecapColors.monsoon,
         RecapSeason.autumn => RecapColors.autumn,
         RecapSeason.winter => RecapColors.winter,

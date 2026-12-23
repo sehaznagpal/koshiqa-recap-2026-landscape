@@ -32,6 +32,29 @@ abstract final class RecapStrings {
   static const String intoShell =
       "Into the shell it goes. Let's see what else is out there.";
 
+  static const String bigOnes = 'Then came the big ones.';
+  static const String medalsLead = 'Hyderabad, done. Madhya Pradesh, done.';
+  static const String medalsSuffix = ' MEDALS';
+  static const String medalsAside =
+      'home, and up from the 10K Club to the 12K Club.';
+  static const String firstLead = 'Your first contest ever. You hit 10K on';
+  static String ofDays(int total) => ' OF $total';
+  static const String firstAside = 'days.';
+  static const String foundStar = 'You found: The Star!';
+  static const String missed = 'You missed Assam.';
+  static const String butYou = 'But you';
+  static const String cameBack = 'CAME BACK';
+  static const String nextOne = 'for the very next one.';
+  static const String foundBoomerang = 'You found: The Boomerang!';
+  static const String contestLead = 'On contest days, you hit 10K';
+  static const String percent = '%';
+  static String contestAside(int other) => 'of the time. Other days? $other%.';
+  static const String contests = 'Contests bring out something in you.';
+  static String rank(int place) => '#$place';
+  static const String stateAside = 'in all of Telangana.';
+  static const String foundCrown = 'You found: The Crown!';
+  static const String pleaseWave = 'Please wave, your majesty.';
+
   static const String keyLeft = 'Previous scene';
   static const String keyRight = 'Next scene';
   static const String keyUp = 'Up';

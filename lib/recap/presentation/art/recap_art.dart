@@ -29,6 +29,9 @@ enum RecapPose {
   final String file;
 }
 
+/// Things Torty finds and keeps in his shell.
+enum RecapItem { trophy, star, boomerang, crown }
+
 Future<ui.Image> recapImage(String asset) async {
   final data = await rootBundle.load(asset);
   final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
@@ -53,11 +56,11 @@ Future<ui.Image> recapSvg(String asset, {double density = 3}) async {
 /// Every image the story draws, decoded before it starts.
 class RecapArt {
   const RecapArt(
-      {required this.torty, required this.vector, required this.trophy});
+      {required this.torty, required this.vector, required this.items});
 
   final List<ui.Image> torty;
   final Map<String, ui.Image> vector;
-  final ui.Image trophy;
+  final Map<RecapItem, ui.Image> items;
 
   static const List<String> _vectors = [
     'open_land', 'open_cloud', 'open_sun', 'open_ground', 'open_sky',
@@ -65,7 +68,9 @@ class RecapArt {
     'monsoon_falling', 'autumn_land', 'autumn_cloud', 'autumn_tree',
     'autumn_ground', 'autumn_falling', 'winter_land', 'winter_sun',
     'winter_ground', 'winter_sky', 'winter_falling', 'shell', 'button_ink',
-    'button_lip', 'tail_lip', 'tail_border', 'tail_panel', 'next_arrow', //
+    'button_lip', 'tail_lip', 'tail_border', 'tail_panel', 'next_arrow',
+    'spring_land', 'spring_sky', 'spring_branch', 'spring_ground',
+    'spring_falling', //
   ];
 
   static Future<RecapArt> load() async {
@@ -79,7 +84,10 @@ class RecapArt {
         for (final name in _vectors)
           name: await recapSvg(RecapAssets.svg(name)),
       },
-      trophy: await recapImage(RecapAssets.trophy),
+      items: {
+        for (final item in RecapItem.values)
+          item: await recapImage(RecapAssets.item(item.name)),
+      },
     );
   }
 

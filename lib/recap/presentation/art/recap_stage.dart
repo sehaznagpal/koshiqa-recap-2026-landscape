@@ -31,6 +31,9 @@ const Map<RecapSeason, _Season> _seasons = {
     ('open_cloud', Size(128, 44), 30, 0.50),
     ('open_cloud', Size(128, 44), 300, 0.38),
   ], 0),
+  RecapSeason.spring: _Season('spring', 20, [
+    ('spring_ground', Size(20, 28), 180, 20),
+  ], [], RecapTimings.petalFall),
   RecapSeason.monsoon: _Season('monsoon', 20, [
     ('monsoon_ground', Size(96, 16), 250, 36),
   ], [
@@ -90,6 +93,11 @@ class RecapStage {
         world.share(RecapSeason.openSky));
     vector(canvas, 'winter_sky', const Rect.fromLTWH(-22, -100, 390, 844),
         world.share(RecapSeason.winter));
+    final spring = world.share(RecapSeason.spring);
+    vector(canvas, 'spring_sky', const Rect.fromLTWH(-22, -100, 390, 844),
+        spring);
+    vector(canvas, 'spring_branch', const Rect.fromLTWH(88, -48, 280, 168),
+        spring);
     // The sun drifts from one season's place to the next.
     final winter = world.share(RecapSeason.winter);
     final open = world.share(RecapSeason.openSky);

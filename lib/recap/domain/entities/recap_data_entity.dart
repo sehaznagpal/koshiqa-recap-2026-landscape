@@ -38,7 +38,19 @@ class RecapDataEntity {
     this.userName = '',
     this.streakDays = 0,
     this.streakRank = 0,
+    this.medals = 0,
+    this.firstContestDays = 0,
+    this.firstContestLength = 0,
+    this.contestHitRate = 0,
+    this.otherHitRate = 0,
+    this.stateRank = 0,
   });
+
+  final int medals, firstContestDays, firstContestLength;
+
+  /// Percent of days with 10K, in contests and outside them.
+  final int contestHitRate, otherHitRate;
+  final int stateRank;
 
   final String userName;
 

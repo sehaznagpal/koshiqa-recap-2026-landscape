@@ -15,10 +15,25 @@ abstract final class RecapSceneRegistry {
     final stage = RecapStage(art);
     final hud = RecapHud(stage, story.data.userName);
     final script = recapScript(story.data);
-    return [
-      for (var i = 0; i < script.length; i++)
-        RecapScriptScene(script[i], stage, hud,
-            isLast: i == script.length - 1),
-    ];
+    final scenes = <RecapScriptScene>[];
+    var carried = 0;
+    for (var i = 0; i < script.length; i++) {
+      final spec = script[i];
+      // The chapter's segment fills across all of its screens.
+      var before = 0.0, length = 0.0;
+      for (var j = 0; j < script.length; j++) {
+        if (script[j].chapter != spec.chapter) continue;
+        final seconds = script[j].intro + script[j].hold;
+        length += seconds;
+        if (j < i) before += seconds;
+      }
+      scenes.add(RecapScriptScene(spec, stage, hud,
+          isLast: i == script.length - 1,
+          carried: carried,
+          chapterBefore: before,
+          chapterLength: length));
+      if (spec.item != null) carried++;
+    }
+    return scenes;
   }
 }

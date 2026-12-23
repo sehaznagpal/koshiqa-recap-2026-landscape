@@ -51,6 +51,23 @@ abstract final class RecapColors {
     headerShine: Color(0xFFF2694F),
   );
 
+  static const RecapTheme spring = RecapTheme(
+    sky: [
+      Color(0xFF9CCBEB),
+      Color(0xFFBAD8F1),
+      Color(0xFFD6E0F4),
+      Color(0xFFEBE0F0),
+      Color(0xFFFAE3EB),
+    ],
+    ink: Color(0xFF7A2350),
+    lip: Color(0xFFD98BAB),
+    label: Color(0xFFFFF0F4),
+    dialog: Color(0xFFFFF5F8),
+    header: Color(0xFF7A2350),
+    headerDepth: Color(0xFFD98BAB),
+    headerShine: Color(0xFF7A2350),
+  );
+
   static const RecapTheme monsoon = RecapTheme(
     sky: [
       Color(0xFF5C87A3),

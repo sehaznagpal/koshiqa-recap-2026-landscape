@@ -23,6 +23,7 @@ abstract final class RecapTimings {
   static const double rainFall = 420;
   static const double leafFall = 60;
   static const double snowFall = 45;
+  static const double petalFall = 50;
   static const double turnFrame = 0.12;
   static const double blinkEvery = 3.4;
   static const double blink = 0.12;

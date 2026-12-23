@@ -13,6 +13,12 @@ Map<String, dynamic> recapMockJson(List<Map<String, Object>> stickers) => {
         'userName': 'Meera',
         'streakDays': 214,
         'streakRank': 41,
+        'medals': 2,
+        'firstContestDays': 46,
+        'firstContestLength': 60,
+        'contestHitRate': 87,
+        'otherHitRate': 56,
+        'stateRank': 2,
         'totalSteps': 4312480,
         'activeDays': 331,
         'bestDay': {
