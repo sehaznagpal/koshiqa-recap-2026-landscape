@@ -9,16 +9,17 @@ void main() {
       RecapTimeline(intro: 2),
     ]);
 
-  test('tap jumps to hold, then exit, then next, and back returns', () {
+  test('next runs the transition and previous restarts the one before', () {
     final c = controller()..tick(0.5);
-    c.forward();
-    expect(c.time, 2);
-    c.forward();
+    c.next();
+    expect([c.index, c.time], [0, 5]);
+    c.next();
     expect(c.time, 5);
-    c.forward();
-    expect([c.index, c.time], [1, 0]);
-    c.back();
-    expect(c.index, 0);
+    c.tick(1);
+    c.previous(sky: 1);
+    expect([c.index, c.time, c.carriedSky], [0, 0, 1]);
+    c.tick(0.6);
+    expect(c.carriedSky, 0);
   });
 
   test('auto-advances and pauses', () {

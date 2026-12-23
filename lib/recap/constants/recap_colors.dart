@@ -29,6 +29,8 @@ abstract final class RecapColors {
   static const Color buttonEdge = Color(0xFF8E83DB);
   static const Color buttonLabel = Color(0xFFCBC4F2);
 
+  static const Color clear = Color(0x00000000);
+  static const Color consoleOuter = Color(0xFF0E0F11);
   static const Color background = Color(0xFF6CB2DB);
   static const Color progressTrack = Color(0x55FFFFFF);
   static const Color progressFill = Color(0xFFFFFFFF);

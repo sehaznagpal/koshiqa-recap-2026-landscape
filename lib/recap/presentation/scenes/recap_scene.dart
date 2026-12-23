@@ -32,6 +32,9 @@ class RecapFrame {
   /// Seconds into the story, for ambient motion that spans scenes.
   double worldTime;
 
+  /// Golden light left over from the scene just walked back from.
+  double carriedSky = 0;
+
   /// Highest point text may reach, clear of the progress bar and close button.
   double get textTop => safeTop + RecapDimens.chromeClearance;
 }
@@ -43,6 +46,9 @@ abstract class RecapScene {
 
   /// Draws the scene as a pure function of [RecapFrame.time].
   void paint(Canvas canvas, RecapFrame frame);
+
+  /// How golden the sky is at [time]: 0 is open sky, 1 golden hour.
+  double golden(double time);
 
   /// An on-screen button, in design units.
   Rect? buttonRect(RecapFrame frame) => null;

@@ -19,6 +19,12 @@ abstract final class RecapTimings {
   static const double odometerLast = 2.2;
   static const double odometerFade = 0.35;
 
+  // Console keys
+  static const double keyNavigate = 0.1;
+  static const double keyRelease = 0.18;
+  static const double skyReturn = 0.6;
+  static const double autoVolume = 0.5;
+
   // Torty
   static const double turnFrame = 0.12;
   static const double blinkEvery = 3.4;

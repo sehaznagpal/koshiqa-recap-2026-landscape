@@ -26,7 +26,7 @@ enum RecapStickerType {
   peasInAPod('peas_in_a_pod', 16, RecapMotionFamily.gather),
   highFive('high_five', 17, RecapMotionFamily.gather),
   shiftingGears('shifting_gears', 18, RecapMotionFamily.rush),
-  greenFootprint('green_footprint', 19, RecapMotionFamily.gather);
+  greenTrail('green_footprint', 19, RecapMotionFamily.gather);
 
   const RecapStickerType(this.apiId, this.priority, this.family);
 

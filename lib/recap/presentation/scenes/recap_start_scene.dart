@@ -49,14 +49,22 @@ class RecapStartScene extends RecapScene {
       '${RecapStrings.presents}. ${RecapStrings.titleTop} '
       '${RecapStrings.titleBottom}';
 
-  double _scale(RecapFrame frame) => min(
-      1,
-      (RecapStage.tortyHeadTop(frame.height) -
-              RecapDimens.headGap -
-              frame.textTop) /
-          _blockHeight);
+  @override
+  double golden(double time) => Curves.easeInOut.transform(recapSpan(
+      time - timeline.leaveAt,
+      RecapTimings.skyBlendAt,
+      RecapTimings.skyBlendAt + RecapTimings.skyBlend));
 
-  double _top(RecapFrame frame) => max(frame.textTop, frame.height * 0.14);
+  /// Lowest point the title block may reach, clear of Torty's head.
+  double _floor(RecapFrame frame) =>
+      RecapStage.tortyHeadTop(frame.height) - RecapDimens.headGap;
+
+  double _scale(RecapFrame frame) =>
+      min(1, (_floor(frame) - _top(frame)) / _blockHeight);
+
+  /// Lost height comes out of the empty sky above the title first.
+  double _top(RecapFrame frame) => max(
+      frame.textTop, min(frame.height * 0.14, _floor(frame) - _blockHeight));
 
   @override
   Rect? buttonRect(RecapFrame frame) =>
@@ -70,13 +78,10 @@ class RecapStartScene extends RecapScene {
     final out = t - timeline.leaveAt;
     final tau = out - RecapTimings.walkAt;
     final unit = RecapStage.tortyUnit(frame.height);
-    final golden = Curves.easeInOut.transform(recapSpan(
-        out,
-        RecapTimings.skyBlendAt,
-        RecapTimings.skyBlendAt + RecapTimings.skyBlend));
+    final sky = max(golden(t), frame.carriedSky);
 
     stage.paint(canvas, frame.height,
-        golden: golden,
+        golden: sky,
         scroll: RecapJourney.scroll(tau, unit),
         drift: frame.worldTime);
     stage.torty(

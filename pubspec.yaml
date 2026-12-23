@@ -19,6 +19,7 @@ dependencies:
   # Only for the app mirror files. Never import in lib/recap/.
   dio: ^5.4.0
   equatable: ^2.0.5
+  audioplayers: ^6.7.1
 
 dev_dependencies:
   flutter_test:

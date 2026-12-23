@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
+import 'package:koshiqa/recap/presentation/controllers/recap_key_sound.dart';
+import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_playback_controller.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_story_controller.dart';
+import 'package:koshiqa/recap/presentation/widgets/recap_console.dart';
 import 'package:koshiqa/recap/presentation/widgets/recap_player.dart';
 import 'package:koshiqa/recap/presentation/widgets/recap_states.dart';
 import 'package:provider/provider.dart';
 
 /// Public entry point of the recap.
-class RecapScreen extends StatelessWidget {
+class RecapScreen extends StatefulWidget {
   const RecapScreen({super.key, required this.onShare, this.playback});
 
   /// Receives the share card as PNG bytes.
@@ -20,26 +24,64 @@ class RecapScreen extends StatelessWidget {
   final RecapPlaybackController? playback;
 
   @override
+  State<RecapScreen> createState() => _RecapScreenState();
+}
+
+class _RecapScreenState extends State<RecapScreen>
+    with SingleTickerProviderStateMixin {
+  late final RecapPlaybackController _playback =
+      widget.playback ?? RecapPlaybackController();
+  late final RecapKeys _keys =
+      RecapKeys(playback: _playback, sound: GetIt.instance<RecapKeySound>());
+  late final Ticker _ticker;
+  Duration _last = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker((elapsed) {
+      final delta = (elapsed - _last).inMicroseconds / 1e6;
+      _last = elapsed;
+      _keys.tick(delta.clamp(0, 0.1));
+    })
+      ..start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _keys.dispose();
+    if (widget.playback == null) _playback.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<RecapStoryController>(
       create: (_) => GetIt.instance<RecapStoryController>()..load(),
       child: Scaffold(
-        backgroundColor: RecapColors.background,
-        body: Consumer<RecapStoryController>(
-          builder: (context, controller, _) => switch (controller.state) {
-            RecapLoadState.loading => const RecapLoadingView(),
-            RecapLoadState.ready => RecapPlayer(
-                story: controller.story!,
-                art: controller.art!,
-                playback: playback,
-              ),
-            RecapLoadState.empty =>
-              const RecapMessageView(message: RecapStrings.emptyTitle),
-            RecapLoadState.error => RecapMessageView(
-                message: controller.error ?? RecapStrings.errorGeneric,
-                onRetry: controller.load,
-              ),
-          },
+        backgroundColor: RecapColors.consoleOuter,
+        body: RecapConsole(
+          keys: _keys,
+          screen: ColoredBox(
+            color: RecapColors.background,
+            child: Consumer<RecapStoryController>(
+              builder: (context, controller, _) => switch (controller.state) {
+                RecapLoadState.loading => const RecapLoadingView(),
+                RecapLoadState.ready => RecapPlayer(
+                    story: controller.story!,
+                    art: controller.art!,
+                    keys: _keys,
+                  ),
+                RecapLoadState.empty =>
+                  const RecapMessageView(message: RecapStrings.emptyTitle),
+                RecapLoadState.error => RecapMessageView(
+                    message: controller.error ?? RecapStrings.errorGeneric,
+                    onRetry: controller.load,
+                  ),
+              },
+            ),
+          ),
         ),
       ),
     );

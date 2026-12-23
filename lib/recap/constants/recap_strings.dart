@@ -9,6 +9,12 @@ abstract final class RecapStrings {
   ];
   static const String stepsUnit = 'steps in 2026.';
   static const String stepsAside = 'He lost count twice.';
+  static const String keyLeft = 'Previous scene';
+  static const String keyRight = 'Next scene';
+  static const String keyUp = 'Up';
+  static const String keyDown = 'Down';
+  static const String buttonA = 'A button';
+  static const String buttonB = 'B button';
   static const String close = 'Close';
   static const String emptyTitle = 'No steps to recap yet.';
   static const String errorGeneric = 'Something went wrong. Please try again.';

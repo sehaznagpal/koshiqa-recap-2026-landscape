@@ -29,6 +29,10 @@ abstract final class RecapDimens {
   static const double chromeClearance = 70;
   static const double headGap = 24;
 
+  /// Room the progress bar and close button take in the screen, in pixels.
+  static const double chromeHeight = 62;
+  static const double minBodySize = 16;
+
   static const double progressHeight = 4;
   static const double progressGap = 4;
   static const double chromePadding = 12;

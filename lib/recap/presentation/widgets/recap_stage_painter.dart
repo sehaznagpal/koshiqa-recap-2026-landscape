@@ -34,6 +34,7 @@ class RecapStagePainter extends CustomPainter {
     final scene = scenes[index];
     frame.time = stillIndex == null ? playback.time : scene.timeline.intro;
     frame.worldTime = stillIndex == null ? playback.worldTime : 0;
+    frame.carriedSky = stillIndex == null ? playback.carriedSky : 0;
     canvas.save();
     canvas.clipRect(Offset.zero & size);
     canvas.scale(scale);

@@ -1,18 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:koshiqa/recap/data/mock/mock_recap_repository.dart';
 import 'package:koshiqa/recap/di/recap_di.dart';
 import 'package:koshiqa/recap/domain/repositories/recap_repository.dart';
+import 'package:koshiqa/recap/presentation/art/recap_console_art.dart';
+import 'package:koshiqa/recap/presentation/controllers/recap_key_sound.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_playback_controller.dart';
 import 'package:koshiqa/recap/presentation/screens/recap_screen.dart';
+import 'package:koshiqa/recap/presentation/widgets/recap_console_layout.dart';
+import 'package:koshiqa/sandbox/sandbox_key_sound.dart';
 import 'package:koshiqa/services/remote_service/dio_client.dart';
 
 /// SANDBOX ONLY: the story plus a debug panel.
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GetIt.instance.registerLazySingleton<DioClient>(() => DioClient());
   RecapDI.setup();
   GetIt.instance.allowReassignment = true;
+  final sound = SandboxKeySound();
+  GetIt.instance.registerSingleton<RecapKeySound>(sound);
+  unawaited(sound.load());
+  // The console is there from the first frame.
+  await RecapConsoleArt.load();
   runApp(MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: ThemeData(useMaterial3: false),
@@ -55,33 +66,45 @@ class _SandboxState extends State<_Sandbox> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(children: [
-      RecapScreen(
-        key: ValueKey(_playback),
-        playback: _playback,
-        onShare: (bytes) => debugPrint('share: ${bytes.length} bytes'),
-      ),
-      Positioned(
-        left: 0,
-        right: 0,
-        bottom: 0,
-        child: Material(
-          color: _open ? Colors.black87 : Colors.transparent,
-          child: SafeArea(
-            top: false,
-            child: _open ? _panel() : _toggle(Icons.bug_report),
-          ),
+    return LayoutBuilder(builder: (context, box) {
+      final console =
+          RecapConsoleLayout(box.biggest, MediaQuery.paddingOf(context));
+      // The bare chin above the two pills, clear of the screen and keys.
+      final spot = console.pixels(console.control(
+          Rect.fromCircle(center: const Offset(195, 752), radius: 24)));
+      return Stack(children: [
+        RecapScreen(
+          key: ValueKey(_playback),
+          playback: _playback,
+          onShare: (bytes) => debugPrint('share: ${bytes.length} bytes'),
         ),
-      ),
-    ]);
+        if (_open)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Material(
+              color: Colors.black87,
+              child: SafeArea(top: false, child: _panel()),
+            ),
+          )
+        else
+          Positioned.fromRect(
+            rect: spot,
+            child: Material(
+              color: Colors.transparent,
+              child: _toggle(Icons.bug_report),
+            ),
+          ),
+      ]);
+    });
   }
 
-  Widget _toggle(IconData icon) => Align(
-        alignment: Alignment.bottomRight,
-        child: IconButton(
-          icon: Icon(icon, color: Colors.white54),
-          onPressed: () => setState(() => _open = !_open),
-        ),
+  Widget _toggle(IconData icon) => IconButton(
+        padding: EdgeInsets.zero,
+        iconSize: 20,
+        icon: Icon(icon, color: Colors.white38),
+        onPressed: () => setState(() => _open = !_open),
       );
 
   Widget _panel() => ListenableBuilder(

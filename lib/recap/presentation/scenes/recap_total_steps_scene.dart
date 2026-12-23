@@ -42,6 +42,9 @@ class RecapTotalStepsScene extends RecapScene {
   String get semanticsLabel => '${RecapStrings.stepsLead.join(' ')} $total '
       '${RecapStrings.stepsUnit} ${RecapStrings.stepsAside}';
 
+  @override
+  double golden(double time) => 1;
+
   void _prepare(double textScale) {
     if (_textScale == textScale) return;
     _textScale = textScale;
