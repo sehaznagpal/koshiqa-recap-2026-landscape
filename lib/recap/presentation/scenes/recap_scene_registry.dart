@@ -19,18 +19,13 @@ abstract final class RecapSceneRegistry {
     var carried = 0;
     for (var i = 0; i < script.length; i++) {
       final spec = script[i];
-      // The chapter's segment fills across all of its screens.
-      var before = 0.0, length = 0.0;
-      for (var j = 0; j < script.length; j++) {
-        if (script[j].chapter != spec.chapter) continue;
-        final seconds = script[j].duration;
-        length += seconds;
-        if (j < i) before += seconds;
-      }
+      // Each chapter has its own segments, one per screen.
+      bool own(int j) => script[j].chapter == spec.chapter;
+      final all = [for (var j = 0; j < script.length; j++) if (own(j)) j];
       scenes.add(RecapScriptScene(spec, stage, hud,
           carried: carried,
-          chapterBefore: before,
-          chapterLength: length));
+          segment: all.indexOf(i),
+          segments: all.length));
       if (spec.moment != null) carried++;
     }
     return scenes;

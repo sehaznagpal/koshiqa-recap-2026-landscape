@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
@@ -19,7 +20,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 /// and its flight into the shell.
 class RecapItemView {
   RecapItemView(this.moment, this.stage, double textScale)
-      : _kicker = RecapTextImage(RecapStrings.newItem, RecapTextStyles.bar),
+      : _tag = RecapTextImage(RecapStrings.newItem, RecapTextStyles.tag),
         _name = RecapOdometer(moment.name, RecapTextStyles.number,
             maxWidth: _textWidth - 10),
         _stat = RecapWords(moment.stat, RecapTextStyles.bodyLarge,
@@ -29,55 +30,98 @@ class RecapItemView {
 
   final RecapMoment moment;
   final RecapStage stage;
-  final RecapTextImage _kicker;
+  final RecapTextImage _tag;
   final RecapOdometer _name;
   final RecapWords _stat, _message;
 
-  static const double _textWidth = 270;
+  static const double _width =
+      RecapDimens.designWidth - RecapDimens.modalSide * 2;
+  static const double _textWidth = _width - RecapDimens.modalPadding * 2;
   static const double _centre = RecapDimens.designWidth / 2;
-  static const Offset _big = Offset(_centre, RecapDimens.itemCentre);
+
+  double get _nameHeight => _name.height * RecapDimens.headerBody;
+
+  /// The panel hugs its content, centred between the top bar and Torty, and
+  /// shrinks only if it cannot fit.
+  (Rect, double) _panel(double height) {
+    final full = RecapDimens.modalPadding * 2 +
+        RecapDimens.itemBig +
+        RecapDimens.itemGap +
+        _nameHeight +
+        RecapDimens.statGap +
+        _stat.height +
+        RecapDimens.messageGap +
+        _message.height;
+    final room = RecapStage.headTop(height) - RecapDimens.barBottom - 24;
+    final fit = min(1.0, room / full);
+    final middle =
+        (RecapDimens.barBottom + RecapStage.headTop(height)) / 2;
+    return (
+      Rect.fromCenter(
+          center: Offset(_centre, middle), width: _width, height: full),
+      fit,
+    );
+  }
+
+  /// Where the item rests in the panel.
+  Offset _home(double height) {
+    final (rect, fit) = _panel(height);
+    final top = rect.top +
+        RecapDimens.modalPadding +
+        RecapDimens.itemBig / 2;
+    return Offset(_centre, rect.center.dy + (top - rect.center.dy) * fit);
+  }
+
+  /// How much of it all is left once the screen is being skipped.
+  double _stay(double t, double leaveAt) => 1 - recapLeave(t - leaveAt);
 
   /// How dark the world behind is, 0 to 1.
-  double dim(double t) =>
-      recapSpan(t, moment.grab, moment.grab + RecapTimings.dim) -
-      recapSpan(t, moment.close, moment.close + RecapTimings.modalClose);
+  double dim(double t, double leaveAt) =>
+      (recapSpan(t, moment.grab, moment.grab + RecapTimings.dim) -
+          recapSpan(t, moment.close, moment.close + RecapTimings.modalClose)) *
+      _stay(t, leaveAt);
 
-  void paintPanel(Canvas canvas, double t, double height) {
+  void paintPanel(Canvas canvas, double t, double height, double leaveAt) {
     final shown = recapEnter(t, moment.open, RecapTimings.modalOpen) *
         (1 -
-            Curves.easeIn.transform(recapSpan(
-                t, moment.close, moment.close + RecapTimings.modalClose)));
+            Curves.easeInOut.transform(recapSpan(
+                t, moment.close, moment.close + RecapTimings.modalClose))) *
+        _stay(t, leaveAt);
     if (shown <= 0) return;
     final theme = stage.world.theme;
-    final rect = Rect.fromLTRB(
-        RecapDimens.modalSide,
-        RecapDimens.modalTop,
-        RecapDimens.designWidth - RecapDimens.modalSide,
-        RecapStage.headTop(height) - RecapDimens.modalGap);
+    final (rect, fit) = _panel(height);
+    final item = _home(height);
 
     canvas.save();
-    canvas.translate(_big.dx, _big.dy);
+    canvas.translate(item.dx, item.dy);
     canvas.scale(shown);
-    canvas.translate(-_big.dx, -_big.dy);
+    canvas.translate(-item.dx, -item.dy);
+    canvas.translate(rect.center.dx, rect.center.dy);
+    canvas.scale(fit);
+    canvas.translate(-rect.center.dx, -rect.center.dy);
+
     canvas.save();
     canvas.translate(rect.left, rect.top);
     recapBox(canvas, rect.size,
-        lip: theme.lip, border: theme.lip, fill: theme.panel);
+        lip: theme.lip, border: RecapColors.cream, fill: RecapColors.navy);
     canvas.restore();
 
-    canvas.save();
-    canvas.clipRect(rect.deflate(6));
-    _rays(canvas, t);
-    canvas.restore();
+    final art =
+        Offset(_centre, rect.top + RecapDimens.modalPadding +
+            RecapDimens.itemBig / 2);
+    _rays(canvas, art);
 
     double beat(int i) =>
         recapEnter(t, moment.beat(i), RecapTimings.beatEnter);
     double rise(int i) => (1 - beat(i)) * 12;
 
-    var y = _big.dy + RecapDimens.itemBig / 2 + 10;
-    _kicker.paint(canvas, Offset(_centre - _kicker.width / 2, y + rise(0)),
-        moment.color, beat(0));
-    y += _kicker.height + 2;
+    // The tag on the top border, as on Torty's dialog.
+    final tag = Rect.fromLTWH(rect.left + 15, rect.top - 12, _tag.width + 18, 27);
+    canvas.drawRect(
+        tag, Paint()..color = theme.ink.withValues(alpha: beat(0)));
+    _tag.paint(canvas, Offset(tag.left + 9, tag.top), theme.dialog, beat(0));
+
+    var y = art.dy + RecapDimens.itemBig / 2 + RecapDimens.itemGap;
     _name.paint(canvas,
         centre: _centre,
         top: y - _name.height * RecapDimens.headerLead + rise(1),
@@ -87,65 +131,69 @@ class RecapItemView {
           lip: theme.lip,
           label: theme.label,
           dialog: theme.dialog,
-          header: theme.panelText,
-          headerDepth: moment.color.withValues(alpha: 1),
-          headerShine: theme.panelText,
+          header: RecapColors.opaque,
+          headerDepth: moment.depth,
+          headerShine: RecapColors.opaque,
         ),
         opacity: beat(1));
-    y += _name.height * RecapDimens.headerBody + 20;
+    y += _nameHeight + RecapDimens.statGap;
     _stat.paint(canvas, t,
         left: _centre,
         top: y + rise(2),
         at: moment.beat(2),
-        color: theme.panelText,
+        color: RecapColors.opaque,
         opacity: beat(2),
         whole: true);
-    y += _stat.height + 8;
+    y += _stat.height + RecapDimens.messageGap;
     _message.paint(canvas, t,
         left: _centre,
         top: y + rise(3),
         at: moment.beat(3),
-        color: theme.panelText,
-        opacity: beat(3) * 0.85,
+        color: RecapColors.opaque,
+        opacity: beat(3) * 0.9,
         whole: true);
     canvas.restore();
   }
 
-  /// Soft rays turning slowly, brighter on each beat.
-  void _rays(Canvas canvas, double t) {
-    var pulse = 0.0;
-    for (var i = 0; i < 4; i++) {
-      final since = t - moment.beat(i);
-      if (since >= 0) pulse = max(pulse, 1 - recapSpan(since, 0, 0.18));
-    }
+  /// Faint rays turning slowly around the item, gone before the name.
+  void _rays(Canvas canvas, Offset centre) {
+    const reach = RecapDimens.raysReach;
     final paint = Paint()
-      ..color = moment.color.withValues(alpha: 0.14 + 0.18 * pulse);
-    const count = 12, reach = 260.0;
+      ..shader = ui.Gradient.radial(centre, reach, [
+        moment.color.withValues(alpha: 0.1),
+        moment.color.withValues(alpha: 0.1),
+        moment.color.withValues(alpha: 0),
+      ], const [0, 0.6, 1]);
+    const count = 12;
     for (var i = 0; i < count; i++) {
       final from = stage.world.clock * 0.25 + i * 2 * pi / count;
       final to = from + pi / count;
       canvas.drawPath(
           Path()
-            ..moveTo(_big.dx, _big.dy)
-            ..lineTo(_big.dx + cos(from) * reach, _big.dy + sin(from) * reach)
-            ..lineTo(_big.dx + cos(to) * reach, _big.dy + sin(to) * reach)
+            ..moveTo(centre.dx, centre.dy)
+            ..lineTo(
+                centre.dx + cos(from) * reach, centre.dy + sin(from) * reach)
+            ..lineTo(centre.dx + cos(to) * reach, centre.dy + sin(to) * reach)
             ..close(),
           paint);
     }
   }
 
-  void paintItem(Canvas canvas, double t, double height, Offset shell) {
-    if (t >= moment.land) return;
+  void paintItem(Canvas canvas, double t, double height, Offset shell,
+      double leaveAt) {
+    final stay = _stay(t, leaveAt);
+    if (t >= moment.land || stay <= 0) return;
     final place = _place(t, height);
     if (place == null) return;
     var (centre, size, turn) = place;
     final grow = Curves.easeOutCubic.transform(
         recapSpan(t, moment.open, moment.open + RecapTimings.modalOpen));
     if (grow > 0) {
-      final floating =
-          _big + Offset(0, sin((t - moment.open) * 2.5) * 4 * grow);
+      final fit = _panel(height).$2;
+      final floating = _home(height) +
+          Offset(0, sin((t - moment.open) * 2.5) * 4 * grow);
       centre = Offset.lerp(centre, floating, grow)!;
-      size += (RecapDimens.itemBig - size) * grow;
+      size += (RecapDimens.itemBig * fit - size) * grow;
       turn *= 1 - grow;
     }
     final fly =
@@ -159,9 +207,27 @@ class RecapItemView {
     canvas.translate(centre.dx, centre.dy);
     canvas.rotate(turn);
     stage.image(canvas, stage.art.items[moment.item]!,
-        Rect.fromCenter(center: Offset.zero, width: size, height: size));
+        Rect.fromCenter(center: Offset.zero, width: size, height: size), stay);
     canvas.restore();
+    if (t < moment.grab) _glint(canvas, t, centre, size, stay);
     _sparkles(canvas, t, centre);
+  }
+
+  /// A soft flash every second, so it is noticed from far away.
+  void _glint(
+      Canvas canvas, double t, Offset centre, double size, double stay) {
+    final p = (t % RecapTimings.glintEvery) / RecapTimings.glint;
+    if (p >= 1) return;
+    final shine = sin(p * pi);
+    final side = 14 + 12 * shine;
+    stage.vector(
+        canvas,
+        'sparkle',
+        Rect.fromCenter(
+            center: centre + Offset(size * 0.3, -size * 0.3),
+            width: side,
+            height: side),
+        shine * stay);
   }
 
   /// One burst from the item on the last beat.
@@ -169,12 +235,13 @@ class RecapItemView {
     final p = recapSpan(
         t, moment.beat(3), moment.beat(3) + RecapTimings.sparkle);
     if (p <= 0 || p >= 1) return;
-    final reach = 50 + 80 * Curves.easeOutCubic.transform(p);
+    final reach = 60 + 60 * Curves.easeOutCubic.transform(p);
     for (var i = 0; i < 10; i++) {
       final angle = i * pi / 5 + 0.3;
       final size = i.isEven ? 22.0 : 14.0;
       final at = from + Offset(cos(angle), sin(angle)) * reach;
-      if (at.dy < RecapDimens.barBottom) continue;
+      // Never over the top bar or down among the words.
+      if (at.dy < RecapDimens.barBottom || at.dy > from.dy + 60) continue;
       stage.vector(canvas, 'sparkle',
           Rect.fromCenter(center: at, width: size, height: size), 1 - p);
     }
@@ -186,56 +253,53 @@ class RecapItemView {
     final feet = RecapStage.feet(height);
     final head = RecapStage.headTop(height);
     const torty = RecapDimens.tortyLeft + 48;
-    final overhead = Offset(torty, head - 18);
-    final held = Curves.easeOutCubic
-        .transform(recapSpan(t, moment.grab, moment.grab + 0.18));
+    const found = RecapDimens.itemFound;
+    final overhead = Offset(torty, head - 24);
     switch (moment.arrival) {
       case RecapArrival.ahead:
-        // Lies on the land and comes to him as he walks, then he picks it up.
-        final near = recapSpan(t, 0, moment.notice + 0.4);
-        final ground = Offset(230 - 110 * near, feet - 16);
-        return (
-          Offset.lerp(ground, overhead, held)!,
-          36 + 8 * held,
-          0,
-        );
+        // Lies on the land, nearing as he walks, until he picks it up.
+        final near = recapSpan(t, 0, moment.notice);
+        final ground = Offset(330 - 176 * near, feet - found / 2 + 2);
+        final held = Curves.easeInOutCubic
+            .transform(recapSpan(t, moment.grab, moment.grab + 0.3));
+        return (Offset.lerp(ground, overhead, held)!, found, 0);
       case RecapArrival.fall:
         if (t < 0.2) return null;
         final p = recapSpan(t, 0.2, moment.grab);
         return (
           _curve(const Offset(300, 70), Offset(240, head - 170), overhead, p),
-          44,
+          found,
           sin(p * pi * 3) * 0.25,
         );
       case RecapArrival.boomerang:
-        final pass = moment.pass!;
+        // Well above his head, both ways.
         if (t >= moment.notice) {
           final p = Curves.easeInOut
               .transform(recapSpan(t, moment.notice, moment.grab));
           return (
-            _curve(Offset(380, head - 20), Offset(190, head - 170), overhead,
+            _curve(Offset(390, head - 90), Offset(190, head - 170), overhead,
                 p),
-            44,
+            56,
             (1 - p) * -pi * 6,
           );
         }
-        final p = recapSpan(t, pass, pass + 0.5);
+        final pass = moment.pass!;
+        final p = recapSpan(t, pass, pass + 0.6);
         if (p <= 0 || p >= 1) return null;
         return (
-          _curve(Offset(-30, head + 50), Offset(170, head - 10),
-              Offset(390, head + 10), p),
-          44,
+          _curve(Offset(-30, head - 50), Offset(170, head - 90),
+              Offset(390, head - 50), p),
+          56,
           p * pi * 6,
         );
       case RecapArrival.crown:
-        final p =
-            Curves.easeOut.transform(recapSpan(t, 0.2, moment.notice));
+        final p = Curves.easeOut.transform(recapSpan(t, 0.2, moment.notice));
         if (p <= 0) return null;
-        final rest = Offset(torty, head - 12);
+        final rest = Offset(torty, head - 14);
         return (
-          Offset.lerp(const Offset(torty, 76), rest, p)! +
+          Offset.lerp(const Offset(torty, 80), rest, p)! +
               Offset(sin(p * pi * 3) * 24 * (1 - p), 0),
-          52,
+          56,
           sin(p * pi * 3) * 0.2 * (1 - p),
         );
     }
@@ -251,8 +315,7 @@ class RecapItemView {
     if (t < noticed || t >= moment.walkOn) return null;
     if (t < noticed + RecapTimings.curious) return RecapPose.thinking;
     if (t < moment.grab) return RecapPose.happy;
-    if (moment.wave) {
-      if (t < moment.open) return RecapPose.happy;
+    if (moment.wave && t >= moment.open) {
       return (t / RecapTimings.waveFrame).floor().isEven
           ? RecapPose.wave
           : RecapPose.happy;
@@ -261,7 +324,7 @@ class RecapItemView {
   }
 
   void dispose() {
-    _kicker.dispose();
+    _tag.dispose();
     _name.dispose();
     _stat.dispose();
     _message.dispose();

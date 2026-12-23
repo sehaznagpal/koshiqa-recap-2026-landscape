@@ -1,33 +1,50 @@
+import 'dart:math';
+
 import 'package:flutter/animation.dart';
 
 /// Seconds, curves and speeds, named by role.
 abstract final class RecapTimings {
   static const Curve textEnter = Curves.easeOutCubic;
   static const Curve textExit = Curves.easeIn;
-  static const double wordEnter = 0.35;
-  static const double wordStagger = 0.04;
+  static const double wordEnter = 0.5;
+  static const double wordStagger = 0.06;
   static const double wordRise = 24;
-  static const double headerEnter = 0.45;
+  static const double headerEnter = 0.6;
   static const double headerFrom = 0.94;
-  static const double textLeave = 0.25;
+  static const double textLeave = 0.35;
   static const double textDrift = 40;
   static const double dialogOpen = 0.2;
-  static const double dialogHold = 1.8;
   static const double slideIn = 1;
 
+  /// Between one line of a block and the next.
+  static const double lineStagger = 0.2;
+  static const double countUp = 0.9;
+
+  /// Only Torty walking, between one idea and the next.
+  static const double quiet = 0.4;
+
+  /// How long to leave [words] up once they are all in.
+  static double hold(int words) => max(2, 1 + 0.2 * words);
+
   /// The new item moment.
-  static const double curious = 0.5;
-  static const double lift = 0.4;
+  static const double curious = 0.6;
+  static const double delight = 0.4;
+  static const double lift = 0.8;
   static const double modalOpen = 0.3;
-  static const double beatAfter = 0.3;
-  static const double beat = 0.18;
+  static const double beat = 0.3;
   static const double beatEnter = 0.25;
-  static const double itemHold = 2.2;
-  static const double modalClose = 0.3;
+  static const double modalClose = 0.45;
   static const double itemFly = 0.5;
   static const double shellPulse = 0.45;
   static const double sparkle = 0.6;
   static const double dim = 0.25;
+  static const double glintEvery = 1;
+  static const double glint = 0.3;
+
+  /// Between chapters.
+  static const double walkOffSpeed = 150;
+  static const double walkOff = 2.2;
+  static const double walkIn = 0.9;
 
   /// World.
   static const double walkSpeed = 36;

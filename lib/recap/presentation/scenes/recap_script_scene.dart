@@ -17,8 +17,8 @@ import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 class RecapScriptScene extends RecapScene {
   RecapScriptScene(this.spec, this.stage, this.hud,
       {required this.carried,
-      required this.chapterBefore,
-      required this.chapterLength});
+      required this.segment,
+      required this.segments});
 
   final RecapScreenSpec spec;
   final RecapStage stage;
@@ -26,7 +26,13 @@ class RecapScriptScene extends RecapScene {
 
   /// Items already in the shell.
   final int carried;
-  final double chapterBefore, chapterLength;
+
+  /// This screen's place among its chapter's.
+  final int segment, segments;
+
+  /// A chapter's last screen sees Torty off; later chapters see him in.
+  bool get _ends => segment == segments - 1;
+  bool get _begins => segment == 0 && spec.chapter > 0;
 
   List<RecapBlockView> _blocks = const [];
   List<RecapDialog> _dialogs = const [];
@@ -35,14 +41,19 @@ class RecapScriptScene extends RecapScene {
   double _previous = 0;
 
   @override
-  RecapTimeline get timeline =>
-      RecapTimeline(intro: spec.duration, hold: 0);
+  RecapTimeline get timeline => RecapTimeline(
+        intro: spec.duration,
+        hold: 0,
+        outro: RecapTimings.textLeave +
+            (_ends ? RecapTimings.walkOff : RecapTimings.quiet),
+      );
 
   @override
   String get semanticsLabel => [
-        for (final dialog in spec.dialogs) dialog.text,
-        for (final block in spec.blocks)
-          for (final line in block.lines) '${line.text}${line.suffix}',
+        for (final cue in spec.cues) ...[
+          if (cue.beat.talk case final talk?) talk,
+          for (final line in cue.beat.lines) '${line.text}${line.suffix}',
+        ],
         if (spec.moment case final moment?) ...[
           moment.name,
           moment.stat,
@@ -50,8 +61,23 @@ class RecapScriptScene extends RecapScene {
         ],
       ].join(' ');
 
+  /// How long Torty has been walking off, or null.
+  double? _off(double time, double leaveAt) {
+    final since = time - leaveAt - RecapTimings.textLeave;
+    return _ends && since > 0 ? since : null;
+  }
+
+  /// How far he still is from his place as he walks in, or past it as he goes.
+  double _shift(double time, double leaveAt) {
+    final off = _off(time, leaveAt);
+    if (off != null) return off * RecapTimings.walkOffSpeed;
+    if (!_begins || time >= RecapTimings.walkIn) return 0;
+    return -(RecapDimens.tortyLeft + RecapDimens.torty.width) *
+        (1 - time / RecapTimings.walkIn);
+  }
+
   /// Moves the world, the console keys and the haptics along with the screen.
-  void advance(double time, double dt, RecapKeys keys) {
+  void advance(double time, double leaveAt, double dt, RecapKeys keys) {
     final lead = spec.blend < RecapTimings.weatherLead
         ? spec.blend / 2
         : RecapTimings.weatherLead;
@@ -59,13 +85,16 @@ class RecapScriptScene extends RecapScene {
       dt,
       sky: RecapScreenSpec.at(spec.seasons, time),
       falling: RecapScreenSpec.at(spec.seasons, time + lead),
-      targetSpeed: RecapScreenSpec.at(spec.speeds, time),
+      // The world waits while he walks out of it.
+      targetSpeed: _off(time, leaveAt) != null
+          ? 0
+          : RecapScreenSpec.at(spec.speeds, time),
       blend: spec.blend,
     );
-    keys.walking = stage.world.speed > 0;
+    keys.walking = stage.world.speed > 0 || _shift(time, leaveAt) != 0;
     if (time < _previous) _previous = 0;
     bool crossed(double? at) =>
-        at != null && _previous < at && time >= at;
+        at != null && _previous < at && time >= at && at < leaveAt;
     if (crossed(spec.pressAt)) keys.cue(RecapKey.a);
     final moment = spec.moment;
     if (moment != null) {
@@ -82,11 +111,12 @@ class RecapScriptScene extends RecapScene {
     dispose();
     _textScale = textScale;
     _blocks = [
-      for (final block in spec.blocks)
-        RecapBlockView(block, stage, textScale),
+      for (final cue in spec.cues)
+        if (cue.beat.talk == null) RecapBlockView(cue, stage, textScale),
     ];
     _dialogs = [
-      for (final dialog in spec.dialogs) RecapDialog(dialog, stage, textScale),
+      for (final cue in spec.cues)
+        if (cue.beat.talk != null) RecapDialog(cue, stage, textScale),
     ];
     if (spec.moment case final moment?) {
       _item = RecapItemView(moment, stage, textScale);
@@ -98,50 +128,48 @@ class RecapScriptScene extends RecapScene {
     _prepare(frame.textScale);
     final t = frame.time;
     final height = frame.height;
+    final leaveAt = frame.leaveAt;
     final item = _item;
     final moment = spec.moment;
 
     stage.paint(canvas, height);
-    final dim = item?.dim(t) ?? 0;
+    stage.weather(canvas, height);
+    // Only the world dims: Torty and the item are drawn after.
+    final dim = item?.dim(t, leaveAt) ?? 0;
     if (dim > 0) {
       canvas.drawRect(
           Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
           Paint()..color = RecapColors.dim.withValues(alpha: 0.4 * dim));
     }
-    stage.torty(canvas, height, _pose(t), lift: _bob(t));
-    stage.weather(canvas, height);
-    item?.paintPanel(canvas, t, height);
-    _paintText(canvas, frame);
+    final shift = _shift(t, leaveAt);
+    stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
+        lift: shift != 0 ? 0 : _bob(t), shift: shift);
+    item?.paintPanel(canvas, t, height, leaveAt);
+    for (final block in _blocks) {
+      block.paint(canvas, t, height, leaveAt: leaveAt, pressAt: spec.pressAt);
+    }
+    for (final dialog in _dialogs) {
+      dialog.paint(canvas, t, height, leaveAt);
+    }
 
     final found = moment != null && t >= moment.land;
     hud.paint(
       canvas,
-      chapter: spec.chapter,
-      fill: ((chapterBefore + t) / chapterLength).clamp(0.0, 1.0),
+      segment: segment,
+      segments: segments,
+      fill: (t / leaveAt).clamp(0.0, 1.0),
       count: carried + (found ? 1 : 0),
       pulse: moment == null
           ? 0
           : recapSpan(
               t, moment.land, moment.land + RecapTimings.shellPulse),
     );
-    item?.paintItem(canvas, t, height, hud.shellCentre(carried));
+    item?.paintItem(canvas, t, height, hud.shellCentre(carried), leaveAt);
   }
 
-  @override
-  void paintLeaving(Canvas canvas, RecapFrame frame) {
-    _prepare(frame.textScale);
-    _paintText(canvas, frame);
-  }
-
-  void _paintText(Canvas canvas, RecapFrame frame) {
-    for (final block in _blocks) {
-      block.paint(canvas, frame.time, frame.height,
-          leaving: frame.leaving, pressAt: spec.pressAt);
-    }
-    for (final dialog in _dialogs) {
-      dialog.paint(canvas, frame.time, frame.height, frame.leaving);
-    }
-  }
+  /// The walk frame for ground covered beyond the world's own.
+  RecapPose _stride(double distance) => RecapPose.values[
+      RecapPose.walk0.index + (distance.abs() ~/ RecapDimens.stride) % 8];
 
   RecapPose? _emote(double t) {
     for (final (from, to, pose) in spec.emotes) {

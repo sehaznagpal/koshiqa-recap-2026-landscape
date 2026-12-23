@@ -29,24 +29,24 @@ class RecapHud {
         RecapDimens.barTop + RecapDimens.barHeight / 2);
   }
 
-  /// [fill] is how full the current chapter is. [pulse] runs 0 to 1 once as an
-  /// item arrives.
+  /// [fill] is how full the current screen's segment is. [pulse] runs 0 to 1
+  /// once as an item arrives.
   void paint(Canvas canvas,
-      {required int chapter,
+      {required int segment,
+      required int segments,
       required double fill,
       required int count,
       double pulse = 0}) {
     final ink = stage.world.theme.bar;
     const bar = RecapDimens.progress;
-    final width = (bar.width -
-            RecapDimens.progressGap * (RecapDimens.chapters - 1)) /
-        RecapDimens.chapters;
-    for (var i = 0; i < RecapDimens.chapters; i++) {
+    final width =
+        (bar.width - RecapDimens.progressGap * (segments - 1)) / segments;
+    for (var i = 0; i < segments; i++) {
       final left = bar.left + i * (width + RecapDimens.progressGap);
       _paint.color = ink.withValues(alpha: 0.25);
       canvas.drawRect(
           Rect.fromLTWH(left, bar.top, width, bar.height), _paint);
-      final part = i < chapter ? 1.0 : (i == chapter ? fill : 0.0);
+      final part = i < segment ? 1.0 : (i == segment ? fill : 0.0);
       _paint.color = ink;
       canvas.drawRect(
           Rect.fromLTWH(left, bar.top, width * part, bar.height), _paint);

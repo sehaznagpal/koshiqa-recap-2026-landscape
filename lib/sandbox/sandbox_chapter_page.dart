@@ -51,14 +51,15 @@ class _SandboxChapterPageState extends State<SandboxChapterPage> {
   void _watch(RecapPlaybackController playback) {
     if (playback.length == 0) return;
     if (_covered) setState(() => _covered = false);
+    final timeline = playback.timeline!;
+    if (_leaving || _open) return;
     final chapter = widget.chapter;
-    if (chapter == null || _leaving || _open) return;
-    final span = sandboxSpan(chapter.number);
-    if (span == null) return;
-    final (_, end) = span;
-    // Back to the index as the chapter's last screen finishes.
+    var end = playback.length;
+    if (chapter != null) end = sandboxSpan(chapter.number)?.$2 ?? end;
+    // Back to the index once Torty has walked off.
     final done = playback.index >= end ||
-        (playback.index == end - 1 && playback.time >= playback.leaveAt - 0.1);
+        (playback.index == end - 1 &&
+            playback.time >= playback.leaveAt + timeline.outro - 0.1);
     if (!done) return;
     _leaving = true;
     playback.pause();

@@ -53,6 +53,7 @@ class RecapWords {
   double lineHeight = 0;
 
   double get height => lineHeight * _lines.length;
+  int get count => _words.length;
 
   /// [left] is the centre when centred. With [whole] the text fades in at
   /// once, without moving.

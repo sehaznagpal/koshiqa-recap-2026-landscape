@@ -1,6 +1,5 @@
 import 'package:flutter/rendering.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
-import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_playback_controller.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 
@@ -34,21 +33,8 @@ class RecapStagePainter extends CustomPainter {
           height: height,
           textScale: textScale,
           time: still == null ? playback.time : scene.timeline.intro - 0.01,
+          leaveAt: still == null ? playback.leaveAt : scene.timeline.leaveAt,
         ));
-    final previous = playback.previousIndex;
-    if (still == null &&
-        previous != null &&
-        previous != playback.index &&
-        playback.time < RecapTimings.textLeave) {
-      scenes[previous].paintLeaving(
-          canvas,
-          RecapFrame(
-            height: height,
-            textScale: textScale,
-            time: playback.previousTime,
-            leaving: playback.time,
-          ));
-    }
     canvas.restore();
   }
 

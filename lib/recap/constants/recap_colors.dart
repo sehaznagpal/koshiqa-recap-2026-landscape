@@ -22,10 +22,6 @@ class RecapTheme {
   /// The top bar's name, count, X and segments.
   Color get bar => isNight ? RecapColors.opaque : RecapColors.navy;
 
-  /// The new item panel and the text on it.
-  Color get panel => isNight ? RecapColors.cream : RecapColors.navy;
-  Color get panelText => isNight ? RecapColors.navy : RecapColors.cream;
-
   static RecapTheme lerp(RecapTheme a, RecapTheme b, double t) {
     Color mix(Color x, Color y) => Color.lerp(x, y, t)!;
     return RecapTheme(
@@ -139,6 +135,12 @@ abstract final class RecapColors {
   static const Color starYellow = Color(0xFFFFDC7C);
   static const Color boomerangOrange = Color(0xFFF3A23C);
   static const Color crownPink = Color(0xFFF9A9C8);
+
+  /// The depth under each item's name.
+  static const Color trophyDeep = Color(0xFFB45F06);
+  static const Color starDeep = Color(0xFF9A5B00);
+  static const Color boomerangDeep = Color(0xFFB23A0E);
+  static const Color crownDeep = Color(0xFFB12D63);
   static const Color clear = Color(0x00000000);
   static const Color consoleOuter = Color(0xFF0E0F11);
   static const Color background = Color(0xFF6CB2DB);

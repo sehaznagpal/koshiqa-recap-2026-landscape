@@ -22,7 +22,7 @@ abstract final class RecapTextStyles {
       color: RecapColors.opaque);
 
   static TextStyle get bodySmall => GoogleFonts.spaceGrotesk(
-      fontSize: 16, height: 1.45, color: RecapColors.opaque);
+      fontSize: 18, height: 1.4, color: RecapColors.opaque);
 
   static TextStyle get dialog => GoogleFonts.dotGothic16(
       fontSize: 24, height: 1.3, color: RecapColors.opaque);

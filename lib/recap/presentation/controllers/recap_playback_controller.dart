@@ -7,13 +7,6 @@ class RecapPlaybackController extends ChangeNotifier {
   int _index = 0;
   double _time = 0;
   double? _leftAt;
-  int? _previousIndex;
-  double _previousTime = 0;
-
-  /// The scene just left and how far it had got, so its text can leave as the
-  /// next one's arrives.
-  int? get previousIndex => _previousIndex;
-  double get previousTime => _previousTime;
   bool _paused = false;
   double _speed = 1;
 
@@ -38,7 +31,6 @@ class RecapPlaybackController extends ChangeNotifier {
   void attach(List<RecapTimeline> timelines, {int start = 0}) {
     _timelines = timelines;
     _index = start;
-    _previousIndex = null;
     _time = 0;
     _leftAt = null;
     _paused = false;
@@ -49,8 +41,6 @@ class RecapPlaybackController extends ChangeNotifier {
     if (current == null || _paused) return;
     _time += seconds * _speed;
     if (_time >= _total && !isLast) {
-      _previousIndex = _index;
-      _previousTime = leaveAt;
       _time -= _total;
       _leftAt = null;
       _index++;
@@ -58,13 +48,13 @@ class RecapPlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Straight into the transition to the next scene. Does nothing on the last
-  /// scene or while a transition is already running.
+  /// Straight into the transition to the next scene. Does nothing while a
+  /// transition is already running.
   void next() {
     final current = timeline;
-    if (current == null || isLast) return;
+    if (current == null) return;
     if (current.outro <= 0) {
-      jumpTo(_index + 1);
+      if (!isLast) jumpTo(_index + 1);
     } else if (_time < leaveAt) {
       _leftAt = _time;
       _paused = false;
@@ -77,8 +67,6 @@ class RecapPlaybackController extends ChangeNotifier {
 
   void jumpTo(int index) {
     if (_timelines.isEmpty) return;
-    _previousIndex = _index;
-    _previousTime = _time;
     _index = index.clamp(0, _timelines.length - 1);
     _time = 0;
     _leftAt = null;

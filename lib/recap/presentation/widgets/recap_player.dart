@@ -50,7 +50,8 @@ class _RecapPlayerState extends State<RecapPlayer> {
     _playback.attach([for (final scene in _scenes) scene.timeline],
         start: start);
     widget.keys.onTick = (dt) =>
-        _scenes[_playback.index].advance(_playback.time, dt, widget.keys);
+        _scenes[_playback.index]
+        .advance(_playback.time, _playback.leaveAt, dt, widget.keys);
   }
 
   @override

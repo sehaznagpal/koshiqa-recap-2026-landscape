@@ -135,15 +135,13 @@ class RecapStage {
       }
       for (final (name, size, x, base) in look.props) {
         final left = world.loop(x, size.width);
-        // A tall prop never comes to rest behind Torty.
-        final behind = size.height > 60 &&
-            left < RecapDimens.tortyLeft + RecapDimens.torty.width &&
-            left + size.width > RecapDimens.tortyLeft;
-        final moving = behind
-            ? (world.speed / RecapTimings.walkSpeed).clamp(0.0, 1.0)
+        // A tree is gone before it can reach Torty's path.
+        final path = RecapDimens.tortyLeft + RecapDimens.torty.width + 8;
+        final clear = size.height > 60
+            ? ((left - path) / 40).clamp(0.0, 1.0)
             : 1.0;
         vector(canvas, name, Offset(left, top + base - size.height) & size,
-            world.share(season) * moving);
+            world.share(season) * clear);
       }
     }
   }
@@ -167,11 +165,12 @@ class RecapStage {
     canvas.restore();
   }
 
-  void torty(Canvas canvas, double height, RecapPose pose, {double lift = 0}) {
+  void torty(Canvas canvas, double height, RecapPose pose,
+      {double lift = 0, double shift = 0}) {
     image(
       canvas,
       art.torty[pose.index],
-      Offset(RecapDimens.tortyLeft, headTop(height) - lift + 3) &
+      Offset(RecapDimens.tortyLeft + shift, headTop(height) - lift + 3) &
           RecapDimens.torty,
     );
   }

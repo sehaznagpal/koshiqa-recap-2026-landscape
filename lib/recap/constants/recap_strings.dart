@@ -14,16 +14,17 @@ abstract final class RecapStrings {
   static const String speaker = 'TORTY';
   static const String newItem = 'NEW ITEM';
 
-  static const String stepsLead = 'It all began with one step. Then came';
-  static const String stepsMore = 'more.';
+  static const String stepsLead = 'It all began with one step.';
+  static const String stepsThen = 'Then came';
+  static const String stepsMore = 'more steps.';
 
   static const String daysLead = 'You showed up on';
   static const String daysSuffix = ' DAYS';
   static const String daysAside = 'Rain, weddings, Mondays and all.';
 
   // A no-break space (\u00A0) keeps a date, place or "10K" on its line.
-  static String bestLead(String date) =>
-      'Your biggest day? ${date.replaceAll(' ', '\u00A0')}.';
+  static const String bestAsk = 'Your biggest day?';
+  static String bestDate(String date) => date.replaceAll(' ', '\u00A0');
   static const String bestSuffix = ' STEPS';
   static const String bestAside = 'What were you running from?';
 
@@ -37,6 +38,7 @@ abstract final class RecapStrings {
   static const String bigOnes = 'Then came the big ones.';
   static const String hyderabad = 'Hyderabad,\u00A0done.';
   static const String madhya = 'Madhya\u00A0Pradesh,\u00A0done.';
+  static const String medalsLead = 'You brought home';
   static const String medalsSuffix = ' MEDALS';
   static const String medalsAside =
       'Up from the 10K\u00A0Club to the 12K\u00A0Club.';

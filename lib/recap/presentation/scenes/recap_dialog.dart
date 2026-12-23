@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
@@ -12,21 +14,20 @@ import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 
 /// Torty's box, built as in Figma and coloured by the scene.
 class RecapDialog {
-  RecapDialog(this.spec, this.stage, double textScale)
-      : _words = RecapWords(spec.text, RecapTextStyles.dialog,
+  RecapDialog(this.cue, this.stage, double textScale)
+      : _words = RecapWords(cue.beat.talk!, RecapTextStyles.dialog,
             maxWidth: 246, textScale: textScale, centred: false),
         _tag = RecapTextImage(RecapStrings.speaker, RecapTextStyles.tag);
 
-  final RecapDialogSpec spec;
+  final RecapCue cue;
   final RecapStage stage;
   final RecapWords _words;
   final RecapTextImage _tag;
 
-  void paint(Canvas canvas, double time, double height, double? leaving) {
-    final open = recapEnter(time, spec.at, RecapTimings.dialogOpen);
-    final since = time - spec.until;
-    final leave =
-        recapLeave(since > 0 ? since + (leaving ?? 0) : leaving);
+  void paint(Canvas canvas, double time, double height, double leaveAt) {
+    if (time < cue.at || cue.at >= leaveAt) return;
+    final open = recapEnter(time, cue.at, RecapTimings.dialogOpen);
+    final leave = recapLeave(time - min(cue.until, leaveAt));
     final alpha = open * (1 - leave);
     if (alpha <= 0) return;
     final theme = stage.world.theme;
@@ -70,7 +71,7 @@ class RecapDialog {
     _words.paint(canvas, time,
         left: 18,
         top: 24,
-        at: spec.at,
+        at: cue.at + RecapTimings.dialogOpen,
         color: theme.ink,
         opacity: alpha,
         whole: true);

@@ -12,11 +12,11 @@ import 'package:koshiqa/recap/presentation/motion/recap_text_image.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 
-/// Lays a block out centred between the top bar and Torty's head, shrinking
-/// its headers if it would not fit.
+/// One block of text. A stat keeps its header at the same height on every
+/// screen; the line above grows upward from it and the support downward.
 class RecapBlockView {
-  RecapBlockView(this.block, this.stage, double textScale) {
-    for (final line in block.lines) {
+  RecapBlockView(this.cue, this.stage, double textScale) {
+    for (final line in cue.beat.lines) {
       switch (line.kind) {
         case RecapLineKind.header || RecapLineKind.title:
           _items.add(RecapOdometer(
@@ -42,7 +42,7 @@ class RecapBlockView {
     }
   }
 
-  final RecapBlock block;
+  final RecapCue cue;
   final RecapStage stage;
   final List<Object> _items = [];
 
@@ -52,72 +52,115 @@ class RecapBlockView {
         _ => RecapDimens.button.height,
       };
 
+  /// The top of each item, and how much the headers shrink.
+  (List<double>, double) _layout(double height) {
+    final lines = cue.beat.lines;
+    final sizes = [for (final item in _items) _heightOf(item)];
+    final header = lines.indexWhere((l) => l.kind == RecapLineKind.header);
+    final tops = List<double>.filled(_items.length, 0);
+
+    if (header >= 0) {
+      final centre = height * RecapDimens.headerAt;
+      tops[header] = centre - sizes[header] / 2;
+      var y = tops[header] - RecapDimens.aboveGap;
+      for (var i = header - 1; i >= 0; i--) {
+        y -= sizes[i];
+        tops[i] = y;
+        y -= RecapDimens.lineGap;
+      }
+      y = tops[header] + sizes[header] + RecapDimens.belowGap;
+      for (var i = header + 1; i < _items.length; i++) {
+        tops[i] = y;
+        y += sizes[i] + RecapDimens.lineGap;
+      }
+      return (tops, 1);
+    }
+
+    var headers = 0.0, rest = RecapDimens.lineGap * (_items.length - 1);
+    for (var i = 0; i < _items.length; i++) {
+      if (_items[i] is RecapOdometer) {
+        headers += sizes[i];
+      } else {
+        rest += sizes[i];
+      }
+    }
+    const top = RecapDimens.barBottom + RecapDimens.textGap;
+    final room = RecapStage.headTop(height) - RecapDimens.textGap - top;
+    final fit =
+        headers == 0 ? 1.0 : min(1.0, max(0.4, (room - rest) / headers));
+    final total = rest + headers * fit;
+    // Words alone sit where a header would; the title fills the space.
+    var y = headers == 0
+        ? height * RecapDimens.headerAt - total / 2
+        : top + max(0, room - total) / 2;
+    for (var i = 0; i < _items.length; i++) {
+      tops[i] = y;
+      y += sizes[i] * (_items[i] is RecapOdometer ? fit : 1) +
+          RecapDimens.lineGap;
+    }
+    return (tops, fit);
+  }
+
   void paint(Canvas canvas, double time, double height,
-      {double? leaving, double? pressAt}) {
-    // Text that already left stays gone while the screen is being left.
-    final until = block.until;
-    final since = until == null ? 0.0 : time - until;
-    final exit = since > 0 ? since + (leaving ?? 0) : leaving;
+      {required double leaveAt, double? pressAt}) {
+    // Skipped before its turn: it never shows.
+    if (time < cue.at || cue.at >= leaveAt) return;
+    final end = min(cue.until, leaveAt);
+    final exit = time > end ? time - end : null;
     final leave = recapLeave(exit);
     if (leave >= 1) return;
 
-    const top = RecapDimens.barBottom + RecapDimens.textGap;
-    final room = RecapStage.headTop(height) - RecapDimens.textGap - top;
-    var headers = 0.0, rest = RecapDimens.lineGap * (_items.length - 1);
-    for (final item in _items) {
-      if (item is RecapOdometer) {
-        headers += _heightOf(item);
-      } else {
-        rest += _heightOf(item);
-      }
-    }
-    final fit = headers == 0 ? 1.0 : min(1.0, max(0.4, (room - rest) / headers));
-    var y = top + max(0, room - rest - headers * fit) / 2;
-
+    final (tops, fit) = _layout(height);
     const centre = RecapDimens.designWidth / 2;
     final theme = stage.world.theme;
     for (var i = 0; i < _items.length; i++) {
-      final item = _items[i];
-      final line = block.lines[i];
-      final size = _heightOf(item) * (item is RecapOdometer ? fit : 1);
-      switch (item) {
+      final line = cue.beat.lines[i];
+      final at = cue.at + i * RecapTimings.lineStagger;
+      final y = tops[i];
+      switch (_items[i]) {
         case RecapWords words:
           words.paint(canvas, time,
               left: centre,
               top: y,
-              at: line.at,
+              at: at,
               color: theme.ink,
               exit: exit);
         case RecapOdometer header:
-          _header(canvas, time, header, line, y, fit, leave, theme);
+          _header(canvas, time, header, line, at, y, fit, leave, theme);
         case RecapTextImage label:
-          _button(canvas, time, label, line, y, leave, theme,
+          _button(canvas, time, label, at, y, leave, theme,
               pressAt != null &&
                   time >= pressAt &&
                   time < pressAt + RecapTimings.pressDown);
       }
-      y += size + RecapDimens.lineGap;
     }
   }
 
   /// Rises from behind a mask at its own baseline, growing into place, and
   /// leaves upward through the top of it.
-  void _header(Canvas canvas, double time, RecapOdometer header,
-      RecapLine line, double y, double fit, double leave, RecapTheme theme) {
-    final enter = recapEnter(
-        time, line.at, line.slide ? RecapTimings.slideIn : RecapTimings.headerEnter);
-    if (time < line.at) return;
+  void _header(
+      Canvas canvas,
+      double time,
+      RecapOdometer header,
+      RecapLine line,
+      double at,
+      double y,
+      double fit,
+      double leave,
+      RecapTheme theme) {
+    if (time < at) return;
+    final enter = recapEnter(time, at,
+        line.slide ? RecapTimings.slideIn : RecapTimings.headerEnter);
     final body = header.height * RecapDimens.headerBody;
     final travel = body + 20;
     const centre = RecapDimens.designWidth / 2;
     double? value;
-    final count = line.count;
-    if (count != null) {
+    if (line.count) {
       final target = double.parse(line.text.replaceAll(',', ''));
       value = 1 +
           (target - 1) *
-              Curves.easeOutCubic
-                  .transform(recapSpan(time, count.$1, count.$2));
+              Curves.easeOutCubic.transform(
+                  recapSpan(time, at, at + RecapTimings.countUp));
     }
     canvas.save();
     canvas.translate(centre, y + body * fit / 2);
@@ -141,16 +184,9 @@ class RecapBlockView {
     canvas.restore();
   }
 
-  void _button(
-      Canvas canvas,
-      double time,
-      RecapTextImage label,
-      RecapLine line,
-      double y,
-      double leave,
-      RecapTheme theme,
-      bool down) {
-    final enter = recapEnter(time, line.at);
+  void _button(Canvas canvas, double time, RecapTextImage label, double at,
+      double y, double leave, RecapTheme theme, bool down) {
+    final enter = recapEnter(time, at);
     final alpha = enter * (1 - leave);
     if (alpha <= 0) return;
     final width = RecapDimens.button.width;

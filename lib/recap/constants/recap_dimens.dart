@@ -16,9 +16,14 @@ abstract final class RecapDimens {
   static const double stride = 4.5;
   static const double sprintStride = 7;
 
-  static const double margin = 24;
+  static const double margin = 28;
   static const double textWidth = designWidth - margin * 2;
   static const double lineGap = 10;
+
+  /// Where every stat header sits, as a share of the screen's height.
+  static const double headerAt = 0.40;
+  static const double aboveGap = 16;
+  static const double belowGap = 20;
 
   /// Nothing is drawn over the top bar, above this.
   static const double barBottom = 50;
@@ -30,7 +35,6 @@ abstract final class RecapDimens {
 
   static const Rect progress = Rect.fromLTWH(16, 6, 314, 4);
   static const double progressGap = 4;
-  static const int chapters = 7;
   static const double barTop = 16;
   static const double barHeight = 32;
   static const double barLeft = 16;
@@ -48,8 +52,13 @@ abstract final class RecapDimens {
   static const double dialogGap = 26;
 
   static const double modalSide = 16;
-  static const double modalTop = 52;
-  static const double modalGap = 10;
-  static const double itemCentre = 142;
-  static const double itemBig = 128;
+  static const double modalPadding = 28;
+  static const double itemBig = 140;
+  static const double itemGap = 24;
+  static const double statGap = 16;
+  static const double messageGap = 8;
+  static const double raysReach = 92;
+
+  /// An item lying in wait, large enough to notice from far off.
+  static const double itemFound = 64;
 }
