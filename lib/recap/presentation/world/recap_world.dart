@@ -13,12 +13,14 @@ enum RecapSeason {
   golden,
   amber,
   rose,
-  plum
+  plum,
+  lilac
 }
 
 extension RecapSeasonTheme on RecapSeason {
   /// The four depths of Golden hour.
-  bool get isGolden => index >= RecapSeason.golden.index;
+  bool get isGolden =>
+      index >= RecapSeason.golden.index && index <= RecapSeason.plum.index;
 
   RecapTheme get theme => switch (this) {
         RecapSeason.openSky => RecapColors.openSky,
@@ -26,6 +28,7 @@ extension RecapSeasonTheme on RecapSeason {
         RecapSeason.monsoon => RecapColors.monsoon,
         RecapSeason.autumn => RecapColors.autumn,
         RecapSeason.winter => RecapColors.winter,
+        RecapSeason.lilac => RecapColors.lilac,
         _ => RecapColors.golden[index - RecapSeason.golden.index],
       };
 }

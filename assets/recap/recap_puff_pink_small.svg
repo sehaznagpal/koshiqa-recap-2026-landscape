@@ -1,0 +1,13 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="44" height="16" viewBox="0 0 44 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Cloud" clip-path="url(#clip0_0_53)">
+<path id="cloud/shade" d="M20 0H24V4H20V0ZM12 4H20V8H12V4ZM8 8H12V12H8V8ZM20 8H28V12H20V8Z" fill="#F9B9D6"/>
+<path id="cloud/top" d="M24 0H32V4H24V0ZM32 4H36V8H32V4ZM36 8H40V12H36V8Z" fill="#FFE6F1"/>
+<path id="cloud/base" d="M20 4H32V8H20V4ZM12 8H20V12H12V8ZM28 8H36V12H28V8Z" fill="#FFD3E7"/>
+<path id="cloud/line" d="M0 12H44V16H0V12Z" fill="#E495BE"/>
+</g>
+<defs>
+<clipPath id="clip0_0_53">
+<rect width="44" height="16" fill="#FFE6F1"/>
+</clipPath>
+</defs>
+</svg>

@@ -145,7 +145,7 @@ class RecapStage {
     final layers = [
       for (final season in _seasons.keys)
         if (world.share(season) > 0 && season != world.season) season,
-      world.season,
+      if (_seasons.containsKey(world.season)) world.season,
     ];
     for (final season in layers) {
       final look = _seasons[season]!;

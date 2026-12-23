@@ -84,6 +84,26 @@ abstract final class RecapStrings {
   static const String bandageMessage =
       'You patched it up every single time. Keep going!';
 
+  static const String hiddenGems =
+      'Psst, this way. Your year had some hidden gems too.';
+  static const String clock = 'ALARM CLOCK';
+  static String clockStat(int days) => '$days Sun-kissed\u00A0Mornings';
+  static const String clockMessage = 'The sun knows you by name.';
+  static const String bingo = 'BINGO CARD';
+  static String bingoStat(int cards) => '$cards cards completed';
+  static const String bingoMessage = 'Bingo, bingo, bingo, bingo!';
+  static const String gloves = 'BOXING GLOVES';
+  static String glovesStat(int won, int played) =>
+      '$won of $played Step\u00A0Matches won';
+  static const String glovesMessage = "That's a strong year. Who's next?";
+  static const String whistle = "TORTY'S WHISTLE";
+  static String whistleStat(int hours) => '$hours Torty\u00A0Hours joined';
+  static const String whistleMessage =
+      'You kept showing up for me. I noticed.';
+  static const String backpack = 'BACKPACK';
+  static const String backpackStat = 'You tried everything';
+  static const String backpackMessage = 'We clearly need to build more.';
+
   static const String keyLeft = 'Previous scene';
   static const String keyRight = 'Next scene';
   static const String keyUp = 'Up';

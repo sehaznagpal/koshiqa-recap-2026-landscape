@@ -98,6 +98,23 @@ abstract final class RecapColors {
       ),
   ];
 
+  static const RecapTheme lilac = RecapTheme(
+    sky: [
+      Color(0xFFC4BCF0),
+      Color(0xFFCBC4F2),
+      Color(0xFFD3CBF4),
+      Color(0xFFDDD2F4),
+      Color(0xFFE8DAF2),
+    ],
+    ink: Color(0xFF340A80),
+    lip: Color(0xFF8E83DB),
+    label: Color(0xFFCBC4F2),
+    dialog: Color(0xFFF6F1FF),
+    header: Color(0xFF340A80),
+    headerDepth: Color(0xFF8E83DB),
+    headerShine: Color(0xFF340A80),
+  );
+
   static const RecapTheme monsoon = RecapTheme(
     sky: [
       Color(0xFF5C87A3),
@@ -171,6 +188,19 @@ abstract final class RecapColors {
   static const Color flameDeep = Color(0xFFB8310E);
   static const Color bandageTan = Color(0xFFF2B98B);
   static const Color bandageDeep = Color(0xFF9C4A34);
+  static const Color clockCoral = Color(0xFFF2694F);
+  static const Color clockDeep = Color(0xFFB23020);
+  static const Color bingoTeal = Color(0xFF5CC9B8);
+  static const Color bingoDeep = Color(0xFF17705F);
+  static const Color gloveRed = Color(0xFFE5484D);
+  static const Color gloveDeep = Color(0xFF9E1B2A);
+  static const Color whistleBlue = Color(0xFF6CA8F0);
+  static const Color whistleDeep = Color(0xFF2456A8);
+  static const Color packGreen = Color(0xFF8CC63F);
+  static const Color packDeep = Color(0xFF3F7A1E);
+
+  /// The cloud bars: Lilac's dark purple.
+  static const Color barPurple = Color(0xFF340A80);
   static const Color clear = Color(0x00000000);
   static const Color consoleOuter = Color(0xFF0E0F11);
   static const Color background = Color(0xFF6CB2DB);

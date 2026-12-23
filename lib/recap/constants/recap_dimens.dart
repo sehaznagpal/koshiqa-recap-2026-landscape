@@ -63,4 +63,11 @@ abstract final class RecapDimens {
   static const double itemFound = 64;
   static const Size sun = Size(76, 52);
   static const double stumbleDip = 8;
+
+  /// The climb: bar sizes, their spacing and where his feet rest.
+  static const double barWidth = 156;
+  static const double topBarWidth = 220;
+  static const double barGap = 180;
+  static const double barFeet = 0.78;
+  static const double barDip = 4;
 }

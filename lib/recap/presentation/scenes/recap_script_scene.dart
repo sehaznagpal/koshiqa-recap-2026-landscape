@@ -7,6 +7,7 @@ import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_block_view.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_climb_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hud.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_view.dart';
@@ -37,6 +38,9 @@ class RecapScriptScene extends RecapScene {
   List<RecapBlockView> _blocks = const [];
   List<RecapDialog> _dialogs = const [];
   RecapItemView? _item;
+  late final RecapClimbView? _climb = spec.climb == null
+      ? null
+      : RecapClimbView(spec.climb!, stage);
   double _textScale = 0;
   double _previous = 0;
 
@@ -96,6 +100,9 @@ class RecapScriptScene extends RecapScene {
     bool crossed(double? at) =>
         at != null && _previous < at && time >= at && at < leaveAt;
     if (crossed(spec.pressAt)) keys.cue(RecapKey.a);
+    for (final (at, key) in spec.climb?.keys ?? const <(double, RecapKey)>[]) {
+      if (crossed(at)) keys.cue(key);
+    }
     final moment = spec.moment;
     if (moment != null) {
       if (crossed(moment.grab) || crossed(moment.land)) keys.cue(RecapKey.a);
@@ -119,7 +126,8 @@ class RecapScriptScene extends RecapScene {
         if (cue.beat.talk != null) RecapDialog(cue, stage, textScale),
     ];
     if (spec.moment case final moment?) {
-      _item = RecapItemView(moment, stage, textScale);
+      _item =
+          RecapItemView(moment, stage, textScale, climb: _climb);
     }
   }
 
@@ -132,8 +140,13 @@ class RecapScriptScene extends RecapScene {
     final item = _item;
     final moment = spec.moment;
 
-    stage.paint(canvas, height);
-    stage.weather(canvas, height);
+    final climb = _climb;
+    if (climb == null) {
+      stage.paint(canvas, height);
+      stage.weather(canvas, height);
+    } else {
+      climb.paintWorld(canvas, t, height);
+    }
     // Only the world dims: Torty and the item are drawn after.
     final dim = item?.dim(t, leaveAt) ?? 0;
     if (dim > 0) {
@@ -142,9 +155,13 @@ class RecapScriptScene extends RecapScene {
           Paint()..color = RecapColors.dim.withValues(alpha: 0.4 * dim));
     }
     final shift = _shift(t, leaveAt);
-    stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
-        lift: shift != 0 ? 0 : _bob(t) + (item?.dip(t) ?? 0),
-        shift: shift);
+    if (climb == null) {
+      stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
+          lift: shift != 0 ? 0 : _bob(t) + (item?.dip(t) ?? 0),
+          shift: shift);
+    } else {
+      climb.paintTorty(canvas, t, height, pose: item?.pose(t), shift: shift);
+    }
     item?.paintPanel(canvas, t, height, leaveAt);
     for (final block in _blocks) {
       block.paint(canvas, t, height, leaveAt: leaveAt, pressAt: spec.pressAt);

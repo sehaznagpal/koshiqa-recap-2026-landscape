@@ -51,7 +51,16 @@ class RecapDataEntity {
     this.tenKRunTo,
     this.brokenStreaks = 0,
     this.comebacks = 0,
+    this.sunMornings = 0,
+    this.bingoCards = 0,
+    this.matchesWon = 0,
+    this.matchesPlayed = 0,
+    this.tortyHours = 0,
+    this.triedEverything = false,
   });
+
+  final int sunMornings, bingoCards, matchesWon, matchesPlayed, tortyHours;
+  final bool triedEverything;
 
   /// Days with at least [bigHourSteps] in one hour.
   final int bigHourSteps, bigHourDays;

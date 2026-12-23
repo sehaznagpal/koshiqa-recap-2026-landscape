@@ -48,6 +48,18 @@ abstract final class RecapTimings {
   static const double flameHop = 0.45;
   static const double stumble = 0.35;
 
+  /// The climb.
+  static const double partAt = 0.4;
+  static const double part = 0.4;
+  static const double climbJumpAt = 1.05;
+  static const double climbJump = 0.65;
+  static const double climbFollow = 0.7;
+
+  /// The sliding bar's one swing before he jumps.
+  static const double swing = 2;
+  static const double toot = 0.7;
+  static const double climbLift = 0.5;
+
   /// Between chapters.
   static const double walkOffSpeed = 150;
   static const double walkOff = 2.2;
