@@ -1,0 +1,49 @@
+import 'package:koshiqa/recap/domain/entities/recap_sticker_type.dart';
+
+class RecapBestDayEntity {
+  const RecapBestDayEntity({
+    required this.date,
+    required this.steps,
+    this.contest,
+    this.contestDay,
+  });
+
+  final DateTime date;
+  final int steps;
+  final String? contest;
+  final int? contestDay;
+}
+
+class RecapEarnedStickerEntity {
+  const RecapEarnedStickerEntity({
+    required this.type,
+    this.count,
+    this.missedContest,
+    this.returnedContest,
+  });
+
+  final RecapStickerType type;
+  final int? count;
+  final String? missedContest;
+  final String? returnedContest;
+}
+
+class RecapDataEntity {
+  const RecapDataEntity({
+    required this.totalSteps,
+    required this.activeDays,
+    required this.dailySteps,
+    required this.bestDay,
+    required this.stickers,
+  });
+
+  final int totalSteps;
+  final int activeDays;
+
+  /// One entry per day from 1 January.
+  final List<int> dailySteps;
+  final RecapBestDayEntity? bestDay;
+  final List<RecapEarnedStickerEntity> stickers;
+
+  bool get isEmpty => totalSteps <= 0;
+}

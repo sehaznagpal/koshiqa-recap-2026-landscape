@@ -1,39 +1,44 @@
 import 'package:dartz/dartz.dart';
 import 'package:koshiqa/recap/data/mock/recap_mock_data.dart';
 import 'package:koshiqa/recap/data/models/recap_model.dart';
-import 'package:koshiqa/recap/domain/entities/recap_entity.dart';
+import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/domain/repositories/recap_repository.dart';
 import 'package:koshiqa/services/remote_service/failure.dart';
 import 'package:koshiqa/services/remote_service/network_types.dart';
 
 enum RecapMockScenario {
-  /// Top 10% of walkers.
-  success,
-  top40,
-  belowHalf,
-  empty,
+  typical,
+  collector,
+  oneSticker,
+  noStickers,
   error,
-  stress,
+  empty,
 }
 
 class MockRecapRepository implements RecapRepository {
-  MockRecapRepository({this.scenario = RecapMockScenario.success});
+  MockRecapRepository({
+    this.scenario = RecapMockScenario.typical,
+    this.delay = const Duration(milliseconds: 600),
+  });
+
   final RecapMockScenario scenario;
+  final Duration delay;
 
   @override
-  APIResponse<RecapEntity?> fetchRecap() async {
-    await Future<void>.delayed(const Duration(milliseconds: 800));
-    return switch (scenario) {
-      RecapMockScenario.error => const Left(APIFailure('Mock error')),
-      RecapMockScenario.empty => const Right(null),
-      RecapMockScenario.success =>
-        Right(RecapModel.fromJson(recapMockJson).toEntity()),
-      RecapMockScenario.top40 =>
-        Right(RecapModel.fromJson(recapTop40MockJson).toEntity()),
-      RecapMockScenario.belowHalf =>
-        Right(RecapModel.fromJson(recapBelowHalfMockJson).toEntity()),
-      RecapMockScenario.stress =>
-        Right(RecapModel.fromJson(recapStressMockJson).toEntity()),
+  APIResponse<RecapDataEntity> fetchRecap() async {
+    await Future<void>.delayed(delay);
+    final stickers = switch (scenario) {
+      RecapMockScenario.typical => recapTypicalStickers,
+      RecapMockScenario.collector => recapCollectorStickers,
+      RecapMockScenario.oneSticker => recapOneSticker,
+      _ => const <Map<String, Object>>[],
     };
+    if (scenario == RecapMockScenario.error) {
+      return const Left(APIFailure('Something went wrong. Please try again.'));
+    }
+    final json = scenario == RecapMockScenario.empty
+        ? const <String, dynamic>{}
+        : recapMockJson(stickers);
+    return Right(RecapModel.fromJson(json).toEntity());
   }
 }

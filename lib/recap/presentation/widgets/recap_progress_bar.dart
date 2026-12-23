@@ -1,50 +1,34 @@
-import 'package:flutter/material.dart';
-import 'package:koshiqa/recap/constants/recap_assets.dart';
+import 'package:flutter/rendering.dart';
+import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
-import 'package:koshiqa/recap/constants/recap_strings.dart';
-import 'package:koshiqa/recap/presentation/widgets/recap_pixel_art.dart';
+import 'package:koshiqa/recap/presentation/controllers/recap_playback_controller.dart';
 
-class RecapProgressBar extends StatelessWidget {
-  const RecapProgressBar({
-    super.key,
-    required this.color,
-    required this.count,
-    required this.current,
-    required this.onClose,
-  });
+class RecapProgressPainter extends CustomPainter {
+  RecapProgressPainter(this.playback) : super(repaint: playback);
 
-  final Color color;
-  final int count, current;
-  final VoidCallback onClose;
+  final RecapPlaybackController playback;
+  final Paint _paint = Paint();
 
   @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          for (var i = 0; i < count; i++)
-            Expanded(
-              child: Container(
-                height: RecapDimens.progressHeight,
-                margin: const EdgeInsets.only(right: RecapDimens.px),
-                color: color.withValues(alpha: i <= current ? 1 : 0.35),
-              ),
-            ),
-          Semantics(
-            button: true,
-            label: RecapStrings.close,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onClose,
-              child: const Padding(
-                padding: EdgeInsets.all(RecapDimens.gapSm),
-                child: RecapPixelArt(
-                  RecapAssets.close,
-                  cols: RecapDimens.iconSize,
-                  rows: RecapDimens.iconSize,
-                  unit: 3,
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
+  void paint(Canvas canvas, Size size) {
+    final count = playback.length;
+    if (count == 0) return;
+    final width = (size.width - RecapDimens.progressGap * (count - 1)) / count;
+    for (var i = 0; i < count; i++) {
+      final left = i * (width + RecapDimens.progressGap);
+      _paint.color = RecapColors.progressTrack;
+      canvas.drawRect(Rect.fromLTWH(left, 0, width, size.height), _paint);
+      final fill = i < playback.index
+          ? 1.0
+          : i == playback.index
+              ? playback.progress
+              : 0.0;
+      _paint.color = RecapColors.progressFill;
+      canvas.drawRect(
+          Rect.fromLTWH(left, 0, width * fill, size.height), _paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(RecapProgressPainter old) => old.playback != playback;
 }

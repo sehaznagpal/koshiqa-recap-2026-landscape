@@ -1,17 +1,8 @@
-# koshiqa
+# Koshiqa Recap 2026
 
-A new Flutter project.
+Flutter prototype of the year-end recap story: scenes 1 and 2 so far.
 
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- Feature module: `lib/recap`, `assets/recap`, `test/recap`.
+- Sandbox with a debug panel (bug icon): `flutter run`.
+- Every push to `main` builds the web version on Vercel (`vercel.json`).
+- Fonts Jersey 10 and Space Grotesk (google_fonts) need engineering approval.

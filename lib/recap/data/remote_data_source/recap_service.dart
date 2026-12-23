@@ -11,13 +11,14 @@ abstract class RecapService {
 }
 
 class RecapServiceImpl implements RecapService {
-  final DioClient dioClient;
   RecapServiceImpl({required this.dioClient});
+  final DioClient dioClient;
 
   @override
   APIResponse<RecapModel> fetchRecap() {
     return dioClient.getRequest<APIFailure, RecapModel>(
       Settings.apiBaseURL + RecapEndpoints.summary,
+      queryParameters: {'year': 2026},
       xUserId: sharedService.getUserId(),
       fromJson: RecapModel.fromJson,
     );

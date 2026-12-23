@@ -1,48 +1,39 @@
 import 'package:flutter/material.dart';
 
-/// Direction A: side-scroller.
-abstract final class RecapColorsA {
-  static const List<Color> sky = [
-    Color(0xFF2458B8),
-    Color(0xFF6FB6EA),
-    Color(0xFFFFD29A),
+abstract final class RecapColors {
+  static const List<Color> skyDay = [
+    Color(0xFF6CB2DB),
+    Color(0xFF7ABDE1),
+    Color(0xFF8CC9E8),
+    Color(0xFFA5D7EE),
+    Color(0xFFC0E4F3),
   ];
-  static const Color ink = Color(0xFF15162F);
-  static const Color box = Color(0xFFFFF8EA);
-  static const Color soil = Color(0xFF8A5A3B);
-  static const Color title = Color(0xFFFFFFFF);
-  static const Color accent = Color(0xFFD6001C);
-  static const Color namePlate = Color(0xFFFECD09);
-  static const Color portrait = Color(0xFF9DD6F5);
-}
-
-/// Direction B: blue arcade climb.
-abstract final class RecapColorsB {
-  static const List<Color> sky = [
-    Color(0xFF070B2B),
-    Color(0xFF0F1B4C),
-    Color(0xFF2563EB),
+  static const List<Color> skyGolden = [
+    Color(0xFF9C8CD0),
+    Color(0xFFB794CC),
+    Color(0xFFD69DBC),
+    Color(0xFFF0AFA2),
+    Color(0xFFFBD0A0),
   ];
-  static const Color navy = Color(0xFF0F1B4C);
-  static const Color blue = Color(0xFF2B6AF6);
-  static const Color light = Color(0xFFF3F7FE);
-  static const Color grain = Color(0x1FF3F7FE);
-}
+  static const List<double> skyStops = [0, 0.25, 0.5, 0.72, 0.9];
 
-/// Direction C: handheld. The four LCD tones, then the oat shell.
-abstract final class RecapColorsC {
-  static const Color dark = Color(0xFF2B2B23);
-  static const Color mid = Color(0xFF5F5D4C);
-  static const Color soft = Color(0xFFA4A187);
-  static const Color light = Color(0xFFD8D4BA);
-  static const Color shell = Color(0xFFD9CBB3);
-  static const Color shellLight = Color(0xFFEFE5D2);
-  static const Color shellShade = Color(0xFFB7A78C);
-  static const Color bezel = Color(0xFF3A3A40);
-  static const Color pad = Color(0xFF2B2B33);
-  static const Color button = Color(0xFFA83A5B);
-  static const Color buttonShade = Color(0xFF6E1F3A);
-  static const Color outline = Color(0xFF000000);
-  static const Color backdrop = Color(0xFF2B2B33);
-  static const Color backdropCheck = Color(0xFF34343E);
+  static const Color landDay = Color(0xFF3F7D46);
+  static const Color landGolden = Color(0xFF5A2F5E);
+  static const Color opaque = Color(0xFFFFFFFF);
+
+  static const Color titleFill = Color(0xFFDB3A2E);
+  static const Color titleDepth = Color(0xFF55204F);
+  static const Color ink = Color(0xFF340A80);
+
+  static const Color button = Color(0xFF340A80);
+  static const Color buttonEdge = Color(0xFF8E83DB);
+  static const Color buttonLabel = Color(0xFFCBC4F2);
+
+  static const Color background = Color(0xFF6CB2DB);
+  static const Color progressTrack = Color(0x55FFFFFF);
+  static const Color progressFill = Color(0xFFFFFFFF);
+  static const Color chromeIcon = Color(0xFFFFFFFF);
+  static const Color chromeShadow = Color(0x66000000);
+  static const Color shimmerBase = Color(0xFF8CC9E8);
+  static const Color shimmerHighlight = Color(0xFFC0E4F3);
 }
