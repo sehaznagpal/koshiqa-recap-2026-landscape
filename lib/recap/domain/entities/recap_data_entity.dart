@@ -28,6 +28,13 @@ class RecapEarnedStickerEntity {
   final String? returnedContest;
 }
 
+class RecapContestEntity {
+  const RecapContestEntity({required this.name, required this.joined});
+
+  final String name;
+  final bool joined;
+}
+
 class RecapDataEntity {
   const RecapDataEntity({
     required this.totalSteps,
@@ -39,6 +46,7 @@ class RecapDataEntity {
     this.streakDays = 0,
     this.streakRank = 0,
     this.medals = 0,
+    this.contests = const [],
     this.firstContestDays = 0,
     this.firstContestLength = 0,
     this.contestHitRate = 0,
@@ -79,6 +87,9 @@ class RecapDataEntity {
   final int tenKRunDays;
   final DateTime? tenKRunFrom, tenKRunTo;
   final int brokenStreaks, comebacks;
+
+  /// In the order they were run.
+  final List<RecapContestEntity> contests;
 
   final int medals, firstContestDays, firstContestLength;
 

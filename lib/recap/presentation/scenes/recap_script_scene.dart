@@ -14,6 +14,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_crowd_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_ending_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_view.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_journey_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 
@@ -54,6 +55,10 @@ class RecapScriptScene extends RecapScene {
       spec.crowd == null ? null : RecapCrowdView(spec.crowd!, stage);
   late final RecapClimbView? _climb =
       spec.climb == null ? null : RecapClimbView(spec.climb!, stage);
+  late final RecapJourneyView? _journey = switch (spec.leg) {
+    (final journey, final step) => RecapJourneyView(journey, step, stage),
+    null => null,
+  };
   double _textScale = 0;
   double _previous = 0;
 
@@ -87,6 +92,7 @@ class RecapScriptScene extends RecapScene {
 
   @override
   String get semanticsLabel => [
+        if (_journey case final journey?) journey.label,
         for (final cue in spec.cues) ...[
           if (cue.beat.talk case final talk?) talk,
           for (final line in cue.beat.lines) '${line.text}${line.suffix}',
@@ -118,6 +124,12 @@ class RecapScriptScene extends RecapScene {
     final lead = spec.blend < RecapTimings.weatherLead
         ? spec.blend / 2
         : RecapTimings.weatherLead;
+    if (_journey case final journey?) {
+      journey.advance(time, dt, keys,
+          walkingIn: _shift(time, leaveAt) != 0, blend: spec.blend);
+      _previous = time;
+      return;
+    }
     stage.world.advance(
       dt,
       sky: RecapScreenSpec.at(spec.seasons, time),
@@ -179,6 +191,15 @@ class RecapScriptScene extends RecapScene {
 
     if (spec.ending == RecapEnding.card) {
       _paintCard(canvas, t, height);
+      return;
+    }
+
+    if (_journey case final journey?) {
+      journey.paint(canvas, t, height, leaveAt,
+          shift: _shift(t, leaveAt), textScale: frame.textScale);
+      for (final dialog in _dialogs) {
+        dialog.paint(canvas, t, height, leaveAt);
+      }
       return;
     }
 
@@ -293,6 +314,7 @@ class RecapScriptScene extends RecapScene {
       dialog.dispose();
     }
     _item?.dispose();
+    _journey?.dispose();
     _item = null;
     _blocks = const [];
     _dialogs = const [];

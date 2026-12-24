@@ -31,6 +31,12 @@ const List<String> _shared = [
   'puff_peach_long', 'puff_peach_small', 'fireflies', 'round_tree',
 ];
 
+/// Art only the walk across the contest lands draws.
+const List<String> _walk = [
+  'river', 'land_charminar', 'land_boulders', 'land_teagarden', //
+  'land_stilthouse', 'land_fort', 'land_saltree',
+];
+
 String _prefix(RecapSeason season) {
   if (season.isGolden) return 'golden';
   return switch (season) {
@@ -70,11 +76,14 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
   final found = {
     for (final spec in specs)
       if (spec.moment case final RecapMoment moment) moment.item,
+    for (final spec in specs)
+      if (spec.leg case (final journey, _))
+        for (final pickup in journey.pickups) pickup.item,
   };
 
   final blank = await _blank();
   final vector = {
-    for (final name in [..._seasonal, ..._shared]) name: blank,
+    for (final name in [..._seasonal, ..._shared, ..._walk]) name: blank,
   };
   final items = {for (final item in RecapItem.values) item: blank};
   final torty = List.filled(RecapPose.values.length, blank);
@@ -84,8 +93,11 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
   Future<void> item(RecapItem item) async =>
       items[item] = await recapImage(RecapAssets.item(item.name));
 
+  final walking = specs.any((spec) => spec.leg != null);
   bool now(String name) =>
-      _shared.contains(name) || prefixes.contains(name.split('_').first);
+      _shared.contains(name) ||
+      (walking && _walk.contains(name)) ||
+      prefixes.contains(name.split('_').first);
 
   await Future.wait([
     for (final pose in RecapPose.values)

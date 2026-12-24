@@ -6,6 +6,7 @@ import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
 /// [large] leads into a header, [small] supports it.
@@ -85,7 +86,7 @@ class RecapCue {
 }
 
 /// How a found item turns up.
-enum RecapArrival { ahead, fall, boomerang, crown, bolt,
+enum RecapArrival { ahead, bolt,
   flame,
   bandage,
   clock,
@@ -106,8 +107,6 @@ class RecapMoment {
       required this.message,
       required this.color,
       required this.depth,
-      this.pass,
-      this.wave = false,
       this.startle = 0,
       this.curious = RecapTimings.curious,
       this.lift = RecapTimings.lift});
@@ -119,12 +118,6 @@ class RecapMoment {
   final double notice;
   final String name, stat, message;
   final Color color, depth;
-
-  /// When the boomerang first whips past.
-  final double? pass;
-
-  /// Waves instead of cheering while the item is shown.
-  final bool wave;
 
   /// How long he is taken aback before wondering, and how long he wonders.
   final double startle, curious;
@@ -206,6 +199,7 @@ class RecapScreenSpec {
     this.cues = const [],
     this.pressAt,
     this.moment,
+    this.leg,
     this.climb,
     this.crowd,
     this.glimmer = 0,
@@ -259,6 +253,9 @@ class RecapScreenSpec {
   final double? pressAt;
   final RecapMoment? moment;
 
+  /// This screen's stretch of the walk across the contest lands.
+  final (RecapJourney, int)? leg;
+
   static T at<T>(List<(double, T)> keys, double time) {
     var value = keys.first.$2;
     for (final (from, next) in keys) {
@@ -268,20 +265,17 @@ class RecapScreenSpec {
   }
 }
 
-/// A screen built around a found item, after anything said in [before] and
-/// ahead of anything Torty says in [talk].
+/// A screen built around a found item, ahead of anything Torty says in [talk].
 RecapScreenSpec _find(
   RecapMoment moment, {
   required int chapter,
   List<(double, RecapSeason)> seasons = const [(0, RecapSeason.openSky)],
-  List<RecapBeat> before = const [],
   String? talk,
   RecapCrowd? crowd,
   double glimmer = 0,
   double blend = RecapTimings.themeBlend,
   double linger = 0,
 }) {
-  final (said, _) = recapSequence(before);
   final (after, end) = recapSequence(
     [if (talk != null) RecapBeat.talk(talk)],
     from: moment.land + RecapTimings.quiet,
@@ -298,7 +292,7 @@ RecapScreenSpec _find(
       (moment.notice, 0),
       (moment.walkOn, RecapTimings.walkSpeed),
     ],
-    cues: [...said, ...after],
+    cues: after,
     moment: moment,
   );
 }
@@ -815,104 +809,18 @@ RecapScreenSpec _best(RecapDataEntity data, NumberFormat number) {
   );
 }
 
-/// Chapter 2.
+/// Chapter 2: one walk across the contest lands, a screen to each idea.
 List<RecapScreenSpec> _contests(RecapDataEntity data) {
-  const walk = RecapTimings.walkSpeed;
-
-  final (medals, medalsEnd) = recapSequence([
-    const RecapBeat.text([
-      RecapLine(RecapStrings.bigOnes, RecapLineKind.large),
-    ]),
-    const RecapBeat.text([
-      RecapLine(RecapStrings.hyderabad, RecapLineKind.large),
-      RecapLine(RecapStrings.madhya, RecapLineKind.large),
-    ]),
-    RecapBeat.text([
-      const RecapLine(RecapStrings.medalsLead, RecapLineKind.large),
-      RecapLine('${data.medals}', RecapLineKind.header,
-          suffix: RecapStrings.medalsSuffix),
-      const RecapLine(RecapStrings.medalsAside, RecapLineKind.small),
-    ]),
-  ]);
-  final landed =
-      medals[2].at + RecapTimings.lineStagger + RecapTimings.headerEnter;
-
-  final (rates, ratesEnd) = recapSequence([
-    RecapBeat.text([
-      const RecapLine(RecapStrings.otherLead, RecapLineKind.large),
-      RecapLine('${data.otherHitRate}', RecapLineKind.header,
-          suffix: RecapStrings.percent),
-      const RecapLine(RecapStrings.ofTime, RecapLineKind.small),
-    ]),
-    RecapBeat.text([
-      const RecapLine(RecapStrings.contestLead, RecapLineKind.large),
-      RecapLine('${data.contestHitRate}', RecapLineKind.header,
-          suffix: RecapStrings.percent),
-      const RecapLine(RecapStrings.contests, RecapLineKind.small),
-    ]),
-  ]);
-
+  final journey = RecapJourney.from(data);
   return [
-    // 6. Medals
-    RecapScreenSpec(
-      chapter: 1,
-      duration: medalsEnd,
-      blend: 1,
-      seasons: const [(0, RecapSeason.spring)],
-      speeds: const [(0, walk)],
-      emotes: [(landed, landed + 0.8, RecapPose.cheer)],
-      cues: medals,
-    ),
-    // 7. The star
-    _find(
-      RecapMoment(RecapItem.star, RecapArrival.fall,
-          notice: 0.9,
-          name: RecapStrings.star,
-          stat: RecapStrings.firstStat(
-              data.firstContestDays, data.firstContestLength),
-          message: RecapStrings.firstMessage,
-          color: RecapColors.starYellow,
-          depth: RecapColors.starDeep),
-      chapter: 1,
-      seasons: const [(0, RecapSeason.spring)],
-    ),
-    // 8. The boomerang: past at 1.4, back 1.5s after it has gone.
-    _find(
-      const RecapMoment(RecapItem.boomerang, RecapArrival.boomerang,
-          pass: 1.4,
-          notice: 3.5,
-          name: RecapStrings.boomerang,
-          stat: RecapStrings.cameBack,
-          message: RecapStrings.cameBackMessage,
-          color: RecapColors.boomerangOrange,
-          depth: RecapColors.boomerangDeep),
-      chapter: 1,
-      seasons: const [(0, RecapSeason.monsoon), (1.7, RecapSeason.autumn)],
-      before: const [
-        RecapBeat.text([
-          RecapLine(RecapStrings.missed, RecapLineKind.large),
-        ]),
-      ],
-    ),
-    // 9. Contest days
-    RecapScreenSpec(
-      chapter: 1,
-      duration: ratesEnd,
-      seasons: const [(0, RecapSeason.autumn)],
-      speeds: [(0, walk), (rates[0].until, RecapTimings.sprintSpeed)],
-      cues: rates,
-    ),
-    // 10. The crown
-    _find(
-      RecapMoment(RecapItem.crown, RecapArrival.crown,
-          notice: 1.4,
-          name: RecapStrings.crown,
-          stat: RecapStrings.stateStat(data.stateRank),
-          message: RecapStrings.pleaseWave,
-          color: RecapColors.crownPink,
-          depth: RecapColors.crownDeep,
-          wave: true),
-      chapter: 1,
-    ),
+    for (var i = 0; i < journey.steps.length; i++)
+      RecapScreenSpec(
+        chapter: 1,
+        duration: journey.steps[i].duration,
+        seasons: [(0, journey.lands[journey.steps[i].land].season)],
+        cues: journey.steps[i].cues,
+        leg: (journey, i),
+        tail: 0,
+      ),
   ];
 }

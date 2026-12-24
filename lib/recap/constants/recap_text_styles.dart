@@ -24,6 +24,16 @@ abstract final class RecapTextStyles {
   static TextStyle get bodySmall => GoogleFonts.spaceGrotesk(
       fontSize: 18, height: 1.4, color: RecapColors.opaque);
 
+  /// The one big statement of a screen, and a label under a number.
+  static TextStyle get statement => GoogleFonts.spaceGrotesk(
+      fontSize: 42,
+      height: 1.08,
+      fontWeight: FontWeight.w700,
+      color: RecapColors.opaque);
+
+  static TextStyle get caption => GoogleFonts.spaceGrotesk(
+      fontSize: 16, height: 1.3, color: RecapColors.opaque);
+
   static TextStyle get dialog => GoogleFonts.dotGothic16(
       fontSize: 24, height: 1.3, color: RecapColors.opaque);
 

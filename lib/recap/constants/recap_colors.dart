@@ -200,6 +200,13 @@ abstract final class RecapColors {
     headerShine: Color(0xFF2A3A78),
   );
 
+  /// The rope bridge.
+  static const Color plankLight = Color(0xFFE3A354);
+  static const Color plank = Color(0xFFC77A24);
+  static const Color plankShade = Color(0xFF9A5718);
+  static const Color post = Color(0xFF74401A);
+  static const Color bridgeRope = Color(0xFFDFCDB0);
+
   static const Color opaque = Color(0xFFFFFFFF);
   static const Color navy = Color(0xFF15162F);
   static const Color cream = Color(0xFFFFF4E0);

@@ -241,9 +241,6 @@ class RecapClimbView {
           0,
         );
       case RecapArrival.ahead ||
-            RecapArrival.fall ||
-            RecapArrival.boomerang ||
-            RecapArrival.crown ||
             RecapArrival.bolt ||
             RecapArrival.flame ||
             RecapArrival.bandage ||
@@ -297,9 +294,6 @@ class RecapClimbView {
             1 - recapSpan(t, moment.grab, moment.grab + 0.4));
       case RecapArrival.bingo ||
             RecapArrival.ahead ||
-            RecapArrival.fall ||
-            RecapArrival.boomerang ||
-            RecapArrival.crown ||
             RecapArrival.bolt ||
             RecapArrival.flame ||
             RecapArrival.bandage ||

@@ -363,45 +363,6 @@ class RecapItemView {
       case RecapArrival.torch:
         final ground = Offset(_torchX(t), feet - found / 2 + 2);
         return (Offset.lerp(ground, overhead, _held(t))!, found, 0);
-      case RecapArrival.fall:
-        if (t < 0.2) return null;
-        final p = recapSpan(t, 0.2, moment.grab);
-        return (
-          _curve(const Offset(300, 70), Offset(240, head - 170), overhead, p),
-          found,
-          sin(p * pi * 3) * 0.25,
-        );
-      case RecapArrival.boomerang:
-        // Well above his head, both ways.
-        if (t >= moment.notice) {
-          final p = Curves.easeInOut
-              .transform(recapSpan(t, moment.notice, moment.grab));
-          return (
-            _curve(Offset(390, head - 90), Offset(190, head - 170), overhead,
-                p),
-            56,
-            (1 - p) * -pi * 6,
-          );
-        }
-        final pass = moment.pass!;
-        final p = recapSpan(t, pass, pass + 0.6);
-        if (p <= 0 || p >= 1) return null;
-        return (
-          _curve(Offset(-30, head - 50), Offset(170, head - 90),
-              Offset(390, head - 50), p),
-          56,
-          p * pi * 6,
-        );
-      case RecapArrival.crown:
-        final p = Curves.easeOut.transform(recapSpan(t, 0.2, moment.notice));
-        if (p <= 0) return null;
-        final rest = Offset(torty, head - 14);
-        return (
-          Offset.lerp(Offset(torty, 80), rest, p)! +
-              Offset(sin(p * pi * 3) * 24 * (1 - p), 0),
-          56,
-          sin(p * pi * 3) * 0.2 * (1 - p),
-        );
       case RecapArrival.bolt:
         final from = moment.notice - RecapTimings.boltDrop;
         if (t < from) return null;
@@ -441,10 +402,6 @@ class RecapItemView {
   double _held(double t) => Curves.easeInOutCubic
       .transform(recapSpan(t, moment.grab, moment.grab + 0.3));
 
-  Offset _curve(Offset a, Offset control, Offset b, double t) =>
-      Offset.lerp(
-          Offset.lerp(a, control, t), Offset.lerp(control, b, t), t)!;
-
   /// How Torty takes it, or null when he is just walking.
   RecapPose? pose(double t) {
     final noticed = moment.notice;
@@ -453,11 +410,6 @@ class RecapItemView {
     if (t < wondering) return RecapPose.worried;
     if (t < wondering + moment.curious) return RecapPose.thinking;
     if (t < moment.grab) return RecapPose.happy;
-    if (moment.wave && t >= moment.open) {
-      return (t / RecapTimings.waveFrame).floor().isEven
-          ? RecapPose.wave
-          : RecapPose.happy;
-    }
     return RecapPose.cheer;
   }
 

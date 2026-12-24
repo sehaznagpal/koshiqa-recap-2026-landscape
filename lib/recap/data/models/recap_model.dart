@@ -14,6 +14,7 @@ class RecapModel {
     final best = data['bestDay'];
     final daily = data['dailySteps'];
     final stickers = data['stickers'];
+    final contests = data['contests'];
     final date =
         best is Map ? DateTime.tryParse(_string(best['date']) ?? '') : null;
 
@@ -23,6 +24,12 @@ class RecapModel {
         streakDays: _int(data['streakDays']),
         streakRank: _int(data['streakRank']),
         medals: _int(data['medals']),
+        contests: [
+          if (contests is List)
+            for (final item in contests.whereType<Map>())
+              if (_string(item['name']) case final name?)
+                RecapContestEntity(name: name, joined: item['joined'] == true),
+        ],
         firstContestDays: _int(data['firstContestDays']),
         firstContestLength: _int(data['firstContestLength']),
         contestHitRate: _int(data['contestHitRate']),

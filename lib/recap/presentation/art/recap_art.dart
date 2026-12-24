@@ -31,7 +31,7 @@ enum RecapPose {
 }
 
 /// Things Torty finds and keeps in his shell.
-enum RecapItem { trophy, star, boomerang, crown, bolt, flame, bandage, clock, bingo, gloves, whistle, backpack, torch, seed }
+enum RecapItem { trophy, star, boomerang, crown, bolt, flame, bandage, clock, bingo, gloves, whistle, backpack, torch, seed, rocket, yoyo, queencrown }
 
 Future<ui.Image> recapImage(String asset) async {
   final data = await rootBundle.load(asset);
@@ -78,7 +78,9 @@ class RecapArt {
     'golden_land', 'puff_pink_large', 'puff_pink_tall', 'puff_pink_long',
     'puff_pink_small', 'puff_peach_large', 'puff_peach_tall',
     'puff_peach_long', 'puff_peach_small', 'night_moon',
-    'night_land', 'fireflies', 'round_tree', //
+    'night_land', 'fireflies', 'round_tree',
+    'river', 'land_charminar', 'land_boulders', 'land_teagarden',
+    'land_stilthouse', 'land_fort', 'land_saltree', //
   ];
 
   static Future<RecapArt> load() async {
@@ -106,6 +108,8 @@ class RecapArt {
       RecapTextStyles.bodyLarge;
       RecapTextStyles.bodySmall;
       RecapTextStyles.dialog;
+      RecapTextStyles.statement;
+      RecapTextStyles.caption;
       await GoogleFonts.pendingFonts();
     } catch (_) {}
   }
