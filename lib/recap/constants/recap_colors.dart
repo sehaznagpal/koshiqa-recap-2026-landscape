@@ -42,11 +42,11 @@ abstract final class RecapColors {
 
   static const RecapTheme openSky = RecapTheme(
     sky: [
-      Color(0xFF6CB2DB),
-      Color(0xFF86C4E5),
-      Color(0xFFA0D3EC),
-      Color(0xFFB4DEF1),
-      Color(0xFFCBE9F5),
+      Color(0xFF6DB9E2),
+      Color(0xFF8FCDEB),
+      Color(0xFFBFE6F0),
+      Color(0xFFD4EFEE),
+      Color(0xFFE9F7EC),
     ],
     ink: Color(0xFF55204F),
     lip: Color(0xFFA986A8),
@@ -59,19 +59,19 @@ abstract final class RecapColors {
 
   static const RecapTheme spring = RecapTheme(
     sky: [
-      Color(0xFF9CCBEB),
-      Color(0xFFBAD8F1),
-      Color(0xFFD6E0F4),
-      Color(0xFFEBE0F0),
-      Color(0xFFFAE3EB),
+      Color(0xFFE8925A),
+      Color(0xFFF0A869),
+      Color(0xFFF7C27C),
+      Color(0xFFFBD18B),
+      Color(0xFFFFE09A),
     ],
-    ink: Color(0xFF7A2350),
-    lip: Color(0xFFD98BAB),
-    label: Color(0xFFFFF0F4),
-    dialog: Color(0xFFFFF5F8),
-    header: Color(0xFF7A2350),
-    headerDepth: Color(0xFFD98BAB),
-    headerShine: Color(0xFF7A2350),
+    ink: Color(0xFF6A2A1C),
+    lip: Color(0xFFC98A5E),
+    label: Color(0xFFFFE9C0),
+    dialog: Color(0xFFFFF6E0),
+    header: Color(0xFF6A2A1C),
+    headerDepth: Color(0xFFC98A5E),
+    headerShine: Color(0xFF6A2A1C),
   );
 
   /// Golden hour, a little deeper for each of its four screens.
@@ -117,11 +117,11 @@ abstract final class RecapColors {
 
   static const RecapTheme dusk = RecapTheme(
     sky: [
-      Color(0xFF393670),
-      Color(0xFF514078),
-      Color(0xFF6C4E82),
-      Color(0xFF825C86),
-      Color(0xFF937290),
+      Color(0xFF4B3B8F),
+      Color(0xFF7A55A8),
+      Color(0xFFB66DA8),
+      Color(0xFFD384A4),
+      Color(0xFFF09AA0),
     ],
     ink: Color(0xFFFFFFFF),
     lip: Color(0xFF8E9DE0),

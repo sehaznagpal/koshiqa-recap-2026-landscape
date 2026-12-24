@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
+import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
@@ -175,7 +176,11 @@ class RecapScriptScene extends RecapScene {
               : RecapScreenSpec.at(spec.speeds, time),
       blend: spec.blend,
       glimmer: spec.glimmer,
+      ground: _lands[spec.chapter],
     );
+    if (_lands[spec.chapter] == RecapLandSet.hood) {
+      stage.world.windows = _lit(time);
+    }
     final dawn = spec.dawn;
     stage.world.dawn = dawn == null ? null : recapSpan(time, dawn.$1, dawn.$2);
     if (time < _previous) _previous = time;
@@ -301,6 +306,29 @@ class RecapScriptScene extends RecapScene {
     view.paintForming(
         canvas, t, height, const Offset(RecapDimens.designWidth / 2, -30));
     view.paintActions(canvas, t, height);
+  }
+
+  /// Each chapter's land.
+  static const Map<int, RecapLandSet> _lands = {
+    0: RecapLandSet.open,
+    1: RecapLandSet.hyd,
+    2: RecapLandSet.pattern,
+    3: RecapLandSet.open,
+    4: RecapLandSet.hood,
+    5: RecapLandSet.hill,
+    6: RecapLandSet.open,
+  };
+
+  /// A window lights as each person joins.
+  int _lit(double time) {
+    final crowd = spec.crowd;
+    if (crowd == null || crowd.kind != RecapCrowdKind.join) return 8;
+    return [
+      for (var i = 0; i < 8; i++)
+        i == 0
+            ? RecapTimings.firstLight
+            : crowd.from + (i - 1) * RecapTimings.joinStagger,
+    ].where((from) => time >= from).length;
   }
 
   double get _breath =>

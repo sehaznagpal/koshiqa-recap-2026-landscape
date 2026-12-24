@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:koshiqa/recap/constants/recap_colors.dart';
+import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 
@@ -45,6 +46,18 @@ class RecapWorld {
   RecapTheme _start = RecapColors.openSky;
   double _mix = 1;
 
+  /// The land underfoot, and the one it is taking over from.
+  RecapLandSet land = RecapLandSet.open;
+  RecapLandSet _landFrom = RecapLandSet.open;
+  double _landMix = 1;
+
+  /// Windows lit in the neighbourhood.
+  int windows = 0;
+
+  /// How much of [set] is underfoot.
+  double landShare(RecapLandSet set) =>
+      (set == land ? _landMix : 0) + (set == _landFrom ? 1 - _landMix : 0);
+
   double scroll = 0;
   double speed = 0;
   double clock = 0;
@@ -88,7 +101,15 @@ class RecapWorld {
       required RecapSeason falling,
       required double targetSpeed,
       double blend = RecapTimings.themeBlend,
-      double glimmer = 0}) {
+      double glimmer = 0,
+      RecapLandSet? ground}) {
+    if (ground != null && ground != land) {
+      // The very first land has nothing to take over from.
+      _landFrom = clock == 0 ? ground : land;
+      land = ground;
+      _landMix = clock == 0 ? 1 : 0;
+    }
+    _landMix = min(1, _landMix + dt / blend);
     clock += dt;
     if (sky != season) {
       _start = theme;

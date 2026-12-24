@@ -83,18 +83,27 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
 
   final blank = await _blank();
   final vector = {
-    for (final name in [..._seasonal, ..._shared, ..._walk]) name: blank,
+    for (final name in [
+      ..._seasonal,
+      ..._shared,
+      ..._walk,
+      ...RecapArt.depthLayers
+    ])
+      name: blank,
   };
   final items = {for (final item in RecapItem.values) item: blank};
   final torty = List.filled(RecapPose.values.length, blank);
 
   Future<void> draw(String name) async =>
-      vector[name] = await recapSvg(RecapAssets.svg(name));
+      vector[name] = name.startsWith('depth_')
+          ? await recapImage(RecapAssets.depth(name))
+          : await recapSvg(RecapAssets.svg(name));
   Future<void> item(RecapItem item) async =>
       items[item] = await recapImage(RecapAssets.item(item.name));
 
   final walking = specs.any((spec) => spec.leg != null);
   bool now(String name) =>
+      name.startsWith('depth_') ||
       _shared.contains(name) ||
       (walking && _walk.contains(name)) ||
       prefixes.contains(name.split('_').first);

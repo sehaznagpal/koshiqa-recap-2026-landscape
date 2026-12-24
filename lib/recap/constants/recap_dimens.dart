@@ -7,7 +7,7 @@ abstract final class RecapDimens {
   static const double maxTextScale = 1.3;
 
   /// Heights measured up from the bottom of the screen.
-  static const double feetLine = 52;
+  static const double feetLine = 98;
 
   static const Size torty = Size(96, 120);
   static const double tortyLeft = 25;
@@ -21,9 +21,9 @@ abstract final class RecapDimens {
   static const double lineGap = 10;
 
   /// Where every stat header sits, as a share of the screen's height.
-  static const double headerAt = 0.37;
-  static const double aboveGap = 16;
-  static const double belowGap = 20;
+  static const double headerAt = 0.207;
+  static const double aboveGap = -10;
+  static const double belowGap = 18;
 
   /// Text and props stay below this.
   static const double skyTop = 16;

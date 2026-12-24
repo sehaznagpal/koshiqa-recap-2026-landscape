@@ -461,7 +461,7 @@ List<RecapScreenSpec> _community(RecapDataEntity data) {
     RecapScreenSpec(
       chapter: 4,
       duration: end,
-      seasons: const [(0, RecapSeason.plum)],
+      seasons: const [(0, RecapSeason.dusk)],
       speeds: const [(0, walk)],
       glimmer: 0.25,
       emotes: [(cheer, cheer + 1, RecapPose.cheer)],

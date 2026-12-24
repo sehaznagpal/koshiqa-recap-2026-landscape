@@ -10,7 +10,7 @@ abstract final class RecapTextStyles {
       GoogleFonts.jersey10(fontSize: size, color: RecapColors.opaque);
 
   static TextStyle get title => _jersey(149.33);
-  static TextStyle get number => _jersey(93.33);
+  static TextStyle get number => _jersey(162);
   static TextStyle get button => _jersey(36);
   static TextStyle get bar => _jersey(26);
   static TextStyle get tag => _jersey(22);

@@ -175,10 +175,22 @@ class RecapBlockView {
     final shift = line.slide
         ? Offset((1 - enter) * RecapDimens.designWidth, 0)
         : Offset(0, (1 - enter) * travel);
+    final stat = line.kind == RecapLineKind.header;
     header.paint(canvas,
         centre: centre + shift.dx,
         top: shift.dy - leave * travel - header.height * RecapDimens.headerLead,
-        theme: theme,
+        theme: stat
+            ? RecapTheme(
+                sky: theme.sky,
+                ink: theme.ink,
+                lip: theme.lip,
+                label: theme.label,
+                dialog: theme.dialog,
+                header: theme.ink,
+                headerDepth: theme.lip,
+                headerShine: theme.ink,
+              )
+            : theme,
         value: value,
         opacity: 1 - leave);
     canvas.restore();

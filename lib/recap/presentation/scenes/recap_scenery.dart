@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
+import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_text_styles.dart';
@@ -17,12 +18,8 @@ const double _home = RecapDimens.tortyLeft + 48;
 const double _mid = 0.6, _far = 0.2;
 
 const Map<RecapSeason, List<_Prop>> _landmarks = {
-  RecapSeason.spring: [
-    ('land_charminar', Size(200, 240), 0, 128),
-    ('land_boulders', Size(144, 80), 0, 10),
-    ('land_boulders', Size(180, 100), 380, 180),
-    ('land_charminar', Size(100, 120), 720, 210),
-  ],
+  // Hyderabad's landmarks are part of its depth layers.
+  RecapSeason.spring: [],
   RecapSeason.monsoon: [
     ('land_stilthouse', Size(170, 160), 0, 160),
     ('land_teagarden', Size(288, 104), 420, 40),
@@ -105,26 +102,6 @@ class RecapScenery {
   void far(Canvas canvas, Rect view, double feet, double camera,
       double Function(RecapSeason) share) {
     final travel = camera * _far;
-    final hyd = share(RecapSeason.spring);
-    if (hyd > 0) {
-      _ridge(canvas, view, travel, hyd, RecapColors.farCity, (_) => feet - 92);
-      _repeat(view, travel, 150, (x, i) {
-        final tall = i.isEven ? 44.0 : 28.0;
-        // A dome between two minarets.
-        for (var row = 0; row < 6; row++) {
-          final half = [8.0, 16.0, 20.0, 24.0, 24.0, 24.0][row];
-          _box(canvas, x + 56 - half, feet - 120 + row * 6, half * 2, 6,
-              RecapColors.farCity, hyd);
-        }
-        _box(canvas, x + 54, feet - 132, 4, 12, RecapColors.farCity, hyd);
-        for (final side in [x + 16, x + 92]) {
-          _box(canvas, side, feet - 92 - tall, 6, tall, RecapColors.farCity,
-              hyd);
-          _box(canvas, side - 2, feet - 100 - tall, 10, 8, RecapColors.farCity,
-              hyd);
-        }
-      });
-    }
     final assam = share(RecapSeason.monsoon);
     if (assam > 0) {
       _ridge(canvas, view, travel, assam, RecapColors.farHill,
@@ -166,11 +143,6 @@ class RecapScenery {
   void middle(Canvas canvas, Rect view, double feet, double camera,
       double Function(RecapSeason) share) {
     final travel = camera * _mid;
-    final hyd = share(RecapSeason.spring);
-    if (hyd > 0) {
-      _ridge(canvas, view, travel, hyd, RecapColors.sandHill,
-          (x) => feet - 44 - 14 * sin(x / 90));
-    }
     final mp = share(RecapSeason.autumn);
     if (mp > 0) {
       _ridge(canvas, view, travel, mp, RecapColors.sandstone,
@@ -286,13 +258,14 @@ class RecapScenery {
 
   /// The land's own ground, cut into stepped cliffs where it meets the river,
   /// with its welcome sign by the path.
-  void ground(
-      Canvas canvas, Rect view, double feet, double camera, RecapLand land) {
+  void ground(Canvas canvas, Rect view, double feet, double camera,
+      RecapLand land, double height) {
     double screen(double x) => x - camera + _home;
     final left = max(screen(land.from), view.left - 80);
     final right = min(screen(land.to), view.right + 80);
     if (right < view.left || left > view.right) return;
-    final top = feet - 20;
+    final deep = land.season == RecapSeason.spring;
+    final top = feet - (deep ? 48 : 20);
     double step(double y) => ((y - top) / 8).floor() * 4;
     final shape = Path()..moveTo(left, top);
     shape.lineTo(right, top);
@@ -323,6 +296,13 @@ class RecapScenery {
     };
     canvas.save();
     canvas.clipPath(shape, doAntiAlias: false);
+    if (deep) {
+      stage.depth.floor(canvas, Rect.fromLTRB(left, top, right, view.bottom),
+          height, camera, RecapLandSet.hyd);
+      canvas.restore();
+      _sign(canvas, screen(land.arrival + 120), feet - 14, land.contest.name);
+      return;
+    }
     _box(canvas, left, top, right - left, view.bottom - top, base);
     _box(canvas, left, top, right - left, 6, lip);
     _repeat(view, camera - _home, 28, (x, i) {
@@ -352,6 +332,22 @@ class RecapScenery {
     canvas.scale(scale);
     text.paint(canvas, Offset.zero, RecapColors.post);
     canvas.restore();
+  }
+
+  /// Hyderabad's near props, where no item will be lying.
+  void props(Canvas canvas, double height, double camera) {
+    for (final land in journey.lands) {
+      if (land.season != RecapSeason.spring) continue;
+      for (final (i, past) in const [(0, 300.0), (1, 640.0)]) {
+        final at = land.arrival + past;
+        if (journey.pickups.any((p) => (p.x - at).abs() < 100)) continue;
+        final left = at - camera + _home - 40;
+        final clear = (left - RecapDepthDimens.propClear) /
+            RecapDepthDimens.propFade;
+        if (left > stageWidth * 2) continue;
+        stage.depth.prop(canvas, height, RecapLandSet.hyd, i, left, clear);
+      }
+    }
   }
 
   static const double stageWidth = RecapDimens.designWidth;

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
+import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_text_styles.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
@@ -34,7 +35,7 @@ class RecapJourneyView {
   static const double _w = RecapDimens.designWidth;
   static const double _home = RecapDimens.tortyLeft + 48;
   static const double _textWidth = _w - RecapDimens.margin * 2;
-  static const double _textAt = 0.15;
+  static const double _textAt = 0.088;
   static const double _gap = 10;
 
   /// Text leaves faster than it came.
@@ -93,6 +94,7 @@ class RecapJourneyView {
         sky: season,
         falling: falling,
         targetSpeed: !resting && _moving(at) ? RecapTimings.walkSpeed : 0,
+        ground: RecapLandSet.hyd,
         blend: blend);
     stage.world.dawn = null;
     if (time < _previous) _previous = time;
@@ -146,6 +148,12 @@ class RecapJourneyView {
     canvas.translate(focus, feet);
     canvas.scale(zoom);
     canvas.translate(-_home, -feet);
+    final city = share(RecapSeason.spring);
+    if (city > 0) {
+      stage.depth.back(
+          canvas, view, height, camera, RecapLandSet.hyd, theme,
+          alpha: city);
+    }
     _scenery.far(canvas, view, feet, camera, share);
     _scenery.middle(canvas, view, feet, camera, share);
     _scenery.river(canvas, view, height);
@@ -153,8 +161,9 @@ class RecapJourneyView {
       _scenery.boat(canvas, screen(journey.bridges.first), height);
     }
     for (final land in journey.lands) {
-      _scenery.ground(canvas, view, feet, camera, land);
+      _scenery.ground(canvas, view, feet, camera, land, height);
     }
+    _scenery.props(canvas, height, camera);
     for (final back in const [true, false]) {
       for (final (i, bridge) in journey.bridges.indexed) {
         _scenery.bridge(canvas, feet, screen(bridge), i,

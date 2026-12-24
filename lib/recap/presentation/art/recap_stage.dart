@@ -4,9 +4,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
+import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
+import 'package:koshiqa/recap/presentation/art/recap_depth_scene.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
 /// Where a season's art sits, from its Figma scene.
@@ -68,6 +70,7 @@ class RecapStage {
   RecapStage(this.art);
 
   final RecapArt art;
+  late final RecapDepthScene depth = RecapDepthScene(art.vector);
   final RecapWorld world = RecapWorld();
   final Paint _sky = Paint();
   final Paint _pixel = Paint()
@@ -151,6 +154,10 @@ class RecapStage {
     _nightSky(canvas);
     _sunrise(canvas, feetY);
 
+    _depth(canvas, height, landDrop);
+
+    // Lands without depth layers yet keep their flat strip.
+    if (_deep.contains(world.land)) return;
     // The earlier land stays solid underneath while the next fades over it.
     final layers = [
       for (final season in _seasons.keys)
@@ -177,6 +184,44 @@ class RecapStage {
         vector(canvas, name, Offset(left, top + base - size.height) & size,
             world.share(season) * clear);
       }
+    }
+  }
+
+  static const Set<RecapLandSet> _deep = {
+    RecapLandSet.open,
+    RecapLandSet.hyd,
+    RecapLandSet.hood,
+  };
+
+  /// The layers of the land underfoot, crossfading as one gives way.
+  void _depth(Canvas canvas, double height, double landDrop) {
+    final view = Rect.fromLTWH(0, 0, _w, height);
+    final scroll = world.scroll;
+    final theme = world.theme;
+    // The land arriving is drawn over the one leaving, which stays solid.
+    final lands = [
+      for (final land in _deep)
+        if (land != world.land && world.landShare(land) > 0) land,
+      if (_deep.contains(world.land)) world.land,
+    ];
+    for (final land in lands) {
+      final alpha = lands.length > 1 && land == world.land
+          ? world.landShare(land)
+          : 1.0;
+      canvas.save();
+      canvas.translate(0, landDrop);
+      depth.back(canvas, view, height, scroll, land, theme,
+          own: switch (land) {
+            RecapLandSet.open => world.share(RecapSeason.openSky),
+            RecapLandSet.hood => world.share(RecapSeason.dusk),
+            _ => 1,
+          },
+          alpha: alpha,
+          mist: world.share(RecapSeason.winter),
+          windows: land == RecapLandSet.hood ? world.windows : 0);
+      depth.floor(canvas, view, height, scroll, land, alpha: alpha);
+      depth.props(canvas, height, scroll, land, alpha: alpha);
+      canvas.restore();
     }
   }
 
@@ -238,6 +283,15 @@ class RecapStage {
 
   void torty(Canvas canvas, double height, RecapPose pose,
       {double lift = 0, double shift = 0}) {
+    // His shadow stays on the ground while he hops.
+    final ground = feet(height) - (lift < 0 ? lift : 0);
+    final middle =
+        RecapDimens.tortyLeft + shift + RecapDimens.torty.width / 2;
+    final paint = Paint()..color = RecapDepthDimens.shadow;
+    for (final (width, y) in const [(58.0, -3.0), (70.0, -1.0), (58.0, 1.0)]) {
+      canvas.drawRect(
+          Rect.fromLTWH(middle - width / 2, ground + y, width, 2), paint);
+    }
     image(
       canvas,
       art.torty[pose.index],
