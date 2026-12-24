@@ -33,3 +33,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/recap/
+    # Picked up by google_fonts in place of a download at run time.
+    - assets/fonts/
