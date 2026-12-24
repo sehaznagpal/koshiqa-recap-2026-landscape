@@ -18,8 +18,15 @@ Apply these to every chapter. They live in the shared widgets:
 - No two stat screens in a row share a layout.
 - Never show the same idea twice, such as a sun beside a number acting as the
   sun.
-- Gaps measured from the ink: 12 within a sentence, 32 before the punchline,
-  except inside a tight group.
+- Gaps are optical: baseline to the next line's x-height or cap height,
+  ignoring commas and descenders (`optical` on `RecapRow`). Usually 12 within a
+  sentence and 32 before the punchline.
+- Each screen has one hero. Supporting details are clearly smaller, not nearly
+  the same size.
+- Two screens in a row never use the same treatment, such as a filled block.
+- Torty can talk while he walks. Never make people wait for talking and then
+  walking.
+- Walk frames never go above 18 a second.
 - Lines about one stat sit in one tight group with one shared edge.
 - No purple text or blocks. Chapter 1 uses navy, crimson and cream only.
 - Heroes are large and need 3:1 contrast; other text 4.5:1.

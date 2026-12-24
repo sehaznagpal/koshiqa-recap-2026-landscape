@@ -17,10 +17,10 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String daysLead = 'You showed up on';
   static String days(String n) => '$n days.';
   static const List<String> daysList = [
-    'Rain,',
-    'weddings,',
+    'Rain',
+    'Weddings',
     'Mondays',
-    'and all.'
+    'And all.'
   ];
   static const String daysAll = 'Rain, weddings, Mondays and all.';
 

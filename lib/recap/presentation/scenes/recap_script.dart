@@ -369,6 +369,11 @@ RecapScreenSpec _stat(List<(RecapStat, double, double?)> blocks, String last,
   );
 }
 
+/// From the tap to his first step, and from there into the next land: as long
+/// as what he says takes to type, and 1.2 to read it.
+const double _setsOff = 0.1;
+final double recapCrossing = recapTalkLength(RecapStrings.intoShell) + 1.2;
+
 /// Chapter 1: one stat to a tap, from a winter opening into the season of the
 /// biggest day.
 List<RecapScreenSpec> _totals(
@@ -398,6 +403,9 @@ List<RecapScreenSpec> _totals(
   final talkRest = talkAt +
       recapTalkLength(RecapStrings.intoShell) +
       RecapTimings.settled;
+  // With a bridge ahead he talks as he walks, and no tap follows.
+  const crossAt = drop + _setsOff;
+  final across = crossAt + recapCrossing;
 
   return [
     // 1. Greeting, flowing into the title
@@ -472,11 +480,11 @@ List<RecapScreenSpec> _totals(
               closing: RecapStrings.bestAside,
               leadAt: 0.3,
               numberAt: 1.4,
-              closingAt: 3.2),
+              closingAt: 3.6),
           0,
           null,
         ),
-      ], RecapStrings.bestAside, 3.2,
+      ], RecapStrings.bestAside, 3.6,
           seasons: dated,
           blend: RecapTimings.seasonTurn,
           walking: false,
@@ -484,7 +492,7 @@ List<RecapScreenSpec> _totals(
     // 5. The streak trophy, then 6. into Contests
     RecapScreenSpec(
       chapter: 0,
-      duration: talkRest,
+      duration: onward == null ? talkRest : across - RecapTimings.textLeave,
       seasons: dated,
       trophy: RecapTrophy(drop: drop, card: card),
       speeds: const [
@@ -494,12 +502,18 @@ List<RecapScreenSpec> _totals(
       ],
       cues: [
         RecapCue(
-            const RecapBeat.talk(RecapStrings.intoShell), talkAt, talkRest),
+            const RecapBeat.talk(RecapStrings.intoShell),
+            onward == null ? talkAt : crossAt,
+            // Closed just before he steps off.
+            onward == null ? talkRest : across - 0.4),
       ],
-      stops: [RecapStop(drop, drop), RecapStop(talkRest, talkRest)],
+      stops: [
+        RecapStop(drop, drop),
+        if (onward == null) RecapStop(talkRest, talkRest),
+      ],
       handoff: onward,
       walkOff: onward == null,
-      tail: onward == null ? null : RecapTimings.handOff,
+      tail: onward == null ? null : 0,
     ),
   ];
 }

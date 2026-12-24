@@ -95,7 +95,10 @@ class RecapJourney {
   static const double bridgeLength = 312, overlap = 40;
 
   /// Where the bridge he arrived by starts, ending at the first land.
-  double get entry => lands.first.from + overlap - bridgeLength;
+  double get entry => lands.first.from + overlap - entryLength;
+
+  /// That one bridge is shorter than those between contests.
+  static const double entryLength = 200;
 
   /// The road before and after a bridge: enough that neither it nor the next
   /// land shows while he stands.

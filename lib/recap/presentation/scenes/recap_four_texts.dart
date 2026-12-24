@@ -19,12 +19,14 @@ List<RecapRow> _wrapped(String text, TextStyle style,
     {double gap = RecapLayout.gap,
     double at = 0,
     double? until,
-    double maxWidth = RecapLayout.wide}) {
+    double maxWidth = RecapLayout.wide,
+    bool optical = false}) {
   final lines = RecapInkLine.wrap(text, style, maxWidth: maxWidth);
   return [
     for (var i = 0; i < lines.length; i++)
       RecapRow([lines[i]],
-          gap: i == 0 ? gap : RecapLayout.gap,
+          gap: i == 0 || optical ? gap : RecapLayout.gap,
+          optical: optical,
           at: at + i * RecapLayout.stagger,
           until: until),
   ];
@@ -44,7 +46,8 @@ class RecapStepsText {
   RecapStepsText(this.number) {
     final type = RecapType.of(0);
     final statement = type.subAt(RecapLayout.statement);
-    _first = _wrapped(RecapStrings.stepsLead, statement, until: _turn);
+    _first = _wrapped(RecapStrings.stepsLead, statement,
+        until: _turn, gap: _between, optical: true);
     final style = type
         .displayAt(number.length > 4
             ? RecapLayout.longNumber
@@ -52,9 +55,11 @@ class RecapStepsText {
         .copyWith(fontFeatures: const [ui.FontFeature.tabularFigures()]);
     _number = RecapInkLine(number, style);
     _then = [
-      ..._wrapped(RecapStrings.stepsThen, statement, at: thenAt),
-      RecapRow([_number], at: rollAt),
-      ..._wrapped(RecapStrings.stepsMore, statement, at: rollAt + 1.45),
+      ..._wrapped(RecapStrings.stepsThen, statement,
+          at: thenAt, gap: _between, optical: true),
+      RecapRow([_number], at: rollAt, gap: _between, optical: true),
+      ..._wrapped(RecapStrings.stepsMore, statement,
+          at: rollAt + 1.45, gap: _between, optical: true),
     ];
     final painter = TextPainter(
         text: TextSpan(text: number, style: _number.style),
@@ -76,6 +81,7 @@ class RecapStepsText {
   // The first line is all in by 0.62 and is held 1.5 before it leaves.
   static const double _turn = 2.15, thenAt = 2.5, rollAt = 3;
   static const double rest = 6;
+  static const double _between = 18;
 
   final String number;
   late final List<RecapRow> _first, _then;
@@ -111,7 +117,8 @@ class RecapStepsText {
   void _roll(
       Canvas canvas, double t, double top, Color colour, double leaving) {
     final left = (RecapLayout.screen - _number.width) / 2;
-    final base = top + _number.ascent;
+    final base = top + _number.optical;
+    top = base - _number.ascent;
     final tall = _number.ascent + _number.descent;
     final digits = RegExp(r'\d').allMatches(number).length;
     recapRise(
@@ -496,6 +503,13 @@ class RecapTrophyPlate {
         .transform(recapSpan(fallen, 0, 0.6));
     final gone = recapSpan(fallen, 0, RecapLayout.leave);
 
+    var at = Offset.lerp(Offset.lerp(from, alone, come)!, home, up)!;
+    var side = 64 + (trophy * fit - 64) * come;
+    at = Offset.lerp(at, shell, away)!;
+    side += (20 - side) * away;
+    // Behind everything: full while it is alone, 40% once on the plate.
+    _rays(canvas, stage, height, at, side, come * (1 - 0.6 * up) * (1 - gone));
+
     // The plates, the first sliding out from under the trophy.
     if (up > 0 && gone < 1) {
       canvas.save();
@@ -523,13 +537,85 @@ class RecapTrophyPlate {
       canvas.restore();
     }
 
-    var at = Offset.lerp(Offset.lerp(from, alone, come)!, home, up)!;
-    var side = 64 + (trophy * fit - 64) * come;
-    at = Offset.lerp(at, shell, away)!;
-    side += (20 - side) * away;
     if (fallen >= 0.6) return;
-    stage.image(canvas, stage.art.items[RecapItem.trophy]!,
-        Rect.fromCenter(center: at, width: side, height: side));
+    final art = stage.art.items[RecapItem.trophy]!;
+    final box = Rect.fromCenter(center: at, width: side, height: side);
+    // One bright band across the trophy, kept to its shape, every 2.5s.
+    final p = s < 0.5 ? 1.0 : ((s - 0.5) % 2.5) / 0.6;
+    if (p >= 1 || fallen > 0) {
+      stage.image(canvas, art, box);
+    } else {
+      canvas.saveLayer(box.inflate(2), Paint());
+      stage.image(canvas, art, box);
+      final x = box.left - side * 0.5 + side * 2 * p;
+      canvas.drawRect(
+          box,
+          Paint()
+            ..blendMode = BlendMode.srcATop
+            ..shader = ui.Gradient.linear(
+                Offset(x - side * 0.18, box.top),
+                Offset(x + side * 0.18, box.top + side * 0.2), const [
+              Color(0x00FFFFFF),
+              Color(0xDDFFFFFF),
+              Color(0x00FFFFFF),
+            ], const [
+              0,
+              0.5,
+              1
+            ]));
+      canvas.restore();
+    }
+    _twinkles(canvas, at, side, s, come * (1 - gone));
+  }
+
+  /// Soft gold rays fanning out, turning very slowly, never over him.
+  void _rays(Canvas canvas, RecapStage stage, double height, Offset centre,
+      double side, double strength) {
+    if (strength <= 0) return;
+    final reach = side * 1.15 * min(1.0, strength + 0.6);
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(
+        0, 0, RecapDimens.designWidth, RecapStage.headTop(height) - 4));
+    final paint = Paint()
+      ..shader = ui.Gradient.radial(centre, reach, [
+        const Color(0xFFFFE08A).withValues(alpha: 0.7 * strength),
+        const Color(0x00FFE08A),
+      ]);
+    final turn = stage.world.clock * 0.12;
+    for (var i = 0; i < 12; i++) {
+      final a = turn + i * pi / 6;
+      canvas.drawPath(
+          Path()
+            ..moveTo(centre.dx, centre.dy)
+            ..lineTo(centre.dx + cos(a) * reach, centre.dy + sin(a) * reach)
+            ..lineTo(centre.dx + cos(a + pi / 13) * reach,
+                centre.dy + sin(a + pi / 13) * reach)
+            ..close(),
+          paint);
+    }
+    canvas.restore();
+  }
+
+  /// Small pixel plus signs, each in its own moment.
+  void _twinkles(
+      Canvas canvas, Offset centre, double side, double s, double strength) {
+    if (strength <= 0 || s < 0.5) return;
+    const spots = [
+      (-0.62, -0.30, 0.0),
+      (0.60, -0.42, 0.45),
+      (0.68, 0.08, 0.95),
+      (-0.56, 0.18, 1.35),
+    ];
+    for (final (x, y, offset) in spots) {
+      final p = ((s + offset) % 1.8) / 0.7;
+      if (p >= 1) continue;
+      final paint = Paint()
+        ..color =
+            const Color(0xFFFFF4C2).withValues(alpha: sin(pi * p) * strength);
+      final at = centre + Offset(x * side, y * side);
+      canvas.drawRect(Rect.fromCenter(center: at, width: 9, height: 3), paint);
+      canvas.drawRect(Rect.fromCenter(center: at, width: 3, height: 9), paint);
+    }
   }
 
   void _plate(Canvas canvas, double top, double tall, double alpha) {

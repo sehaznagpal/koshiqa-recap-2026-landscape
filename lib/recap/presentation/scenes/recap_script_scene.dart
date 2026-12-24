@@ -202,7 +202,7 @@ class RecapScriptScene extends RecapScene {
       return;
     }
     final next = _onward;
-    final gone = next == null ? -1.0 : time - leaveAt;
+    final gone = next == null ? -1.0 : time - _crossAt;
     // The sky turns and the petals thin as he crosses.
     final onward = next != null && gone > 0
         ? next.journey.lands.first.season
@@ -225,9 +225,9 @@ class RecapScriptScene extends RecapScene {
               ? max(
                   RecapTimings.walkSpeed, RecapScreenSpec.at(spec.speeds, time))
               : RecapScreenSpec.at(spec.speeds, time),
-      blend: onward != null ? RecapTimings.handOff : spec.blend,
+      blend: onward != null ? recapCrossing : spec.blend,
       fade: onward != null
-          ? RecapTimings.handOff
+          ? recapCrossing
           : turning
               ? spec.blend
               : RecapTimings.weatherFade,
@@ -412,20 +412,26 @@ class RecapScriptScene extends RecapScene {
     _steps?.paint(canvas, t, height, leaveAt, stage.world.theme.sky[1]);
   }
 
-  /// How far into the crossing, 0 to 1: a brisk walk that eases off and in.
+  /// He sets off as the trophy drops into his shell.
+  double get _crossAt => spec.trophy!.drop + 0.1;
+
+  static const double _ease = 0.6;
+
+  /// How far into the crossing, 0 to 1: a relaxed walk, gently in and out.
   static double _across(double gone) {
-    const whole = RecapTimings.handOff, ease = 0.3;
+    final whole = recapCrossing;
     final t = gone.clamp(0.0, whole);
-    const cruise = 1 / (whole - ease);
-    if (t < ease) return cruise * t * t / (2 * ease);
-    if (t > whole - ease) {
-      return 1 - cruise * (whole - t) * (whole - t) / (2 * ease);
+    final cruise = 1 / (whole - _ease);
+    if (t < _ease) return cruise * t * t / (2 * _ease);
+    if (t > whole - _ease) {
+      return 1 - cruise * (whole - t) * (whole - t) / (2 * _ease);
     }
-    return cruise * (t - ease / 2);
+    return cruise * (t - _ease / 2);
   }
 
-  /// The ground he covers, enough to carry the whole bridge past him.
-  static const double _crossing = 660;
+  /// The ground he covers: the short bridge and just enough land either side
+  /// that it begins off the screen.
+  static const double _crossing = 490;
 
   /// The trophy screen, and after its last tap the bridge into the next walk:
   /// this land leaves on the left as that one comes in on the right.
@@ -435,7 +441,7 @@ class RecapScriptScene extends RecapScene {
     const width = RecapDimens.designWidth;
     final whole = Rect.fromLTWH(0, 0, width, height);
     final onward = _onward;
-    final gone = onward == null ? -1.0 : t - frame.leaveAt;
+    final gone = onward == null ? -1.0 : t - _crossAt;
     final p = _across(gone);
     // How far short of where the next chapter begins.
     final short = _crossing * (1 - p);
@@ -539,11 +545,14 @@ class RecapScriptScene extends RecapScene {
   void _paintCrossing(
       Canvas canvas, double height, double gone, double short) {
     final journey = _onward!.journey;
-    final u = (-short - journey.entry) / RecapJourney.bridgeLength;
+    final u = (-short - journey.entry) / RecapJourney.entryLength;
     final over = u > 0 && u < 1;
     final drop = over ? RecapScenery.drop(u) : 0.0;
     final hop = over ? 4 * sin(gone * 9).abs() : 0.0;
-    final step = -(short ~/ RecapDimens.stride) % 8;
+    // Frames follow the ground covered, never above 18 a second.
+    final stride =
+        max(RecapDimens.stride, _crossing / (recapCrossing - _ease) / 18);
+    final step = -(short ~/ stride) % 8;
     stage.torty(
         canvas, height, RecapPose.values[RecapPose.walk0.index + step],
         lift: hop - drop, shadow: !over);

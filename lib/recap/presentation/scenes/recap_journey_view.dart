@@ -230,7 +230,8 @@ class RecapJourneyView {
       }
       // On the walk in, whoever hands over draws it.
       if (walker) {
-        _scenery.bridge(canvas, feet, screen(journey.entry), 0, back: back);
+        _scenery.bridge(canvas, feet, screen(journey.entry), 0,
+            back: back, length: RecapJourney.entryLength);
       }
     }
     if (sky) paintWeather(canvas, height);
@@ -278,7 +279,7 @@ class RecapJourneyView {
     for (final back in const [true, false]) {
       _scenery.bridge(
           canvas, RecapStage.feet(height), journey.entry - camera + _home, 0,
-          back: back);
+          back: back, length: RecapJourney.entryLength);
     }
   }
 

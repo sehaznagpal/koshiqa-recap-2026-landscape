@@ -264,8 +264,9 @@ class RecapScenery {
   /// behind him; the rest is the deck under him, which gives under each step
   /// and springs back. [fallen] is how long ago the loose plank went.
   void bridge(Canvas canvas, double feet, double left, int index,
-      {required bool back, double? fallen}) {
-    const length = RecapJourney.bridgeLength;
+      {required bool back,
+      double? fallen,
+      double length = RecapJourney.bridgeLength}) {
     final bamboo = index.isOdd;
     final torty = _home - left;
     final crossing = torty > 0 && torty < length;

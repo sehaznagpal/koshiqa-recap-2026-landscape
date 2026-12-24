@@ -57,6 +57,13 @@ class RecapType {
         color: RecapColors.opaque,
       );
 
+  static const _Face _aside = _Face('RType_Newsreader', 21, -1, 120,
+      weight: 300, italic: true);
+
+  /// A quiet aside, the same in every chapter.
+  static TextStyle aside() =>
+      _style(_aside, _aside.size * unit, _aside.weight);
+
   TextStyle get sub => _style(_sub, _sub.size * unit, _sub.weight);
   /// The pixel % beside a chapter 2 number.
   TextStyle get percent => _style(

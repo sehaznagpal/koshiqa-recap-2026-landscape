@@ -32,9 +32,6 @@ abstract final class RecapTimings {
   /// From the last words settling to the arrows lighting.
   static const double settled = 1;
   static const double seasonTurn = 2.5;
-  /// Across the bridge into Hyderabad.
-  static const double handOff = 2.8;
-
   /// Only Torty walking, between one idea and the next.
   static const double quiet = 0.4;
 

@@ -29,6 +29,18 @@ class RecapInkLine {
     baseline =
         painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
     painter.dispose();
+    // What the eye takes as its top: a capital or digit if it starts with
+    // one, else an x.
+    final first = RegExp(r'[A-Za-z0-9]').firstMatch(text)?.group(0) ?? 'x';
+    final like = RegExp(r'\d').hasMatch(first)
+        ? '0'
+        : (first == first.toUpperCase() ? 'H' : 'x');
+    _optical = sized.fontSize! * (like == 'x' ? 0.5 : 0.7);
+    final gauge = RecapTextImage(like, sized);
+    gauge
+        .inkRows()
+        .then((rows) => _optical = baseline - rows.$1 * height)
+        .whenComplete(gauge.dispose);
     image = RecapTextImage(text, sized, pad: true);
     final probe = RecapTextImage(text, sized);
     probe.inkRows().then((rows) => _rows = rows).whenComplete(probe.dispose);
@@ -83,6 +95,11 @@ class RecapInkLine {
   late final RecapTextImage image;
   late final double width, height, baseline;
 
+  late double _optical;
+
+  /// From the baseline up to its x-height or cap height.
+  double get optical => _optical;
+
   /// The inked rows, as shares of the line box; near enough until measured.
   (double, double) _rows = (0.2, 0.8);
 
@@ -128,7 +145,15 @@ void recapRise(Canvas canvas, Rect area, double since, double leaving,
 
 /// A visible line: one piece of text, or several on one baseline.
 class RecapRow {
-  RecapRow(this.lines, {this.gap = RecapLayout.gap, this.at = 0, this.until});
+  RecapRow(this.lines,
+      {this.gap = RecapLayout.gap,
+      this.at = 0,
+      this.until,
+      this.optical = false});
+
+  /// Measured as the eye does: from x-height or cap height down to the
+  /// baseline, leaving out commas and descenders.
+  final bool optical;
 
   final List<RecapInkLine> lines;
 
@@ -140,9 +165,10 @@ class RecapRow {
 
   double get width =>
       lines.fold(-_space, (w, line) => w + line.width + _space);
-  double get ascent => lines.fold(0, (a, line) => max(a, line.ascent));
-  double get height =>
-      ascent + lines.fold(0.0, (d, line) => max(d, line.descent));
+  double get ascent => lines.fold(
+      0, (a, line) => max(a, optical ? line.optical : line.ascent));
+  double get _descent => lines.fold(0.0, (d, line) => max(d, line.descent));
+  double get height => ascent + (optical ? 0 : _descent);
 
   /// [left] is where it starts, or left out to centre it.
   void paint(Canvas canvas, double t, double top, Color colour,
@@ -150,8 +176,8 @@ class RecapRow {
     final x = left ?? (RecapLayout.screen - width) / 2;
     final base = top + ascent;
     final leaving = max(exit, until == null ? -1.0 : t - until!);
-    recapRise(canvas, Rect.fromLTWH(x, top, width, height), t - at, leaving,
-        () {
+    recapRise(canvas, Rect.fromLTWH(x, top, width, ascent + _descent), t - at,
+        leaving, () {
       var across = x;
       for (final line in lines) {
         line.paint(canvas, across, base, colour);
