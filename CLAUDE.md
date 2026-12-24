@@ -164,6 +164,10 @@ Apply these to every chapter. They live in the shared widgets:
 - Always exported with a transparent background, keeping the white outline.
   All four corners of `assets/recap/recap_<item>.png` must be fully transparent.
 
+### Tap hint
+
+The tap hint is one shared overlay in the player. Scenes never draw their own.
+
 ### Torty's dialog
 
 One shared widget, `recap_dialog.dart`. Never draw his words any other way.

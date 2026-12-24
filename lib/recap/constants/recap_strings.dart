@@ -7,6 +7,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String titleTop = 'RECAP';
   static const String titleBottom = '2026';
   static const String start = "LET'S WALK";
+  static const String tapToContinue = 'Tap to continue';
   static const String speaker = 'TORTY';
   static const String newItem = 'NEW ITEM';
 

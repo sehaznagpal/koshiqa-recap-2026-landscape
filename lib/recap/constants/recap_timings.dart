@@ -12,6 +12,10 @@ abstract final class RecapTimings {
   static const double headerEnter = 0.6;
   static const double headerFrom = 0.94;
   static const double textLeave = 0.25;
+
+  /// The tap hint: its wait once a beat is in, its fades and one breath.
+  static const double hintWait = 0.6, hintIn = 0.4, hintOut = 0.15;
+  static const double hintBreath = 2.4;
   static const double textDrift = 40;
   static const double dialogOpen = 0.2;
 

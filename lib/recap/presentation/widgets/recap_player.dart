@@ -4,9 +4,12 @@ import 'dart:ui' as ui;
 
 import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
+import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_story_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
@@ -47,6 +50,9 @@ class _RecapPlayerState extends State<RecapPlayer> {
   late final List<RecapScriptScene> _scenes = RecapSceneRegistry.build(
       widget.story, widget.art,
       startChapter: widget.startChapter);
+
+  /// What is on the game screen, for the tap hint to read its ground.
+  final GlobalKey _screen = GlobalKey();
 
   ImageStream? _photo;
   ImageStreamListener? _listener;
@@ -183,28 +189,46 @@ class _RecapPlayerState extends State<RecapPlayer> {
                 onLongPressEnd: (_) => _playback.resume(),
                 child: Stack(children: [
                   Positioned.fill(
-                    child: ListenableBuilder(
-                      listenable: _playback,
-                      builder: (context, _) {
-                        final index = _playback.index;
-                        final still = media.disableAnimations;
-                        RecapType.calm = still;
-                        return RepaintBoundary(
-                          key: ValueKey(still ? index : -1),
-                          child: Semantics(
-                            label: _scenes[index].semanticsLabel,
-                            child: CustomPaint(
-                              size: size,
-                              painter: RecapStagePainter(
-                                scenes: _scenes,
-                                playback: _playback,
-                                textScale: textScale,
-                                stillIndex: still ? index : null,
+                    child: RepaintBoundary(
+                      key: _screen,
+                      child: ListenableBuilder(
+                        listenable: _playback,
+                        builder: (context, _) {
+                          final index = _playback.index;
+                          final still = media.disableAnimations;
+                          RecapType.calm = still;
+                          return RepaintBoundary(
+                            key: ValueKey(still ? index : -1),
+                            child: Semantics(
+                              label: _scenes[index].semanticsLabel,
+                              child: CustomPaint(
+                                size: size,
+                                painter: RecapStagePainter(
+                                  scenes: _scenes,
+                                  playback: _playback,
+                                  textScale: textScale,
+                                  stillIndex: still ? index : null,
+                                ),
                               ),
                             ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: _TapHint.above * scale,
+                    // A tap on the words is a tap on the screen.
+                    child: IgnorePointer(
+                      child: _TapHint(
+                        playback: _playback,
+                        scenes: _scenes,
+                        screen: _screen,
+                        scale: scale,
+                        still: media.disableAnimations,
+                      ),
                     ),
                   ),
                   Positioned.fill(
@@ -230,5 +254,202 @@ class _RecapPlayerState extends State<RecapPlayer> {
                 ]),
               )));
     });
+  }
+}
+
+/// "Tap to continue", over every chapter, while the story waits for a tap.
+class _TapHint extends StatefulWidget {
+  const _TapHint({
+    required this.playback,
+    required this.scenes,
+    required this.screen,
+    required this.scale,
+    required this.still,
+  });
+
+  /// From the foot of the game screen, in design units.
+  static const double above = 12;
+
+  final RecapPlaybackController playback;
+  final List<RecapScriptScene> scenes;
+  final GlobalKey screen;
+  final double scale;
+
+  /// Reduced motion: no fading or breathing.
+  final bool still;
+
+  @override
+  State<_TapHint> createState() => _TapHintState();
+}
+
+class _TapHintState extends State<_TapHint>
+    with SingleTickerProviderStateMixin {
+  static const Color _navy = Color(0xFF14235C);
+  static const double _size = 12, _faintest = 0.7, _readable = 4.5;
+
+  late final Ticker _ticker;
+
+  /// The beat being waited on.
+  (int, double)? _beat;
+  double _now = 0, _since = 0, _left = 0, _leftAt = 0, _opacity = 0;
+  double? _shownAt;
+  bool _reading = false;
+  int _chapter = 0;
+  Color _ink = RecapType.light;
+  Color? _shadow;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_tick)..start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  TextStyle get _style => RecapType.of(_chapter)
+          .bodyAt(_size * widget.scale)
+          .copyWith(
+        fontWeight: FontWeight.w400,
+        fontVariations: const [FontVariation('wght', 400)],
+      );
+
+  void _tick(Duration elapsed) {
+    _now = elapsed.inMicroseconds / 1e6;
+    final playback = widget.playback;
+    final spec = widget.scenes[playback.index].spec;
+    // The title has its own button, and the share card its own too.
+    final waiting =
+        playback.ready && spec.pressAt == null && spec.ending == null;
+    var opacity = 0.0;
+    if (waiting) {
+      final beat = (playback.index, playback.time);
+      if (beat != _beat) {
+        _beat = beat;
+        _since = _now;
+        _shownAt = null;
+        _chapter = spec.chapter;
+      }
+      final shownAt = _shownAt;
+      if (shownAt != null) {
+        opacity = _breath(_now - shownAt);
+      } else if (!_reading && _now - _since >= RecapTimings.hintWait) {
+        _readGround(beat);
+      }
+      _left = opacity;
+      _leftAt = _now;
+    } else {
+      _beat = null;
+      _shownAt = null;
+      opacity = widget.still
+          ? 0
+          : _left * (1 - (_now - _leftAt) / RecapTimings.hintOut).clamp(0, 1);
+    }
+    if (opacity != _opacity) setState(() => _opacity = opacity);
+  }
+
+  /// In over its fade, then slowly down to 70% and back.
+  double _breath(double since) {
+    if (widget.still) return 1;
+    if (since < RecapTimings.hintIn) return since / RecapTimings.hintIn;
+    final turn =
+        (since - RecapTimings.hintIn) / RecapTimings.hintBreath * 2 * pi;
+    return (1 + _faintest) / 2 + (1 - _faintest) / 2 * cos(turn);
+  }
+
+  /// Picks the ink from the pixels the words will lie on.
+  Future<void> _readGround((int, double) beat) async {
+    _reading = true;
+    var ink = RecapType.light;
+    Color? shadow = _navy;
+    try {
+      final boundary = widget.screen.currentContext!.findRenderObject()!
+          as RenderRepaintBoundary;
+      final painter = TextPainter(
+          text: TextSpan(text: RecapStrings.tapToContinue, style: _style),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      final words = painter.size;
+      painter.dispose();
+      final image = await boundary.toImage();
+      final data = await image.toByteData();
+      final across = image.width, down = image.height;
+      image.dispose();
+      if (data != null) {
+        final bottom = down - _TapHint.above * widget.scale;
+        final left = (across - words.width) / 2;
+        final ground = <Color>[
+          for (var y = bottom - words.height; y < bottom; y += 2)
+            for (var x = left; x < left + words.width; x += 2)
+              if (x >= 0 && x < across && y >= 0 && y < down)
+                _pixel(data, (y.floor() * across + x.floor()) * 4),
+        ];
+        if (ground.isNotEmpty) {
+          final navy = _contrastOn(_navy, ground);
+          final cream = _contrastOn(RecapType.light, ground);
+          ink = navy > cream ? _navy : RecapType.light;
+          shadow = max(navy, cream) >= _readable
+              ? null
+              : (ink == _navy ? RecapType.light : _navy);
+        }
+      }
+    } catch (_) {
+      // Unread ground keeps cream over a navy shadow.
+    }
+    _reading = false;
+    if (!mounted || beat != _beat) return;
+    setState(() {
+      _ink = ink;
+      _shadow = shadow;
+      _shownAt = _now;
+    });
+  }
+
+  static Color _pixel(ByteData data, int at) => Color.fromARGB(
+      255, data.getUint8(at), data.getUint8(at + 1), data.getUint8(at + 2));
+
+  /// The contrast [ink] keeps at its faintest over all but the worst
+  /// twentieth of [ground], so a passing petal does not decide it.
+  static double _contrastOn(Color ink, List<Color> ground) {
+    final found = [
+      for (final under in ground)
+        _ratio(Color.lerp(under, ink, _faintest)!, under),
+    ]..sort();
+    return found[found.length ~/ 20];
+  }
+
+  static double _ratio(Color a, Color b) {
+    final x = a.computeLuminance(), y = b.computeLuminance();
+    return (max(x, y) + 0.05) / (min(x, y) + 0.05);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shadow = _shadow;
+    return ExcludeSemantics(
+      excluding: _opacity == 0,
+      child: Opacity(
+        opacity: _opacity.clamp(0, 1),
+        child: Text(
+          RecapStrings.tapToContinue,
+          textAlign: TextAlign.center,
+          textScaler: TextScaler.noScaling,
+          style: _style.copyWith(
+            color: _ink,
+            shadows: shadow == null
+                ? null
+                : [
+                    Shadow(
+                        color: shadow,
+                        offset: Offset(0, widget.scale),
+                        blurRadius: 2 * widget.scale),
+                  ],
+          ),
+        ),
+      ),
+    );
   }
 }
