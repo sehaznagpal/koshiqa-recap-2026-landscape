@@ -94,24 +94,6 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String backpackStat = 'You tried everything';
   static const String backpackMessage = 'We clearly need to build more.';
 
-  static const String started = 'You started Hyderabad';
-  static const String alone = 'ALONE';
-  static const String hadTeam = 'By Madhya\u00A0Pradesh, you had';
-  static String team(int size) => 'A TEAM OF $size';
-  static const String torch = 'THE TORCH';
-  static String torchStat(int people) => '$people people joined through you';
-  static const String torchMessage = "They're walking today because of you!";
-  static const String seed = 'THE SEED';
-  static String seedStat(int trees) => '$trees trees planted';
-  static const String seedMessage = 'Small seed, big shade. Keep them coming!';
-  static String lookUp(String name) => 'Look up, $name.';
-  static const String neverAlone = 'You were never walking alone.';
-  static const String together = 'Together, we walked';
-  static String billions(int steps) =>
-      '${(steps / 1e9).toStringAsFixed(1)} BILLION';
-  static const String stepsWord = 'steps.';
-  static const String planted = 'And planted';
-  static const String treesWord = 'trees.';
 
   static const String yours =
       "That's everything you left behind. Here, they're yours.";
@@ -189,4 +171,23 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
     'Teams',
     'Trees',
   ];
+
+  // Community.
+  static const String started = 'You started Hyderabad';
+  static const String alone = 'Alone.';
+  static const String hadTeam =
+      'By Madhya\u00A0Pradesh, you were a team of';
+  static const String broughtIn = 'You brought in';
+  static const String walkingToday =
+      "people. They're walking today because of you.";
+  static const String youPlanted = 'You planted';
+  static const String bigShade = 'trees. Small seeds, big shade.';
+
+  // Koshiqa.
+  static String lookUp(String name) =>
+      'Look up, $name. You were never walking alone.';
+  static const String together = 'Together, we walked';
+  static const String billionSteps = 'billion steps.';
+  static const String planted = 'And planted';
+  static const String treesWord = 'trees.';
 }

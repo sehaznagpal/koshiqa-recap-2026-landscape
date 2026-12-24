@@ -156,6 +156,8 @@ class RecapArt {
     'river', 'land_charminar', 'land_boulders', 'land_teagarden',
     'land_stilthouse', 'land_fort', 'land_saltree', //
     'cloud_step', 'tunnel_entrance', 'tunnel_inside', 'lantern',
+    'house_small_off', 'house_tall_off', 'house_wide_off', 'hilltop',
+    'walkers',
   ];
 
   static Future<RecapArt> load() async {

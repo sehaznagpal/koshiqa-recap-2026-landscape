@@ -81,7 +81,8 @@ class RecapStatView {
   /// Where every top line's capitals begin.
   static const double _topAt = 80;
 
-  void paint(Canvas canvas, double time, double height, double leaveAt) {
+  void paint(Canvas canvas, double time, double height, double leaveAt,
+      {Color? ink}) {
     if (time < cue.at || cue.at >= leaveAt) return;
     final since = time - min(cue.until, leaveAt);
     final leave = Curves.easeIn.transform(recapSpan(
@@ -99,7 +100,7 @@ class RecapStatView {
         left: centre,
         top: top,
         at: at,
-        color: stat.ink ?? theme.ink,
+        color: ink ?? stat.ink ?? theme.ink,
         opacity: 1 - leave);
 
     /// The first words give way to the later ones at the swap.
@@ -114,7 +115,7 @@ class RecapStatView {
             left: centre,
             top: top,
             at: at,
-            color: stat.ink ?? theme.ink,
+            color: ink ?? stat.ink ?? theme.ink,
             opacity: fading * (1 - leave));
       }
     }
@@ -146,15 +147,28 @@ class RecapStatView {
     if (number != null && enter > 0) {
       final target = double.tryParse(number.formatted.replaceAll(',', ''));
       double? value;
-      if (stat.from case final from? when target != null && swap != null) {
+      if (stat.ticks.isNotEmpty && target != null) {
+        final from = stat.from ?? 0;
+        final passed = stat.ticks.where((at) => t >= at).length;
+        value = (from + (target - from) * passed / stat.ticks.length)
+            .floorToDouble();
+      } else if (stat.from case final from?
+          when target != null && swap != null) {
         final climbed = Curves.easeInOut.transform(
             recapSpan(t, swap, swap + RecapTimings.statCount));
         value = (from + (target - from) * climbed).floorToDouble();
       } else if (stat.count && target != null) {
+        // Counted in its last decimal place.
+        final dot = number.formatted.indexOf('.');
+        final scale =
+            dot < 0 ? 1 : pow(10, number.formatted.length - dot - 1);
         value = (target *
-                Curves.easeOutCubic.transform(recapSpan(t, stat.numberAt,
-                    stat.numberAt + RecapTimings.statCount)))
-            .floorToDouble();
+                    scale *
+                    Curves.easeOutCubic.transform(recapSpan(t, stat.numberAt,
+                        stat.numberAt +
+                            (stat.countFor ?? RecapTimings.statCount))))
+                .floorToDouble() /
+            scale;
       }
       // The slant leans the letters right of where they are set.
       final mid = (RecapInk.digit.$1 + RecapInk.digit.$2) / 2;
@@ -170,10 +184,10 @@ class RecapStatView {
             lip: theme.lip,
             label: theme.label,
             dialog: theme.dialog,
-            header: stat.hero ?? theme.ink,
+            header: ink ?? stat.hero ?? theme.ink,
             headerDepth:
                 stat.hero == null ? theme.lip : const Color(0xFF7A4D0C),
-            headerShine: stat.hero ?? theme.ink,
+            headerShine: ink ?? stat.hero ?? theme.ink,
           ),
           value: value,
           opacity: enter * (1 - leave));

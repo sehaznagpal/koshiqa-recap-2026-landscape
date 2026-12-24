@@ -44,7 +44,9 @@ class RecapDialog {
   /// Where the tail points from, inside the box.
   static const double _tailX = 49;
 
-  void paint(Canvas canvas, double time, double height, double leaveAt) {
+  /// [foot] is where the box ends, if he is not standing in his usual place.
+  void paint(Canvas canvas, double time, double height, double leaveAt,
+      {double? foot}) {
     if (time < cue.at || cue.at >= leaveAt) return;
     final open =
         Curves.easeOutCubic.transform(recapSpan(time, cue.at, cue.at + _quick));
@@ -64,10 +66,10 @@ class RecapDialog {
     final box = Size(
         RecapDimens.dialogWidth, _pad * 2 + lines * _words.lineHeight);
     // The foot stays put.
-    final foot = RecapStage.headTop(height) - RecapDimens.dialogGap;
+    final base = foot ?? RecapStage.headTop(height) - RecapDimens.dialogGap;
 
     canvas.save();
-    canvas.translate(RecapDimens.dialogLeft, foot - box.height);
+    canvas.translate(RecapDimens.dialogLeft, base - box.height);
     canvas.translate(_tailX, box.height + 12);
     canvas.scale(0.85 + 0.15 * shown);
     canvas.translate(-_tailX, -(box.height + 12));

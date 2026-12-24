@@ -55,10 +55,13 @@ class RecapOdometer {
 
   static bool _isDigit(String c) => c.codeUnitAt(0) ^ 0x30 < 10;
 
-  bool get _isNumber => formatted.split('').every((c) => c == ',' || _isDigit(c));
+  static bool _isMark(String c) => c == ',' || c == '.';
+
+  bool get _isNumber =>
+      formatted.split('').every((c) => _isMark(c) || _isDigit(c));
 
   void _build(TextStyle style, String suffix) {
-    for (final char in [...'0123456789,'.split('')]) {
+    for (final char in [...'0123456789,.'.split('')]) {
       _glyphs[char] = _Glyph(char, style);
     }
     if (!_isNumber) _glyphs[formatted] = _Glyph(formatted, style);
@@ -73,7 +76,7 @@ class RecapOdometer {
     var width = (_suffix?.fill.width ?? 0) + (_prefix?.fill.width ?? 0);
     if (!_isNumber) return width + _glyphs[formatted]!.fill.width;
     for (final char in formatted.split('')) {
-      width += char == ',' ? _glyphs[',']!.fill.width : _column;
+      width += _isMark(char) ? _glyphs[char]!.fill.width : _column;
     }
     return width;
   }
@@ -117,21 +120,27 @@ class RecapOdometer {
         ([formatted], _glyphs[formatted]!.fill.width, 0.0)
       ];
     }
-    final target = int.parse(formatted.replaceAll(',', ''));
-    final v = (value ?? target.toDouble()).clamp(0.0, target.toDouble());
-    final whole = v.floor();
+    final target = int.parse(formatted.replaceAll(RegExp('[,.]'), ''));
+    final dot = formatted.indexOf('.');
+    var scale = 1;
+    for (var i = dot; dot >= 0 && i < formatted.length - 1; i++) {
+      scale *= 10;
+    }
+    final v = (value == null ? target.toDouble() : value * scale)
+        .clamp(0.0, target.toDouble());
+    final whole = (v + 1e-6).floor();
     final cells = <(List<String>, double, double)>[];
     var place = 1;
-    var comma = false;
+    String? mark;
     for (var i = formatted.length - 1; i >= 0; i--) {
-      if (formatted[i] == ',') {
-        comma = true;
+      if (_isMark(formatted[i])) {
+        mark = formatted[i];
         continue;
       }
-      if (place > 1 && v < place) break;
-      if (comma) {
-        cells.add((const [','], _glyphs[',']!.fill.width, 0.0));
-        comma = false;
+      if (place > scale && v < place) break;
+      if (mark != null) {
+        cells.add(([mark], _glyphs[mark]!.fill.width, 0.0));
+        mark = null;
       }
       final digit = (whole ~/ place) % 10;
       // A higher column only turns while every column below it reads 9.

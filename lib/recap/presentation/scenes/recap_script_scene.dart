@@ -13,12 +13,12 @@ import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_block_view.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_crowd_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_ending_view.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_item_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_village_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pattern_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
@@ -68,9 +68,8 @@ class RecapScriptScene extends RecapScene {
 
   List<RecapBlockView> _blocks = const [];
   List<RecapDialog> _dialogs = const [];
-  RecapItemView? _item;
-  late final RecapCrowdView? _crowd =
-      spec.crowd == null ? null : RecapCrowdView(spec.crowd!, stage);
+  RecapVillageView? _village;
+  RecapHillView? _hill;
   late final RecapJourneyView? _journey = switch (spec.leg) {
     (final journey, final step) => RecapJourneyView(journey, step, stage),
     null => null,
@@ -94,14 +93,11 @@ class RecapScriptScene extends RecapScene {
     if (spec.ending == RecapEnding.card) {
       return [RecapStop(ending!.actionsAt, null)];
     }
-    final moment = spec.moment;
     final beats = [
       for (final cue in spec.cues)
         RecapStop(cue.at + cue.beat.enter, cue.until,
             own: cue.beat.lines
                 .any((line) => line.kind == RecapLineKind.button)),
-      if (moment != null)
-        RecapStop(moment.beat(3) + RecapTimings.beatEnter, moment.close),
     ]..sort((a, b) => a.rest.compareTo(b.rest));
     return [
       for (var i = 0; i < beats.length; i++)
@@ -146,11 +142,8 @@ class RecapScriptScene extends RecapScene {
           for (final line in cue.beat.lines) '${line.text}${line.suffix}',
         ],
         if (spec.trophy case final trophy?) trophy.card.label,
-        if (spec.moment case final moment?) ...[
-          moment.name,
-          moment.stat,
-          moment.message,
-        ],
+        if (_village case final village?) village.label,
+        if (_hill case final hill?) hill.label,
       ].join(' ');
 
   /// How long Torty has been walking off, or null.
@@ -194,6 +187,13 @@ class RecapScriptScene extends RecapScene {
       _previous = time;
       return;
     }
+    if (spec.village != null || spec.hill != null) {
+      _prepare(_textScale == 0 ? 1 : _textScale);
+      _village?.advance(time, leaveAt, dt, keys);
+      _hill?.advance(time, leaveAt, dt, keys);
+      _previous = time;
+      return;
+    }
     final next = _onward;
     final gone = next == null ? -1.0 : time - leaveAt;
     // The sky turns while he is in the air.
@@ -229,9 +229,6 @@ class RecapScriptScene extends RecapScene {
       glimmer: spec.glimmer,
       ground: _land(time),
     );
-    if (_lands[spec.chapter] == RecapLandSet.hood) {
-      stage.world.windows = _lit(time);
-    }
     final dawn = spec.dawn;
     stage.world.dawn = dawn == null ? null : recapSpan(time, dawn.$1, dawn.$2);
     if (time < _previous) _previous = time;
@@ -243,13 +240,6 @@ class RecapScriptScene extends RecapScene {
       if (crossed(RecapTrophy.grab) ||
           (_previous < trophy.drop && time >= trophy.drop)) {
         keys.cue(RecapKey.o);
-      }
-    }
-    final moment = spec.moment;
-    if (moment != null) {
-      if (crossed(moment.grab) || crossed(moment.land)) keys.cue(RecapKey.o);
-      for (var i = 0; i < 4; i++) {
-        if (crossed(moment.beat(i))) keys.buzz();
       }
     }
     _previous = time;
@@ -279,8 +269,11 @@ class RecapScriptScene extends RecapScene {
     if (spec.pattern case final beat?) {
       _pattern = RecapPatternView(beat, data, stage, textScale);
     }
-    if (spec.moment case final moment?) {
-      _item = RecapItemView(moment, stage, textScale);
+    if (spec.village case final beat?) {
+      _village = RecapVillageView(beat, data, stage, textScale);
+    }
+    if (spec.hill case final beat?) {
+      _hill = RecapHillView(beat, data, stage, textScale);
     }
   }
 
@@ -301,7 +294,6 @@ class RecapScriptScene extends RecapScene {
     final t = frame.time;
     final height = frame.height;
     final leaveAt = frame.leaveAt;
-    final item = _item;
 
     if (spec.ending == RecapEnding.card) {
       _paintCard(canvas, t, height);
@@ -342,6 +334,16 @@ class RecapScriptScene extends RecapScene {
       return;
     }
 
+    final breath = frame.resting ? _breath : 0.0;
+    if (_village case final village?) {
+      village.paint(canvas, t, height, leaveAt, breath: breath);
+      return;
+    }
+    if (_hill case final hill?) {
+      hill.paint(canvas, t, height, leaveAt, breath: breath);
+      return;
+    }
+
     if (_side case final side?) {
       final road = _road;
       side.paint(canvas, t, height, leaveAt,
@@ -368,13 +370,6 @@ class RecapScriptScene extends RecapScene {
                 stage.world.scroll,
                 (_) => 0));
     stage.weather(canvas, height);
-    _crowd?.paint(canvas, t, height, leaveAt, _shift(t, leaveAt));
-    // Only the world dims: Torty and the item are drawn after.
-    final dim = item?.dim(t, leaveAt) ?? 0;
-    if (dim > 0) {
-      canvas.drawRect(Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
-          Paint()..color = RecapColors.dim.withValues(alpha: 0.4 * dim));
-    }
     final lying = spec.lying;
     if (lying != null) {
       RecapTrophy.paintLying(canvas, stage, height,
@@ -384,9 +379,8 @@ class RecapScriptScene extends RecapScene {
     stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
         lift: shift != 0
             ? 0
-            : _bob(t) + (item?.dip(t) ?? 0) + (frame.resting ? _breath : 0),
+            : _bob(t) + (frame.resting ? _breath : 0),
         shift: shift);
-    item?.paintPanel(canvas, t, height, leaveAt);
     for (final block in _blocks) {
       block.paint(canvas, t, height, leaveAt: leaveAt, pressAt: spec.pressAt);
     }
@@ -395,14 +389,6 @@ class RecapScriptScene extends RecapScene {
     }
     for (final dialog in _dialogs) {
       dialog.paint(canvas, t, height, leaveAt);
-    }
-
-    if (item != null) {
-      // Found items go into the shell on his back.
-      const x = RecapDimens.tortyX;
-      final head = RecapStage.headTop(height);
-      item.paintItem(canvas, t, height,
-          Offset(x - 12, head + RecapDimens.shellDepth), leaveAt);
     }
   }
 
@@ -612,18 +598,6 @@ class RecapScriptScene extends RecapScene {
     6: RecapLandSet.open,
   };
 
-  /// A window lights as each person joins.
-  int _lit(double time) {
-    final crowd = spec.crowd;
-    if (crowd == null || crowd.kind != RecapCrowdKind.join) return 8;
-    return [
-      for (var i = 0; i < 8; i++)
-        i == 0
-            ? RecapTimings.firstLight
-            : crowd.from + (i - 1) * RecapTimings.joinStagger,
-    ].where((from) => time >= from).length;
-  }
-
   double get _breath =>
       RecapTimings.breathLift *
       (0.5 + 0.5 * sin(stage.world.clock * 2 * pi / RecapTimings.breath));
@@ -636,7 +610,7 @@ class RecapScriptScene extends RecapScene {
     for (final (from, to, pose) in spec.emotes) {
       if (t >= from && t < to) return pose;
     }
-    return _item?.pose(t);
+    return null;
   }
 
   /// A step's bounce while an expression replaces the walk frames.
@@ -685,9 +659,11 @@ class RecapScriptScene extends RecapScene {
     _side?.dispose();
     _side = null;
     _card?.dispose();
-    _item?.dispose();
+    _village?.dispose();
+    _hill?.dispose();
+    _village = null;
+    _hill = null;
     _journey?.dispose();
-    _item = null;
     _blocks = const [];
     _dialogs = const [];
     _textScale = 0;

@@ -5,7 +5,6 @@ import 'package:koshiqa/recap/constants/recap_assets.dart';
 import 'package:koshiqa/recap/constants/recap_text_styles.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_ink.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 import 'package:koshiqa/sandbox/sandbox_chapters.dart';
 
@@ -30,6 +29,8 @@ const List<String> _shared = [
   'puff_pink_long', 'puff_pink_small', 'puff_peach_large', 'puff_peach_tall',
   'puff_peach_long', 'puff_peach_small', 'fireflies', 'round_tree',
   'cloud_step', 'tunnel_entrance', 'tunnel_inside', 'lantern',
+  'house_small_off', 'house_tall_off', 'house_wide_off', 'hilltop',
+  'walkers',
 ];
 
 /// Art only the walk across the contest lands draws.
@@ -68,6 +69,7 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
     'open',
     for (final spec in specs)
       for (final (_, season) in spec.seasons) _prefix(season),
+    if (number == 5 || number == 6) ...['night', 'golden', 'open'],
     // The way in starts in the evening.
     if (number == 4) ...['golden', 'night', 'spring'],
     // Your pattern begins on the last contest road.
@@ -85,8 +87,10 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
       RecapItem.backpack,
     ],
     if (pattern) ...[RecapItem.bolt, RecapItem.shoe, RecapItem.bandage],
-    for (final spec in specs)
-      if (spec.moment case final RecapMoment moment) moment.item,
+    if (specs.any((spec) => spec.village != null)) ...[
+      RecapItem.torch,
+      RecapItem.seed,
+    ],
     if (specs.any((spec) => spec.trophy != null)) RecapItem.trophy,
     if (specs.any((spec) => spec.leg != null)) RecapItem.medal,
     for (final spec in specs)
