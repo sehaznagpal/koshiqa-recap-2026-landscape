@@ -23,7 +23,6 @@ abstract final class RecapSceneRegistry {
       for (final spec in script)
         if (spec.leg case (final journey, _)) journey,
     ].firstOrNull;
-    final fromIndex = startChapter == script.last.chapter + 1;
     for (var i = 0; i < script.length; i++) {
       final spec = script[i];
       // Each chapter has its own segments, one per screen.
@@ -31,7 +30,6 @@ abstract final class RecapSceneRegistry {
       final all = [for (var j = 0; j < script.length; j++) if (own(j)) j];
       scenes.add(RecapScriptScene(spec, stage,
           data: story.data,
-          fromIndex: fromIndex,
           carried: carried,
           segment: all.indexOf(i),
           segments: all.length,

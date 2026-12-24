@@ -121,7 +121,12 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static String cardTotals(String steps, int days) =>
       '$steps steps in $days days';
   static const String brandBand = 'KOSHIQA';
-  static const String share = 'SHARE MY 2026';
+  static const String share = 'Share';
+  static const String pickHighlight = 'Pick your highlight';
+  static const String clubName = '12K Club';
+  static const String steps = 'Steps';
+  static const String koshiqa = 'Koshiqa';
+  static const String recapYear = 'Recap 2026';
   static const String watchAgain = 'Watch again';
 
   static const String keyLeft = 'Previous scene';

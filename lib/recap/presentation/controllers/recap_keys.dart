@@ -47,6 +47,10 @@ class RecapKeys extends ChangeNotifier {
 
   bool _lit = false;
 
+  /// Set while left and right choose something on the screen instead of
+  /// moving the story: they alone light up.
+  void Function(int way)? onPick;
+
   /// The arrows glow while a beat waits for a tap.
   set ready(bool value) {
     if (_lit == value) return;
@@ -61,6 +65,11 @@ class RecapKeys extends ChangeNotifier {
   (double, double)? glow(RecapKey key) {
     if (!_waiting || key == RecapKey.o) return null;
     final wave = 0.5 - 0.5 * cos(_clock * 2 * pi / RecapTimings.keyPulse);
+    if (onPick != null) {
+      return key == RecapKey.left || key == RecapKey.right
+          ? (0, 0.6 + 0.3 * wave)
+          : null;
+    }
     if (key != RecapKey.right) return (0, 0.3 + 0.3 * wave);
     return (3 * wave, 0.8 + 0.2 * wave);
   }
@@ -114,6 +123,12 @@ class RecapKeys extends ChangeNotifier {
     onButtonSound?.call(
         key == RecapKey.o ? RecapButtonSound.pressO : RecapButtonSound.press);
     _haptic();
+    final pick = onPick;
+    if (pick != null && (key == RecapKey.left || key == RecapKey.right)) {
+      pick(key == RecapKey.left ? -1 : 1);
+      notifyListeners();
+      return;
+    }
     // A tap during an entrance is dropped, never queued.
     final moves = key == RecapKey.left ||
         playback.ready ||

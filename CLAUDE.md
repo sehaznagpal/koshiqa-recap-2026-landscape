@@ -116,6 +116,16 @@ Apply these to every chapter. They live in the shared widgets:
 - Both hill screens carry a tiny "Koshiqa, 2026" above the first line (13, 70%).
   No logo.
 
+### Share card
+
+- One template (`recap_ending_view.dart`) driven by a list of highlights
+  (`constants/recap_highlights.dart`). New highlights only add an entry.
+- It matches the Figma "Illustrated card". It only scales evenly: never
+  squashed or cut.
+- Text is live and shrinks to fit on one line. It never wraps.
+- Controls never appear in the shared image (1080 by 1920, the finished card
+  inside the console).
+
 ### Stickers
 
 - Always exported with a transparent background, keeping the white outline.

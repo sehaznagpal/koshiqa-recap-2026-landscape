@@ -34,7 +34,6 @@ import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 class RecapScriptScene extends RecapScene {
   RecapScriptScene(this.spec, this.stage,
       {required this.data,
-      required this.fromIndex,
       required this.carried,
       required this.segment,
       required this.segments,
@@ -51,11 +50,9 @@ class RecapScriptScene extends RecapScene {
 
   final RecapDataEntity data;
 
-  final bool fromIndex;
-
   late final RecapEndingView? ending = spec.ending == null
       ? null
-      : RecapEndingView(stage, data, fromIndex: fromIndex);
+      : RecapEndingView(stage, data);
 
   /// Items already in the shell.
   final int carried;
@@ -148,6 +145,7 @@ class RecapScriptScene extends RecapScene {
           if (cue.beat.stat case final stat?) stat.label,
           for (final line in cue.beat.lines) '${line.text}${line.suffix}',
         ],
+        if (ending case final card?) card.label,
         if (spec.trophy case final trophy?) trophy.card.label,
         if (_village case final village?) village.label,
         if (_hill case final hill?) hill.label,
@@ -558,7 +556,7 @@ class RecapScriptScene extends RecapScene {
         lift: hop - drop, shadow: !over);
   }
 
-  /// He walks off, the land sinks and the album page fills.
+  /// He walks off, the land sinks and the share card rises.
   void _paintCard(Canvas canvas, double t, double height) {
     final view = ending!;
     final sink = Curves.easeIn.transform(
@@ -570,10 +568,7 @@ class RecapScriptScene extends RecapScene {
     if (!gone) {
       stage.torty(canvas, height, _stride(off), shift: off);
     }
-
-    view.paintForming(
-        canvas, t, height, const Offset(RecapDimens.designWidth / 2, -30));
-    view.paintActions(canvas, t, height);
+    view.paint(canvas, t, height);
   }
 
   /// The opening chapter's open land is drawn for its season.

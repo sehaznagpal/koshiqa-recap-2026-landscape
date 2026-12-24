@@ -20,13 +20,17 @@ class RecapScreen extends StatefulWidget {
       required this.onShare,
       this.onButtonSound,
       this.playback,
-      this.startChapter});
+      this.startChapter,
+      this.photo});
 
   /// Plays a console button's click; silent without it.
   final RecapButtonSoundCallback? onButtonSound;
 
   /// Opens on this chapter, counting from 1, instead of the opening.
   final int? startChapter;
+
+  /// The person's picture for the share card; without one, a silhouette.
+  final ImageProvider? photo;
 
   /// Receives the share card as PNG bytes.
   final ValueChanged<Uint8List> onShare;
@@ -86,6 +90,7 @@ class _RecapScreenState extends State<RecapScreen>
                     keys: _keys,
                     startChapter: widget.startChapter,
                     onShare: widget.onShare,
+                    photo: widget.photo,
                   ),
                 RecapLoadState.empty =>
                   const RecapMessageView(message: RecapStrings.emptyTitle),

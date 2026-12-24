@@ -26,6 +26,7 @@ class RecapPlayer extends StatefulWidget {
     required this.keys,
     this.startChapter,
     required this.onShare,
+    this.photo,
   });
 
   final RecapStoryEntity story;
@@ -33,6 +34,9 @@ class RecapPlayer extends StatefulWidget {
   final RecapKeys keys;
   final int? startChapter;
   final ValueChanged<Uint8List> onShare;
+
+  /// The person's picture for the share card, from the app.
+  final ImageProvider? photo;
 
   @override
   State<RecapPlayer> createState() => _RecapPlayerState();
@@ -44,9 +48,25 @@ class _RecapPlayerState extends State<RecapPlayer> {
       widget.story, widget.art,
       startChapter: widget.startChapter);
 
+  ImageStream? _photo;
+  ImageStreamListener? _listener;
+
+  void _loadPhoto() {
+    final provider = widget.photo;
+    if (provider == null) return;
+    final listener = ImageStreamListener((info, _) {
+      for (final scene in _scenes) {
+        scene.ending?.photo = info.image;
+      }
+    }, onError: (_, __) {});
+    _listener = listener;
+    _photo = provider.resolve(ImageConfiguration.empty)..addListener(listener);
+  }
+
   @override
   void initState() {
     super.initState();
+    _loadPhoto();
     final chapter = widget.startChapter;
     var start = 0;
     if (chapter != null) {
@@ -63,6 +83,9 @@ class _RecapPlayerState extends State<RecapPlayer> {
           _playback.time, _playback.leaveAt, dt, widget.keys,
           resting: _playback.ready, leaving: _playback.leaving);
       widget.keys.ready = _playback.ready;
+      final view = _onCard ? _scenes[_playback.index].ending : null;
+      widget.keys.onPick =
+          view != null && _playback.time >= view.actionsAt ? view.step : null;
     };
   }
 
@@ -71,6 +94,8 @@ class _RecapPlayerState extends State<RecapPlayer> {
     widget.keys.onTick = null;
     widget.keys.onConfirm = null;
     widget.keys.ready = false;
+    widget.keys.onPick = null;
+    if (_listener case final listener?) _photo?.removeListener(listener);
     for (final scene in _scenes) {
       scene.dispose();
       scene.ending?.dispose();
@@ -90,13 +115,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
     _playback.next();
   }
 
-  void _watchAgain() {
-    // By the end of a full watch the shell holds everything again.
-    for (final scene in _scenes) {
-      scene.ending?.fromIndex = false;
-    }
-    _playback.jumpTo(0);
-  }
+  void _watchAgain() => _playback.jumpTo(0);
 
   Future<void> _share() async {
     final view = _scenes[_playback.index].ending;
@@ -146,8 +165,19 @@ class _RecapPlayerState extends State<RecapPlayer> {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 // The card waits for the user; a stray tap does nothing there.
-                onTap: () {
-                  if (!_onCard) widget.keys.press(RecapKey.right);
+                onTapUp: (details) {
+                  if (!_onCard) {
+                    widget.keys.press(RecapKey.right);
+                    return;
+                  }
+                  _scenes[_playback.index].ending!.tap(
+                      details.localPosition / scale, size.height / scale);
+                },
+                onHorizontalDragEnd: (details) {
+                  final speed = details.primaryVelocity ?? 0;
+                  if (_onCard && speed != 0) {
+                    widget.keys.press(speed < 0 ? RecapKey.right : RecapKey.left);
+                  }
                 },
                 onLongPressStart: (_) => _playback.pause(),
                 onLongPressEnd: (_) => _playback.resume(),
