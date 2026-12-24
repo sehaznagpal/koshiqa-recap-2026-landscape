@@ -25,6 +25,9 @@ Apply these to every chapter. They live in the shared widgets:
 - Journeys between places are one continuous camera move. No expanding circles,
   blurs or cuts.
 - An item is drawn once. If the art is already a pair, never duplicate it.
+- To enter a place, Torty walks into it and passes behind its front edge. The
+  place stands still and the camera follows him in (`recap_tunnel.dart`).
+- Backgrounds never slide in as walls or curtains.
 - In side stuff the camera only moves vertically and Torty zigzags between
   platforms. This is the exception to the 24% rule: everything tied to him
   follows where he is, and he and his item are mirrored on the right.
@@ -36,6 +39,8 @@ Apply these to every chapter. They live in the shared widgets:
 - Dates and labels belong on the graphic they describe, not in an extra
   sentence.
 - Never say in text what the animation has just shown.
+- Anything Torty says in the first person goes in his dialog box, not in the
+  stat text.
 
 - Fonts come only from the `RecapType` roles and sizes from `RecapLayout`, both
   in `lib/recap/constants/recap_type.dart`. No layout may depend on a font.

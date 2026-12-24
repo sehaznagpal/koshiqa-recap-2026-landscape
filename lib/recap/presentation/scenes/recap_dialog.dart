@@ -82,9 +82,10 @@ class RecapDialog {
     }
   }
 
-  /// [foot] is where the box ends, if he is not standing in his usual place.
+  /// [foot] is where the box ends and [head] how far across he is, if he is
+  /// not standing in his usual place.
   void paint(Canvas canvas, double time, double height, double leaveAt,
-      {double? foot}) {
+      {double? foot, double? head}) {
     if (time < cue.at || cue.at >= leaveAt) return;
     final open =
         Curves.easeOutCubic.transform(recapSpan(time, cue.at, cue.at + _quick));
@@ -99,11 +100,21 @@ class RecapDialog {
     // The foot stays put.
     final base = foot ?? RecapStage.headTop(height) - RecapDimens.dialogGap;
 
+    // The box stays on screen and its tail finds him.
+    final left = head == null
+        ? RecapDimens.dialogLeft
+        : (head - box.width / 2)
+            .clamp(8.0, RecapDimens.designWidth - 8 - box.width);
+    final tail = head == null
+        ? _tailX
+        : (head - left).clamp(_tailX, box.width - 26);
+    final slide = tail - _tailX;
+
     canvas.save();
-    canvas.translate(RecapDimens.dialogLeft, base - box.height);
-    canvas.translate(_tailX, box.height + 12);
+    canvas.translate(left, base - box.height);
+    canvas.translate(tail, box.height + 12);
     canvas.scale(0.85 + 0.15 * shown);
-    canvas.translate(-_tailX, -(box.height + 12));
+    canvas.translate(-tail, -(box.height + 12));
 
     recapBox(canvas, box,
         lip: theme.lip, border: theme.ink, fill: theme.dialog, alpha: shown);
@@ -122,9 +133,9 @@ class RecapDialog {
     }
 
     final bottom = box.height;
-    part('tail_lip', Rect.fromLTWH(39, bottom + 3, 21, 12), theme.lip);
-    part('tail_border', Rect.fromLTWH(39, bottom - 6, 21, 15), theme.ink);
-    part('tail_panel', Rect.fromLTWH(42, bottom - 6, 15, 12), theme.dialog);
+    part('tail_lip', Rect.fromLTWH(39 + slide, bottom + 3, 21, 12), theme.lip);
+    part('tail_border', Rect.fromLTWH(39 + slide, bottom - 6, 21, 15), theme.ink);
+    part('tail_panel', Rect.fromLTWH(42 + slide, bottom - 6, 15, 12), theme.dialog);
 
     final typed = said >= _times.last + RecapTimings.talkLetter;
     canvas.save();

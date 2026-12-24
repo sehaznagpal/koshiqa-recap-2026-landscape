@@ -16,6 +16,7 @@ import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_sky_group.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_tunnel.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
 /// Community: one screen to a tap, resting at [rest].
@@ -178,15 +179,16 @@ class RecapVillageView {
 
     if (beat == RecapVillageBeat.team) {
       // The doorway he steps out of.
-      final door = _x + 40 - _walked(t, away);
+      final door = _x - RecapTunnel.offset - _walked(t, away);
       if (door > -170) {
-        final feet = RecapStage.feet(height);
-        stage.vector(canvas, 'tunnel_entrance',
-            Rect.fromLTWH(door - 166, feet + 8 - 248, 331, 248));
+        RecapTunnel.back(canvas, stage, door, RecapStage.feet(height));
       }
     }
 
-    _torty(canvas, t, height, away, breath);
+    RecapTunnel.shaded(
+        canvas,
+        beat == RecapVillageBeat.team ? 1 - recapSpan(t, 0.1, 0.9) : 0,
+        () => _torty(canvas, t, height, away, breath));
     switch (beat) {
       case RecapVillageBeat.team:
         _constellation(canvas, t, height, leaveAt);
@@ -429,7 +431,7 @@ class RecapVillageView {
     var lean = 0.0, size = 1.0;
     switch (beat) {
       case RecapVillageBeat.team:
-        size = 0.75 + 0.25 * recapSpan(t, 0, 0.8);
+        size = 0.85 + 0.15 * recapSpan(t, 0.1, 0.9);
         if (t < 1.6) {
           pose = step(t);
         } else if (t >= 3.5) {

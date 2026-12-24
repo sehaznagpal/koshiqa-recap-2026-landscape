@@ -360,17 +360,6 @@ class RecapItemCard {
     return bottom;
   }
 
-  /// The rest of the sentence, then the punchline well below it.
-  double _tail(Canvas? canvas, String value, double y, double t) {
-    final stop = value.indexOf('. ');
-    if (stop >= 0) {
-      y = _say(canvas, value.substring(0, stop + 1), y + _gap, t);
-      value = value.substring(stop + 2);
-      t -= 0.2;
-    }
-    return _say(canvas, value, y + RecapLayout.punch, t, role: _Role.punch);
-  }
-
   double _lead(Canvas? canvas, double s) =>
       _say(canvas, card.lead, _art / 2 + 12, s - 0.5) + _gap;
 
@@ -393,13 +382,6 @@ class RecapItemCard {
         RecapCardKind.clock => _clock(canvas, s),
         RecapCardKind.backpack => _backpack(canvas, s),
       };
-
-  /// The top line, a number at [value] and the closing lines from [at].
-  double _counted(Canvas? canvas, double s, int value, double at) {
-    var y = _lead(canvas, s);
-    y = _hero(canvas, '$value', '${card.total}', y, s - 0.5);
-    return _tail(canvas, card.tail, y, s - at);
-  }
 
   /// [text] on one line, shrunk if it must be.
   RecapInkLine _one(String text, TextStyle style) =>
@@ -431,9 +413,8 @@ class RecapItemCard {
     final lead = _small(card.lead);
     final number = _one('${card.total}', _type.displayAt(RecapLayout.number));
     final unit = _big(RecapStrings.times);
-    final after = _small(card.tail);
     final first = lead.optical + 18 + number.optical;
-    final height = first + 20 + after.optical;
+    final height = first;
     if (canvas == null) return height;
     final radii = [
       for (var i = 0; i < 3; i++)
@@ -487,7 +468,6 @@ class RecapItemCard {
     final left = _mid - (number.width + 9 + unit.width) / 2;
     ripple(number, left, base, _look.$2);
     ripple(unit, left + number.width + 9, base, _look.$2);
-    ripple(after, _mid - after.width / 2, base + 20 + after.optical, _look.$3);
     return height;
   }
 
@@ -531,14 +511,16 @@ class RecapItemCard {
         Paint()..color = const Color(0xFFFFD562));
     // Two bumps, a spark at each.
     final gap = 14 * sin(2 * pi * recapSpan(s, 0.3, 1.1)).abs();
-    for (final way in const [-1.0, 1.0]) {
-      final centre = Offset(_mid + way * (_art / 4 + gap / 2), 0);
-      canvas.save();
-      canvas.clipRect(Rect.fromCenter(
-          center: centre, width: _art / 2, height: _art));
-      _item(canvas, centre - Offset(way * _art / 4, 0), _art);
-      canvas.restore();
-    }
+    final image = stage.art.items[card.item]!;
+    final left = Offset(_mid - gap / 2, 0), right = Offset(_mid + gap / 2, 0);
+    recapCord(
+        canvas,
+        recapWrist(left, _art, true),
+        Offset(_mid, -63 + gap * 0.9),
+        recapWrist(right, _art, false),
+        _art / 54);
+    recapGlove(canvas, image, left, _art, true);
+    recapGlove(canvas, image, right, _art, false);
     for (final hit in const [0.7, 1.1]) {
       if (s < hit || s > hit + 0.12) continue;
       final paint = Paint()..color = const Color(0xFFFFF4C2);
@@ -609,14 +591,19 @@ class RecapItemCard {
     const navy = Color(0xFF14235C), cream = Color(0xFFFFF4DF);
     final lead = _small(card.lead);
     final after = _big(card.tail);
-    final name = _one(card.hero, _type.subAt(16));
+    final name = _one(
+        card.hero,
+        _type.subAt(22).copyWith(
+            fontWeight: FontWeight.w500,
+            fontVariations: const [FontVariation('wght', 500)]));
     final top = lead.optical + 18;
-    final height = top + tall + 20 + after.optical + 20 + name.optical;
+    final said = top + tall + 20 + after.optical;
+    final height = said + 28 + name.optical;
     if (canvas == null) return height;
     _centred(canvas, lead, 0, _look.$2);
     _centred(canvas, after, top + tall + 20, _look.$2);
-    _centred(canvas, name, top + tall + 40 + after.optical,
-        const Color(0xFF9A3412), recapSpan(s, 1.5, 2));
+    // As the sun finishes rising.
+    _centred(canvas, name, said + 28, navy, recapSpan(s, 1.3, 1.7));
     final digits = '${card.total}'.padLeft(2, '0');
     final flip = Curves.easeInOut.transform(recapSpan(s, 0.3, 0.8));
     var x = _mid - (digits.length * (wide + space) - space) / 2;
@@ -1083,5 +1070,57 @@ class RecapItemCard {
       }
     }
     _cache.clear();
+  }
+}
+
+/// Where the string is tied, in the gloves' 1296 pixel art.
+Offset recapWrist(Offset middle, double side, bool left) =>
+    middle +
+    (left ? const Offset(372, 288) : const Offset(948, 384)) * (side / 1296) -
+    Offset(side / 2, side / 2);
+
+/// One glove of the pair without its string, the pair's art at [middle].
+void recapGlove(
+    Canvas canvas, ui.Image image, Offset middle, double side, bool left) {
+  final from = left
+      ? const Rect.fromLTRB(0, 288, 648, 1296)
+      : const Rect.fromLTRB(648, 384, 1296, 1296);
+  final k = image.width / 1296;
+  canvas.drawImageRect(
+      image,
+      Rect.fromLTRB(
+          from.left * k, from.top * k, from.right * k, from.bottom * k),
+      Rect.fromLTRB(from.left, from.top, from.right, from.bottom)
+          .topLeft
+          .scale(side / 1296, side / 1296)
+          .translate(middle.dx - side / 2, middle.dy - side / 2) &
+          from.size * (side / 1296),
+      Paint()
+        ..filterQuality = FilterQuality.none
+        ..isAntiAlias = false);
+}
+
+/// The gloves' string as one pixel line, a [cell] to a pixel.
+void recapCord(
+    Canvas canvas, Offset a, Offset control, Offset b, double cell) {
+  for (final (cells, colour) in const [
+    (4.0, Color(0xFF1C4E92)),
+    (2.0, Color(0xFF4EA7FF)),
+  ]) {
+    final paint = Paint()
+      ..color = colour
+      ..isAntiAlias = false;
+    for (var i = 0; i <= 80; i++) {
+      final p = i / 80;
+      final at = Offset.lerp(Offset.lerp(a, control, p),
+          Offset.lerp(control, b, p), p)!;
+      canvas.drawRect(
+          Rect.fromCenter(
+              center: Offset((at.dx / cell).round() * cell,
+                  (at.dy / cell).round() * cell),
+              width: cells * cell,
+              height: cells * cell),
+          paint);
+    }
   }
 }

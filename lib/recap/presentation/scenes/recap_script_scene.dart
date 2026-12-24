@@ -299,12 +299,12 @@ class RecapScriptScene extends RecapScene {
   @override
   void paint(Canvas canvas, RecapFrame frame) {
     _paintScene(canvas, frame);
-    if (spec.fromDark && frame.time < 0.9) {
+    if (spec.fromDark && frame.time < 0.4) {
       canvas.drawRect(
           Rect.fromLTWH(0, 0, RecapDimens.designWidth, frame.height),
           Paint()
             ..color = const Color(0xFF1B1733)
-                .withValues(alpha: 1 - recapSpan(frame.time, 0, 0.9)));
+                .withValues(alpha: 1 - recapSpan(frame.time, 0, 0.4)));
     }
   }
 

@@ -16,6 +16,7 @@ import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_tunnel.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
 /// The items on the clouds, in the order he climbs to them.
@@ -31,7 +32,7 @@ RecapCard _cardFor(RecapItem item, RecapDataEntity data) => switch (item) {
       RecapItem.whistle => RecapCard.side(RecapCardKind.whistle,
           lead: RecapStrings.cameToHour,
           total: data.tortyHours,
-          tail: RecapStrings.noticed),
+          tail: ''),
       RecapItem.gloves => RecapCard.side(RecapCardKind.gloves,
           lead: RecapStrings.youWon,
           total: data.matchesWon,
@@ -67,6 +68,17 @@ class RecapSideView {
           chapter: 3,
           waits: false);
     }
+    if (step < items.length && items[step] == RecapItem.whistle) {
+      // What he says of it comes from him, once the number has landed.
+      final at = _landAt(step, items[step]) + _react + 0.95;
+      _noticed = RecapDialog(
+          RecapCue(
+              const RecapBeat.talk(RecapStrings.noticed), at, double.infinity),
+          stage,
+          textScale,
+          chapter: 3,
+          waits: false);
+    }
     if (step < items.length) {
       _card = RecapItemCard(_cardFor(items[step], data), stage,
           // The dawn turns the clock's sky gold, so it is set in navy.
@@ -82,12 +94,13 @@ class RecapSideView {
   final RecapDataEntity data;
   final RecapStage stage;
   final List<RecapItem> items;
-  RecapDialog? _dialog;
+  RecapDialog? _dialog, _noticed;
   RecapItemCard? _card;
 
   String get label => [
         if (step == 0) RecapStrings.hiddenGems,
         if (step < items.length) _card!.card.label,
+        if (_noticed != null) RecapStrings.noticed,
       ].join(' ');
 
   static bool _boxed(RecapItem item) =>
@@ -101,16 +114,19 @@ class RecapSideView {
   static final double _door =
       max(4, _saidAt + recapTalkLength(RecapStrings.hiddenGems) + 1.2);
 
-  // After the door: the stone edge passes, the pink cloud comes, he hops on
-  // and it carries him up through the roof.
-  static const double _curtain = 1.1, _cloudIn = 1.8, _stops = 2.6;
-  static const double _boards = 3, _up = 4.9;
+  // At the door he walks in, the camera follows, and inside a rocky passage
+  // the pink cloud picks him up.
+  static const double _enter = 1.3, _push = 0.8;
+  static const double _cloudIn = 0.7, _stops = 1.6, _boards = 2.05, _up = 3.7;
+
+  /// When the dark of the doorway fills the screen.
+  static final double _through = _door + _enter + _push;
 
   /// The way in, before the first jump.
-  static final double _intro = _door + _up + 0.1;
+  static final double _intro = _through + _up + 0.1;
   static const double _react = 2.5;
   static const double _drop = 0.6;
-  static const double _down = 6.3;
+  static const double _down = 7;
 
   static double _from(int step) => step == 0 ? _intro : 0;
   static double _lookFor(int step) => step == 0 ? 0.3 : 0.9;
@@ -184,19 +200,12 @@ class RecapSideView {
   double _previous = 0;
   double _covered = 0;
 
-  /// Ground covered on foot.
-  double _walked(double t) {
-    if (step == 0) {
-      return 300 * _ease(t, 0, _door) +
-          260 * recapSpan(t, _door, _door + _stops);
-    }
-    if (step == items.length) return 70 * recapSpan(t, 4.5, 5.6);
-    return 0;
-  }
+  /// Ground covered on the path, which stops once the tunnel is in view.
+  double _walked(double t) => step == 0 ? 300 * _ease(t, 0, _door) : 0;
 
   void advance(double time, double leaveAt, double dt, RecapKeys keys) {
     final down = step == items.length;
-    final season = step == 0 && time < _door + _curtain
+    final season = step == 0 && time < _through
         ? RecapSeason.golden
         : down
             ? RecapSeason.blossom
@@ -211,6 +220,7 @@ class RecapSideView {
     _covered = covered;
     bool crossed(double at) => _previous < at && time >= at && at < leaveAt;
     _dialog?.sound(_previous, time, leaveAt, keys);
+    _noticed?.sound(_previous, time, leaveAt, keys);
     if (step < items.length) {
       final land = _landAt(step, items[step]);
       if (crossed(_from(step) + _lookFor(step))) keys.cue(RecapKey.up);
@@ -296,86 +306,83 @@ class RecapSideView {
     canvas.restore();
   }
 
-  Rect _doorway(double centre, double height) => Rect.fromLTWH(
-      centre - 166, RecapStage.feet(height) + 8 - 248, 331, 248);
+  // The way in: along the path, into the tunnel, through a passage and up.
 
-  static const Color _cave = Color(0xFF1B1733);
+  RecapPose _stride(double t) => RecapPose
+      .values[RecapPose.walk0.index + (t * 12).floor() % 8];
 
-  /// The stone side of the doorway, from top to bottom, its left face at [x].
-  void _stone(Canvas canvas, double x, double height) {
-    if (x > _w || x < -60) return;
-    final paint = Paint()..isAntiAlias = false;
-    canvas.drawRect(Rect.fromLTWH(x, 0, 56, height),
-        paint..color = const Color(0xFF3F3552));
-    for (var row = 0; row * 22 < height; row++) {
-      final shift = row.isEven ? 0.0 : 14.0;
-      for (var left = -shift; left < 56; left += 28) {
-        final from = max(0.0, left) + 2;
-        final to = min(56.0, left + 28) - 2;
-        if (to <= from) continue;
-        canvas.drawRect(
-            Rect.fromLTRB(x + from, row * 22 + 2, x + to, row * 22 + 20),
-            paint
-              ..color = (row + left ~/ 28).isEven
-                  ? const Color(0xFF8D819F)
-                  : const Color(0xFF75698A));
-      }
-    }
+  /// The doorway with him walking from [from] into it, [p] of the way, then
+  /// the camera following, [push] of the way. [scene] is what stands behind.
+  void _entering(Canvas canvas, double height,
+      {required double door,
+      required double from,
+      required double p,
+      required double push,
+      required double t,
+      required RecapPose standing,
+      required VoidCallback scene}) {
+    final feet = RecapStage.feet(height);
+    final centre = door + RecapTunnel.offset;
+    final x = from + (centre + 36 - from) * p;
+    final inside = recapSpan(x, centre - 36, centre + 34);
+    RecapTunnel.push(canvas, push, door, feet, height);
+    scene();
+    RecapTunnel.back(canvas, stage, door, feet);
+    RecapTunnel.shaded(canvas, inside, () {
+      canvas.save();
+      canvas.translate(x, feet);
+      canvas.scale(1 - 0.15 * inside);
+      canvas.translate(-x, -feet);
+      _torty(canvas, height, Offset(x, feet),
+          p > 0 && p < 1 ? _stride(t) : standing,
+          shadow: true);
+      canvas.restore();
+    });
+    RecapTunnel.front(canvas, stage, door, feet);
+    canvas.restore();
   }
-
-  // The way in: one shot, along the path, through the tunnel and up.
 
   void _wayIn(Canvas canvas, double t, double height, double breath,
       VoidCallback? behind) {
     const x = RecapDimens.tortyX;
     final feet = RecapStage.feet(height);
-    final since = t - _door;
-    final through = _ease(since, 0, _curtain);
-    final rise = _ease(since, _boards, _up);
-    final edge = _w + 4 - (_w + 68) * through;
-
-    if (since < _curtain) {
-      // The evening path, with the tunnel coming up it.
-      stage.paint(canvas, height, sunk: 1, behind: behind);
-      final door = x + 46 + 300 * (1 - _ease(t, 0, _door)) - _w * through;
-      stage.vector(canvas, 'tunnel_entrance', _doorway(door, height));
+    if (t < _through) {
+      // The tunnel comes up with the path, then neither moves again.
+      final door = 177 + 300 * (1 - _ease(t, 0, _door));
+      _entering(canvas, height,
+          door: door,
+          from: x,
+          p: recapSpan(t, _door, _door + _enter),
+          push: recapSpan(t, _door + _enter, _through),
+          t: t,
+          standing: t < _door ? _walk() : _stand(),
+          scene: () => stage.paint(canvas, height, sunk: 1, behind: behind));
+      return;
     }
 
+    final since = t - _through;
+    final rise = _ease(since, _boards, _up);
+    // The same sky and stars the climb starts under.
+    _fill(canvas, height, _skyAt(1));
+    _stars(canvas, height,
+        (1 - 1 / max(1, items.length) * 2.4).clamp(0.0, 1.0), 200);
     if (rise > 0) {
-      // Night above, the platforms coming down into view.
-      _fill(canvas, height, _skyAt(rise));
-      _stars(canvas, height,
-          (1 - rise / max(1, items.length) * 2.4).clamp(0.0, 1.0), rise * 200);
       canvas.save();
       canvas.translate(0, -(1 - rise) * height);
       _platforms(canvas, height, 1);
       canvas.restore();
     }
-
-    if (since > 0 && rise < 1) {
+    if (rise < 1) {
       canvas.save();
-      if (since < _curtain) {
-        canvas.clipRect(Rect.fromLTRB(edge + 28, 0, _w, height));
-      }
-      canvas.translate(0, rise * (height + 40));
-      // The opening in the roof scrolls in as he walks.
-      final travel = 260 * recapSpan(since, 0, _stops);
-      final hole = x + 260 - travel;
-      canvas.clipPath(
-          Path()
-            ..fillType = PathFillType.evenOdd
-            ..addRect(Rect.fromLTRB(0, -40, _w, height))
-            ..addRect(Rect.fromLTRB(hole - 72, -40, hole + 72, 140)),
-          doAntiAlias: false);
-      _inside(canvas, height, travel);
+      canvas.translate(0, rise * height * 0.6);
+      _passage(canvas, height, 150 * _ease(since, 0, 1.5));
       canvas.restore();
-      if (since < _curtain) _stone(canvas, edge, height);
     }
 
-    // The pink cloud floats in, stops at his feet and takes him up.
-    final arrives = Curves.easeOutCubic
-        .transform(recapSpan(since, _cloudIn, _stops));
-    final hop = recapSpan(since, _stops + 0.1, _boards);
+    // The pink cloud drifts in, stops at his feet and takes him up.
+    final arrives =
+        Curves.easeOutCubic.transform(recapSpan(since, _cloudIn, _stops));
+    final hop = recapSpan(since, _stops + 0.05, _boards);
     final lift = 12 * sin(pi * hop) + _jitter[1] * rise;
     if (arrives > 0) {
       _pinkCloud(canvas, x + (_w + 80 - x) * (1 - arrives),
@@ -385,33 +392,74 @@ class RecapSideView {
         canvas,
         height,
         Offset(x, feet - lift + _jitter[1] * rise * 2 - breath * rise),
-        since < _stops
-            ? _walk()
+        since < 1.5
+            ? _stride(since)
             : (since < _boards ? RecapPose.starstruck : RecapPose.happy),
         shadow: since < _stops);
+
+    // Eyes adjusting.
+    final adjusting = 1 - recapSpan(since, 0, 0.4);
+    if (adjusting > 0) {
+      canvas.drawRect(Rect.fromLTWH(0, 0, _w, height),
+          Paint()..color = RecapTunnel.dark.withValues(alpha: adjusting));
+    }
   }
 
-  /// The inside of the tunnel, [travel] units along it.
-  void _inside(Canvas canvas, double height, double travel) {
+  /// Uneven stone ground, low rock walls and a few old timbers, open to the
+  /// sky, [travel] units along.
+  void _passage(Canvas canvas, double height, double travel) {
     final feet = RecapStage.feet(height);
-    final image = stage.art.vector['tunnel_inside']!;
-    final k = image.width / 392;
-    final paint = Paint()..filterQuality = FilterQuality.none;
-    canvas.drawRect(Rect.fromLTWH(0, 0, _w, height), Paint()..color = _cave);
-    for (var x = -(travel % 392); x < _w; x += 392) {
-      // Roof at the top, floor under his feet.
-      canvas.drawImageRect(image, Rect.fromLTWH(0, 0, 392 * k, 140 * k),
-          Rect.fromLTWH(x, 0, 393, 140), paint);
-      canvas.drawImageRect(
-          image,
-          Rect.fromLTWH(0, 772 * k, 392 * k, 72 * k),
-          Rect.fromLTWH(x, feet, 393, height - feet),
-          paint);
+    final paint = Paint()..isAntiAlias = false;
+    void block(Rect rect, Color colour) =>
+        canvas.drawRect(rect, paint..color = colour);
+    const wide = 26.0;
+    final first = (travel / wide).floor();
+    // The wall, never above 35% of the screen.
+    for (var i = first; i * wide - travel < _w; i++) {
+      final x = i * wide - travel;
+      final top = height * 0.66 + ((i * 37 + i * i * 11) % 7) * 6.0;
+      block(Rect.fromLTRB(x, top, x + wide + 1, feet),
+          const Color(0xFF3F3552));
+      for (var y = top + 3; y < feet - 4; y += 22) {
+        final row = ((y - top) / 22).round();
+        block(
+            Rect.fromLTWH(x + 2 + (row.isEven ? 0 : 4), y, wide - 6, 17),
+            (i + row) % 3 == 0
+                ? const Color(0xFF75698A)
+                : const Color(0xFF5B4F73));
+      }
+      block(Rect.fromLTWH(x + 4, top - 4, wide - 12, 6),
+          const Color(0xFF8D819F));
     }
-    // Two lanterns to walk past.
-    for (final at in const [230.0, 430.0]) {
-      stage.vector(canvas, 'lantern',
-          Rect.fromLTWH(at - travel - 44, feet - 250, 88, 96));
+    // Two posts and their beam, a lantern hanging at each end.
+    final beam = max(height * 0.66, feet - 176);
+    final left = 96 - travel + 60, right = 270 - travel + 60;
+    const wood = Color(0xFF6B4527), grain = Color(0xFF8A5C36);
+    for (final x in [left, right]) {
+      block(Rect.fromLTRB(x - 6, beam, x + 6, feet), wood);
+      block(Rect.fromLTRB(x - 3, beam, x, feet), grain);
+    }
+    block(Rect.fromLTRB(left - 22, beam, right + 22, beam + 11), wood);
+    block(Rect.fromLTRB(left - 22, beam, right + 22, beam + 3), grain);
+    for (final x in [left + 30, right - 30]) {
+      block(Rect.fromLTWH(x - 1, beam + 11, 2, 8), RecapTunnel.dark);
+      stage.vector(
+          canvas, 'lantern', Rect.fromLTWH(x - 17, beam + 17, 34, 37));
+    }
+    // The ground under his feet.
+    block(Rect.fromLTRB(0, feet, _w, height), const Color(0xFF4A3F62));
+    for (var i = first; i * wide - travel < _w; i++) {
+      final x = i * wide - travel;
+      block(Rect.fromLTWH(x + 1, feet - ((i % 3) * 2), wide - 3, 9),
+          const Color(0xFF8D819F));
+      for (var row = 0; row < 4; row++) {
+        block(
+            Rect.fromLTWH(x + (row.isEven ? 3 : 15), feet + 14 + row * 20,
+                wide - 8, 12),
+            (i + row).isEven
+                ? const Color(0xFF5B4F73)
+                : const Color(0xFF3F3552));
+      }
     }
   }
 
@@ -514,6 +562,9 @@ class RecapSideView {
         fallen: t - leaveAt,
         from: Offset(end.dx + face * 26, end.dy - 58),
         shell: _shell(height, end));
+    _noticed?.paint(canvas, t, height, leaveAt,
+        head: end.dx,
+        foot: end.dy - RecapDimens.torty.height - RecapDimens.dialogGap);
   }
 
   Offset _shell(double height, Offset feet) => Offset(
@@ -531,16 +582,6 @@ class RecapSideView {
     if (flip) canvas.scale(-1, 1);
     stage.image(canvas, stage.art.items[item]!,
         Rect.fromCenter(center: Offset.zero, width: side, height: side), alpha);
-    canvas.restore();
-  }
-
-  /// One half of the pair of gloves, its middle at [centre].
-  void _glove(Canvas canvas, Offset centre, double side, bool left) {
-    final shift = (left ? 1 : -1) * side / 4;
-    canvas.save();
-    canvas.clipRect(Rect.fromCenter(
-        center: centre, width: side / 2, height: side));
-    _image(canvas, RecapItem.gloves, centre + Offset(shift, 0), side);
     canvas.restore();
   }
 
@@ -675,13 +716,23 @@ class RecapSideView {
       case RecapItem.gloves:
         if (since >= 0.2) {
           // The left one on his left hand, the right on his right, jabbing.
+          const side = 56.0;
+          final wrists = <Offset>[];
           for (final left in const [true, false]) {
             final jab = since < 1.6
                 ? max(0.0, sin(since * 11 + (left ? 0 : pi))) * 16
                 : 0.0;
-            _glove(canvas,
-                feet + Offset((left ? -38 : 38) + jab, -52 - jab * 0.3), 56,
-                left);
+            final middle = feet +
+                Offset((left ? -38 : 38) + jab, -52 - jab * 0.3) +
+                Offset(left ? side / 4 : -side / 4, 0);
+            recapGlove(canvas, stage.art.items[RecapItem.gloves]!, middle,
+                side, left);
+            wrists.add(recapWrist(middle, side, left));
+          }
+          // Over each shoulder, and away behind his neck.
+          for (final (i, way) in const [(0, -1.0), (1, 1.0)]) {
+            recapCord(canvas, wrists[i], feet + Offset(34 * way, -82),
+                feet + Offset(13 * way, -64), side / 54);
           }
           return;
         }
@@ -791,49 +842,65 @@ class RecapSideView {
 
     final face = _xOf(count) > _w / 2 ? -1.0 : 1.0;
     final perch = _at(count, count.toDouble(), height);
-    // Where the pink cloud waits, and sets him down.
-    final landing = perch.dx + face * 90;
-    // Spring land comes up to meet him.
+    // Where the pink cloud picks him up, and where it sets him down.
+    final meet = perch.dx + face * 90;
+    const landing = _w * 0.27;
+    final ride = meet + (landing - meet) * p;
+    // Spring land comes up to meet him, the tunnel already standing on it.
     final rise = (1 - _ease(t, 2, 4.1)) * (height - feet + 340);
-    final door = landing + 110;
-    canvas.save();
-    canvas.translate(0, rise);
-    for (final (at, size) in const [(40.0, 1.0), (330.0, 0.8)]) {
-      _tree(canvas, at, feet - 30, size);
+    const door = _w * 0.7 - RecapTunnel.offset;
+
+    void land() {
+      canvas.save();
+      canvas.translate(0, rise);
+      for (final (at, size) in const [(40.0, 1.0), (330.0, 0.8)]) {
+        _tree(canvas, at, feet - 30, size);
+      }
+      stage.land(canvas, height);
+      canvas.restore();
     }
-    stage.land(canvas, height);
-    stage.vector(canvas, 'tunnel_entrance', _doorway(door + 40, height));
-    canvas.restore();
 
     final comes = Curves.easeOutCubic.transform(recapSpan(t, 0, 0.7));
-    final hop = recapSpan(t, 0.7, 1.1);
-    final off = recapSpan(t, 4.1, 4.5);
     final cloudY = feet + (perch.dy - feet) * (1 - p);
-    _pinkCloud(
+    void cloud() => _pinkCloud(
         canvas,
-        landing - 260 * _ease(t, 4.5, 5.6),
+        ride - 260 * _ease(t, 4.5, 5.8),
         cloudY - 2 + (height - cloudY + 40) * (1 - comes));
 
-    final walk = _ease(t, 4.5, 5.6);
+    if (t >= 4.5) {
+      _entering(canvas, height,
+          door: door,
+          from: landing,
+          p: recapSpan(t, 4.5, 6.2),
+          push: recapSpan(t, 6.2, 7),
+          t: t,
+          standing: RecapPose.happy,
+          scene: () {
+            _fill(canvas, height, lower);
+            land();
+            cloud();
+          });
+      return;
+    }
+
+    land();
+    canvas.save();
+    canvas.translate(0, rise);
+    RecapTunnel.back(canvas, stage, door, feet);
+    canvas.restore();
+    cloud();
+    final hop = recapSpan(t, 0.7, 1.1);
+    final off = recapSpan(t, 4.1, 4.5);
     final at = t < 1.1
-        ? Offset(perch.dx + (landing - perch.dx) * hop,
+        ? Offset(perch.dx + (meet - perch.dx) * hop,
             perch.dy - 30 * sin(pi * hop))
-        : Offset(landing + 90 * walk, cloudY - 14 * sin(pi * off));
+        : Offset(ride, cloudY - 14 * sin(pi * off));
     _torty(
         canvas,
         height,
         at - Offset(0, t < 4.1 ? breath : 0),
-        t >= 4.5 ? _walk() : (hop > 0 && hop < 1 ? RecapPose.laugh : RecapPose.happy),
-        flip: t < 1.1 && face < 0,
-        shadow: t > 4.5);
-
-    // The same stone edge as the way in, and the dark behind it.
-    final edge = _w + 4 - (_w + 68) * _ease(t, 5.1, 6.2);
-    if (t > 5.1) {
-      canvas.drawRect(Rect.fromLTRB(max(0, edge + 28), 0, _w, height),
-          Paint()..color = _cave);
-      _stone(canvas, edge, height);
-    }
+        hop > 0 && hop < 1 ? RecapPose.laugh : RecapPose.happy,
+        flip: t < 1.1 && face < 0);
   }
 
   /// A blossom tree in lilac.
@@ -855,6 +922,7 @@ class RecapSideView {
 
   void dispose() {
     _dialog?.dispose();
+    _noticed?.dispose();
     _card?.dispose();
   }
 }
