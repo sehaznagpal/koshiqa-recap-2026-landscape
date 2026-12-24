@@ -34,7 +34,7 @@ class RecapStatView {
   double? _exit(double time, double leaveAt) {
     if (time < cue.at || cue.at >= leaveAt) return null;
     final since = time - (cue.until < leaveAt ? cue.until : leaveAt);
-    return since >= RecapLayout.leave ? null : since;
+    return since >= _layout.leaves ? null : since;
   }
 
   /// Read against the sky it is on, or one that suits the ink the caller

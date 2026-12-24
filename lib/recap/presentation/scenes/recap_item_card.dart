@@ -262,7 +262,7 @@ class RecapItemCard {
         _Role.hero => _type.displayAt(size),
         _Role.punch => _type.bodyAt(RecapLayout.support),
         _Role.support => _type.subAt(RecapLayout.support),
-        _Role.closing => RecapType.aside().copyWith(fontSize: 18),
+        _Role.closing => _type.aside,
       };
 
   List<RecapInkLine> _lines(String value, _Role role, double size) =>

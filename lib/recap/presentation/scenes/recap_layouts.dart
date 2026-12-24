@@ -124,6 +124,18 @@ abstract class RecapTextLayout {
       _cache['$text|${style.fontSize}|${style.fontFamily}|${style.fontWeight}|$maxWidth'] ??=
           RecapInkLine.wrap(text, style, maxWidth: maxWidth);
 
+  /// [text] on one line, shrunk if it must be.
+  RecapInkLine _line(String text, TextStyle style, [double? maxWidth]) =>
+      (_cache['one|$text|${style.fontSize}|${style.fontFamily}|'
+          '${style.fontWeight}|$maxWidth'] ??= [
+        RecapInkLine(text, style,
+            maxWidth: maxWidth ?? RecapTextLayout._wide)
+      ])
+          .first;
+
+  /// How long it takes to go once tapped.
+  double get leaves => stat.tight ? RecapLayout.exit : RecapLayout.leave;
+
   List<RecapInkLine> _upper(String text) =>
       _lines(text.toUpperCase(), _kicker);
 
@@ -190,12 +202,13 @@ abstract class RecapTextLayout {
 
   /// A phrase on a block: it rises, then the block passes and turns its ink.
   void _block(Canvas canvas, RecapInkLine line, Rect block, double t,
-      double at, double exit, Color before, Color fill) {
+      double at, double exit, Color before, Color fill,
+      {double pad = 6}) {
     final sweep =
         Curves.easeInOut.transform(recapSpan(t, at + 0.35, at + 0.85));
     recapRise(canvas, block, t - at, exit, () {
       final edge = block.left + block.width * sweep;
-      final base = block.top + 6 + line.ascent;
+      final base = block.top + pad + line.ascent;
       canvas.save();
       canvas.clipRect(
           Rect.fromLTRB(edge, block.top - 8, _screen, block.bottom + 8));
@@ -360,7 +373,7 @@ class _Highlight extends RecapTextLayout {
   @override
   void paint(
       Canvas canvas, double t, double height, double exit, RecapInks ink) {
-    if (stat.list.isNotEmpty) return _footnoted(canvas, t, height, exit, ink);
+    if (stat.tight) return _group(canvas, t, height, exit, ink);
     const left = RecapTextLayout._left;
     const gap = RecapTextLayout._gap;
     final lead = _upper(stat.lead);
@@ -418,67 +431,72 @@ class _Highlight extends RecapTextLayout {
     }
   }
 
-  /// One hero on its block, and a small footnote stepping down from it.
-  void _footnoted(
+  /// A small tight group: a line, its number on a block and one line under.
+  void _group(
       Canvas canvas, double t, double height, double exit, RecapInks ink) {
-    const left = RecapTextLayout._left;
     const screen = RecapTextLayout._screen;
-    final lead = _lines(stat.lead, _statement);
-    final key = _lines(stat.big!, type.displayAt(RecapLayout.longNumber),
-            RecapTextLayout._wide - 20)
-        .first;
-    final small = type
-        .bodyAt(RecapLayout.label)
-        .copyWith(letterSpacing: RecapLayout.label * 0.08);
-    final items = [
-      for (final item in stat.list) _lines(item.toUpperCase(), small).first
-    ];
-    final leadTall =
-        lead.fold(-18.0, (double h, l) => h + l.optical + 18);
-    final blockTall = key.ascent + key.descent + 12;
-    final itemsTall =
-        items.fold(-10.0, (double h, l) => h + l.optical + 10);
-    var y = _topFor(height, leadTall + 18 + blockTall + 32 + itemsTall);
+    const between = 14.0, side = 10.0, edge = 8.0;
+    final lead = _line(stat.lead, _statement);
+    final key = _line(stat.big!, _statement, RecapTextLayout._wide - side * 2);
+    final under = _line(stat.closing!, type.bodyAt(16));
+    final blockWide = key.width + side * 2;
+    final blockTall = key.ascent + key.descent + edge * 2;
+    final left =
+        (screen - max(blockWide, max(lead.width, under.width))) / 2;
+    final top = _topFor(height,
+        lead.optical + between + blockTall + between + under.optical);
+    final block = Rect.fromLTWH(
+        left, top + lead.optical + between, blockWide, blockTall);
+    final base = block.bottom + between + under.optical;
+    final out = max(0.0, exit);
 
-    for (var i = 0; i < lead.length; i++) {
-      RecapRow([lead[i]], at: stat.leadAt, optical: true)
-          .paint(canvas, t, y, ink.lead, left: left, exit: exit);
-      y += lead[i].optical + 18;
+    if (out <= 0) {
+      RecapRow([lead], at: stat.leadAt, optical: true)
+          .paint(canvas, t, top, ink.lead, left: left);
+      _block(canvas, key, block, t, stat.numberAt, -1, ink.lead, ink.hero,
+          pad: edge);
+    } else {
+      lead.paint(canvas, left, top + lead.optical, ink.lead,
+          1 - recapSpan(out, 0, 0.4));
+      // Squeezed to a thin line, which then shoots off the way he walks.
+      final squeeze = Curves.easeInOut.transform(recapSpan(out, 0, 0.25));
+      final shoot = Curves.easeInCubic
+          .transform(recapSpan(out, 0.25, RecapLayout.exit));
+      final tall = 1 - (1 - 3 / blockTall) * squeeze;
+      canvas.save();
+      canvas.translate(
+          (screen - left) * shoot, block.center.dy * (1 - tall));
+      canvas.scale(1, tall);
+      canvas.drawRect(block, Paint()..color = ink.hero);
+      key.paint(canvas, left + side, block.top + edge + key.ascent,
+          RecapInks.on(ink.hero), 1 - squeeze);
+      canvas.restore();
     }
-    _block(canvas, key, Rect.fromLTWH(left, y, key.width + 20, blockTall), t,
-        stat.numberAt, exit, ink.lead, ink.hero);
-    y += blockTall + 32;
 
-    for (var i = 0; i < items.length; i++) {
-      final line = items[i];
-      // The last has no number.
-      final numbered = i < items.length - 1;
-      final indent = numbered ? 22.0 : 0.0;
+    // Word by word from the left; on the way out the wind takes them, the
+    // last one first.
+    final whole = TextPainter(
+        text: TextSpan(text: under.text, style: under.style),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    final words = under.text.split(' ');
+    var at = 0;
+    for (var i = 0; i < words.length; i++) {
       final x =
-          min(screen * 0.4 + i * 22, screen - left - line.width - indent);
-      final top = y;
-      recapRise(
+          whole.getOffsetForCaret(TextPosition(offset: at), Rect.zero).dx;
+      at += words[i].length + 1;
+      final into = Curves.easeOutCubic.transform(recapSpan(
+          t, stat.closingAt + i * 0.15, stat.closingAt + i * 0.15 + 0.3));
+      final from = (words.length - 1 - i) * 0.05;
+      final gone = Curves.easeIn.transform(recapSpan(out, from, from + 0.35));
+      _line(words[i], under.style).paint(
           canvas,
-          Rect.fromLTWH(x, top - 4, line.width + indent, line.optical + 8),
-          t - stat.closingAt - i * 0.35,
-          exit, () {
-        if (numbered) {
-          final centre = Offset(x + 8, top + line.optical / 2);
-          canvas.drawCircle(
-              centre,
-              8,
-              Paint()
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 1
-                ..color = ink.lead);
-          final digit = _lines('${i + 1}', type.bodyAt(9)).first;
-          digit.paint(canvas, centre.dx - digit.width / 2,
-              centre.dy + digit.optical / 2, ink.lead);
-        }
-        line.paint(canvas, x + indent, top + line.optical, ink.lead);
-      });
-      y += line.optical + 10;
+          left + x - 6 * (1 - into) + 180 * gone,
+          base - 10 * gone * (i.isEven ? 1 : 0.4),
+          ink.lead,
+          into * (1 - gone));
     }
+    whole.dispose();
   }
 
   /// The medals, swinging in from their ribbons.
@@ -595,14 +613,13 @@ class _Lockup extends RecapTextLayout {
     }
   }
 
-  RecapInkLine? _asideLine;
-
   /// One close group on a shared left edge, centred on screen, with a sticker
-  /// on the question's corner and a quiet aside under the number.
+  /// on the question's corner and the last line opening out of its brackets.
   void _tight(
       Canvas canvas, double t, double height, double exit, RecapInks ink) {
-    const beside = 10.0, pillTall = 30.0, tilt = 0.1;
+    const beside = 10.0, pillTall = 30.0, tilt = 0.1, inside = 4.0;
     const screen = RecapTextLayout._screen;
+    const crimson = Color(0xFFA3123A);
     final lead = _lines(stat.lead, _statement).first;
     final unit = _lines(stat.unit!, _statement).first;
     final pill =
@@ -610,27 +627,39 @@ class _Lockup extends RecapTextLayout {
     final pillWide = pill.width + 28;
     final row = _number.width + beside + unit.width;
     final left = (screen - max(lead.width, row)) / 2;
-    final right = left + row;
-    final aside = _asideLine ??= RecapInkLine(
-        '(${stat.closing})', RecapType.aside(),
-        maxWidth: right - RecapTextLayout._left);
+    final bracket = type.aside.copyWith(
+        fontSize: 20,
+        fontWeight: FontWeight.w500,
+        fontVariations: const [FontVariation('wght', 500)]);
+    final open = _line('(', bracket);
+    final shut = _line(')', bracket);
+    final words = _line(stat.closing!, type.aside,
+        screen - left - RecapTextLayout._left - open.width - shut.width - 8);
     // How far the sticker stands above the question.
-    final over = pillTall + pillWide * tilt - 5;
+    final over = pillTall + pillWide * tilt - 1;
     var y = _topFor(
             height,
             over +
                 lead.optical +
                 18 +
                 _number.optical +
-                28 +
-                aside.optical) +
+                16 +
+                words.optical) +
         over;
 
-    RecapRow([lead], at: stat.leadAt, optical: true)
-        .paint(canvas, t, y, ink.lead, left: left, exit: exit);
+    // On the way out: the words are swallowed and the number drains to its
+    // outline, then all of it fades.
+    final out = max(0.0, exit);
+    final gone = 1 - recapSpan(out, 0.35, RecapLayout.exit);
 
-    // Slapped on last, only its low corner over the top of the question mark.
-    final gone = 1 - recapSpan(exit, 0, RecapLayout.leave);
+    if (out <= 0) {
+      RecapRow([lead], at: stat.leadAt, optical: true)
+          .paint(canvas, t, y, ink.lead, left: left);
+    } else {
+      lead.paint(canvas, left, y + lead.optical, ink.lead, gone);
+    }
+
+    // Slapped on last, its low corner just over the top of the question mark.
     final since = t - stat.leadAt - 0.6;
     if (since > 0) {
       final alpha = recapSpan(since, 0, 0.08) * gone;
@@ -641,7 +670,7 @@ class _Lockup extends RecapTextLayout {
           screen - RecapTextLayout._left - pillWide + 8);
       final area = Rect.fromLTWH(-8, -pillTall, pillWide, pillTall);
       canvas.save();
-      canvas.translate(x, y + 5);
+      canvas.translate(x, y + 1);
       canvas.rotate(-tilt);
       canvas.translate(area.center.dx, area.center.dy);
       canvas.scale(slap);
@@ -656,13 +685,42 @@ class _Lockup extends RecapTextLayout {
     y += lead.optical + 18;
 
     final base = y + _number.optical;
-    _paintNumber(canvas, t, base - _number.ascent, exit, ink.hero, left);
-    RecapRow([unit], at: stat.numberAt + 0.5, optical: true).paint(
-        canvas, t, base - unit.optical, ink.lead,
-        left: left + _number.width + beside, exit: exit);
+    final unitLeft = left + _number.width + beside;
+    if (out <= 0) {
+      _paintNumber(canvas, t, base - _number.ascent, -1, ink.hero, left);
+      RecapRow([unit], at: stat.numberAt + 0.5, optical: true).paint(
+          canvas, t, base - unit.optical, ink.lead,
+          left: unitLeft);
+    } else {
+      final drained = Curves.easeInOut.transform(recapSpan(out, 0, 0.35));
+      final to = Offset(left, base - _number.baseline);
+      _outline.paint(canvas, to, ink.hero, gone);
+      canvas.save();
+      canvas.clipRect(Rect.fromLTRB(
+          drained <= 0 ? left - 10 : left + _number.width * drained,
+          base - _number.ascent - 10,
+          left + _number.width + 10,
+          base + _number.descent + 10));
+      _number.image.paint(canvas, to, ink.hero, gone);
+      canvas.restore();
+      unit.paint(canvas, unitLeft, base, ink.lead, gone);
+    }
 
-    aside.paint(canvas, right - aside.width, base + 28 + aside.optical,
-        ink.lead, recapSpan(t, stat.closingAt, stat.closingAt + 0.9) * gone);
+    // "( )", then the right bracket slides off and the words are uncovered.
+    if (t < stat.closingAt) return;
+    final shown = recapSpan(t, stat.closingAt, stat.closingAt + 0.2) * gone;
+    final apart = Curves.easeInOutCubic.transform(
+            recapSpan(t, stat.closingAt + 0.2, stat.closingAt + 0.9)) *
+        (1 - Curves.easeInOutCubic.transform(recapSpan(out, 0, 0.35)));
+    final line = base + 16 + words.optical;
+    final from = left + open.width + inside;
+    final to = from + (words.width + inside) * apart;
+    open.paint(canvas, left, line, crimson, shown);
+    shut.paint(canvas, to, line, crimson, shown);
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(from - 2, line - 40, to, line + 16));
+    words.paint(canvas, from, line, ink.lead, shown);
+    canvas.restore();
   }
 
   void _paintNumber(Canvas canvas, double t, double top, double exit,
@@ -702,7 +760,6 @@ class _Lockup extends RecapTextLayout {
   void dispose() {
     _number.dispose();
     _outline.dispose();
-    _asideLine?.dispose();
     super.dispose();
   }
 }
@@ -843,24 +900,18 @@ class _Contest extends RecapTextLayout {
   static const Color _crimson = Color(0xFFA3123A);
   static const double _mid = RecapLayout.screen / 2;
   static const double _near = 18, _far = RecapLayout.punch;
-  static const double _hero = 56, _medal = 56, _medalHigh = _medal * 54 / 40;
+  static const double _hero = RecapLayout.statement, _medal = 56, _medalHigh = _medal * 54 / 40;
 
   late final List<RecapTextImage> _labels;
 
   Color get _accent => stat.accent ? _crimson : _navy;
-
-  RecapInkLine _line(String text, TextStyle style) =>
-      (_cache['one|$text|${style.fontSize}|${style.fontFamily}'] ??= [
-        RecapInkLine(text, style, maxWidth: RecapTextLayout._wide)
-      ])
-          .first;
 
   RecapInkLine get _support =>
       _line(stat.lead, type.subAt(RecapLayout.support * scale));
 
   /// The closing line, on one line unless that takes it under 14.
   List<RecapInkLine> get _aside {
-    final style = RecapType.aside();
+    final style = type.aside;
     final one = _line(stat.closing!, style);
     return one.style.fontSize! >= 14
         ? [one]

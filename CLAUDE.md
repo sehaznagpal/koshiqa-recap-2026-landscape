@@ -13,8 +13,14 @@ Apply these to every chapter. They live in the shared widgets:
 - Text must never lose words. Check every line of the string is drawn when
   wrapping (split with `RecapInkLine.split`, never `getLineBoundary`).
 - A finished line must make sense with everything still on screen beside it.
-- Lead, hero and punchline always differ by size, colour and treatment. Never
-  one ink for a whole screen, except in Contests (see below).
+- Lead, hero and punchline, where there are these, differ by size, colour and
+  treatment. Never one ink for a whole screen, except in Contests (see below).
+- A screen doesn't need a punchline. Fewer words are better than an extra line.
+- Supporting text sits close to its group and shares its edge.
+- Words are never larger than 32. Only bare numbers use 56 or 70.
+- No italics, numbered lists or stair-stepped text.
+- When the entry is simple, the exit can be the interesting part. Exits take
+  0.6s at most.
 - No two stat screens in a row share a layout.
 - Never show the same idea twice, such as a sun beside a number acting as the
   sun.
@@ -56,7 +62,7 @@ Apply these to every chapter. They live in the shared widgets:
 - No blocks, strips, side bars or underlines on text in this chapter.
 - Items are shown doing what they do: a rocket launches, a yo-yo is played
   with.
-- Closing lines use `RecapType.aside` and stay on one line whenever they fit at
+- Closing lines use `RecapType.aside` (upright body face, 18) and stay on one line whenever they fit at
   14 or larger.
 
 ### Stickers

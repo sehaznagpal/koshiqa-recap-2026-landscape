@@ -56,12 +56,8 @@ class RecapType {
         color: RecapColors.opaque,
       );
 
-  static const _Face _aside = _Face('RType_Newsreader', 21, -1, 120,
-      weight: 300, italic: true);
-
-  /// A quiet aside, the same in every chapter.
-  static TextStyle aside() =>
-      _style(_aside, _aside.size * unit, _aside.weight);
+  /// A supporting line: the chapter's body face, upright and regular.
+  TextStyle get aside => _style(_body, RecapLayout.support * unit, 400);
 
   TextStyle get sub => _style(_sub, _sub.size * unit, _sub.weight);
   /// The pixel % beside a chapter 2 number.
@@ -169,4 +165,7 @@ abstract final class RecapLayout {
   static const double gap = 12, punch = 32;
   static const double kicker = 15, punchline = 22;
   static const double rise = 0.5, leave = 0.3, stagger = 0.12;
+
+  /// The longest an exit may take.
+  static const double exit = 0.6;
 }

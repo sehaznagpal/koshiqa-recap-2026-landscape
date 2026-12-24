@@ -55,7 +55,6 @@ class RecapStat {
       this.unit,
       this.closing,
       this.pill,
-      this.list = const [],
       this.laterLead,
       this.laterClosing,
       this.suffix = '',
@@ -86,8 +85,7 @@ class RecapStat {
   /// A small detail in a tilted pill.
   final String? pill;
 
-  /// Lines that build up and stay, in place of [closing] on screen.
-  final List<String> list;
+
 
   /// At [swapAt] these take over, and the number climbs from [from].
   final String? laterLead, laterClosing;
@@ -111,7 +109,7 @@ class RecapStat {
   /// that grows from its baseline.
   final bool mirror, small, grows;
 
-  /// A lockup kept as one left aligned group, its punchline on one line.
+  /// Kept as one small group on a shared left edge, with its own exit.
   final bool tight;
 
   /// Whether crimson may be used: not on Hyderabad's sky.
@@ -463,14 +461,14 @@ List<RecapScreenSpec> _totals(
         RecapStat(RecapStrings.daysLead,
             layout: RecapStatLayout.highlight,
             big: RecapStrings.days(number.format(data.activeDays)),
-            list: RecapStrings.daysList,
+            tight: true,
             closing: RecapStrings.daysAll,
             numberAt: 0.6,
-            closingAt: 1.8),
+            closingAt: 1.6),
         0,
         null,
       ),
-    ], RecapStrings.daysList.last, 2.85, seasons: winter),
+    ], RecapStrings.daysAll, 2.35, seasons: winter),
     // 4. Biggest day: the one change of season, with the trophy ahead
     if (best != null)
       _stat([
@@ -484,11 +482,11 @@ List<RecapScreenSpec> _totals(
               closing: RecapStrings.bestAside,
               leadAt: 0.3,
               numberAt: 1.4,
-              closingAt: 3.6),
+              closingAt: 3.2),
           0,
           null,
         ),
-      ], RecapStrings.bestAside, 3.6,
+      ], RecapStrings.bestAside, 3.2,
           seasons: dated,
           blend: RecapTimings.seasonTurn,
           walking: false,
