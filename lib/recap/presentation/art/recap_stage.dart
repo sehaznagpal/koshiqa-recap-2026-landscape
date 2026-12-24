@@ -11,17 +11,11 @@ import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_depth_scene.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
-/// Where a season's art sits, from its Figma scene.
+/// The clouds and weather of a season.
 class _Season {
-  const _Season(this.name, this.surface, this.props, this.clouds, this.fall);
+  const _Season(this.name, this.clouds, this.fall);
 
   final String name;
-
-  /// How far the land image reaches above Torty's feet.
-  final double surface;
-
-  /// (art, size, starting x, how far its base sits below the land top).
-  final List<(String, Size, double, double)> props;
 
   /// (art, size, starting x, y), high enough to stay clear of the text.
   final List<(String, Size, double, double)> clouds;
@@ -29,41 +23,20 @@ class _Season {
 }
 
 const Map<RecapSeason, _Season> _seasons = {
-  RecapSeason.openSky: _Season('open', 20, [
-    ('open_ground', Size(20, 28), 290, 24),
-  ], [
+  RecapSeason.openSky: _Season('open', [
     ('open_cloud', Size(96, 33), 30, 58),
     ('open_cloud', Size(72, 25), 230, 96),
   ], 0),
-  RecapSeason.spring: _Season('spring', 20, [
-    ('spring_ground', Size(20, 28), 180, 20),
-  ], [], RecapTimings.petalFall),
-  RecapSeason.monsoon: _Season('monsoon', 20, [
-    ('monsoon_ground', Size(96, 16), 250, 36),
-  ], [
+  RecapSeason.spring: _Season('spring', [], RecapTimings.petalFall),
+  RecapSeason.monsoon: _Season('monsoon', [
     ('monsoon_cloud', Size(96, 33), 10, 56),
     ('monsoon_cloud2', Size(99, 39), 220, 70),
   ], RecapTimings.rainFall),
-  RecapSeason.autumn: _Season('autumn', 28, [
-    ('autumn_tree', Size(96, 122), 250, 24),
-    ('autumn_ground', Size(88, 24), 40, 24),
-  ], [
+  RecapSeason.autumn: _Season('autumn', [
     ('autumn_cloud', Size(44, 16), 270, 66),
   ], RecapTimings.leafFall),
-  RecapSeason.winter: _Season('winter', 20, [
-    ('winter_ground', Size(44, 20), 230, 32),
-  ], [], RecapTimings.snowFall),
-  RecapSeason.golden: _golden,
-  RecapSeason.amber: _golden,
-  RecapSeason.rose: _golden,
-  RecapSeason.plum: _golden,
-  RecapSeason.dusk: _night,
-  RecapSeason.midnight: _night,
+  RecapSeason.winter: _Season('winter', [], RecapTimings.snowFall),
 };
-
-const _Season _night = _Season('night', 28, [], [], 0);
-
-const _Season _golden = _Season('golden', 20, [], [], 0);
 
 /// The sky, the land, the weather and Torty. Text is never drawn here.
 class RecapStage {
@@ -96,6 +69,13 @@ class RecapStage {
 
   void vector(Canvas canvas, String name, Rect to, [double alpha = 1]) =>
       image(canvas, art.vector[name]!, to, alpha);
+
+  /// A piece of art as one flat shape.
+  void tinted(Canvas canvas, String name, Rect to, Color tint) {
+    _pixel.colorFilter = ColorFilter.mode(tint, BlendMode.srcIn);
+    vector(canvas, name, to);
+    _pixel.colorFilter = null;
+  }
 
   /// [landDrop] sinks the land out of view.
   void paint(Canvas canvas, double height, {double landDrop = 0}) {
@@ -156,42 +136,7 @@ class RecapStage {
 
     _depth(canvas, height, landDrop);
 
-    // Lands without depth layers yet keep their flat strip.
-    if (_deep.contains(world.land)) return;
-    // The earlier land stays solid underneath while the next fades over it.
-    final layers = [
-      for (final season in _seasons.keys)
-        if (world.share(season) > 0 && season != world.season) season,
-      if (_seasons.containsKey(world.season)) world.season,
-    ];
-    for (final season in layers) {
-      final look = _seasons[season]!;
-      final alpha = season == world.season ? world.eased : 1.0;
-      final land = art.vector['${look.name}_land']!;
-      final size = Size(land.width / 3, land.height / 3);
-      final top = feetY - look.surface + landDrop;
-      for (var x = -(world.scroll % size.width); x < _w; x += size.width) {
-        image(canvas, land,
-            Rect.fromLTWH(x, top, size.width + 0.5, size.height), alpha);
-      }
-      for (final (name, size, x, base) in look.props) {
-        final left = world.loop(x, size.width);
-        // A tree is gone before it can reach Torty's path.
-        final path = RecapDimens.tortyLeft + RecapDimens.torty.width + 8;
-        final clear = size.height > 60
-            ? ((left - path) / 40).clamp(0.0, 1.0)
-            : 1.0;
-        vector(canvas, name, Offset(left, top + base - size.height) & size,
-            world.share(season) * clear);
-      }
-    }
   }
-
-  static const Set<RecapLandSet> _deep = {
-    RecapLandSet.open,
-    RecapLandSet.hyd,
-    RecapLandSet.hood,
-  };
 
   /// The layers of the land underfoot, crossfading as one gives way.
   void _depth(Canvas canvas, double height, double landDrop) {
@@ -200,9 +145,9 @@ class RecapStage {
     final theme = world.theme;
     // The land arriving is drawn over the one leaving, which stays solid.
     final lands = [
-      for (final land in _deep)
+      for (final land in RecapLandSet.values)
         if (land != world.land && world.landShare(land) > 0) land,
-      if (_deep.contains(world.land)) world.land,
+      world.land,
     ];
     for (final land in lands) {
       final alpha = lands.length > 1 && land == world.land

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
+import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
@@ -69,12 +70,25 @@ class RecapClimbView {
       case RecapClimbPart.rise:
         _rise(canvas, t, height);
       case RecapClimbPart.bar:
+        _sea(canvas, height, theme);
         _drift(canvas, t, height, _camera(t));
         _bars(canvas, t, height, _camera(t), 0);
         _arrivalScenery(canvas, t, height);
       case RecapClimbPart.descend:
         _descend(canvas, t, height);
     }
+  }
+
+  /// Faded clouds far below, and the haze over them.
+  void _sea(Canvas canvas, double height, RecapTheme theme) {
+    for (var i = 0; i < 4; i++) {
+      final x = (i * 130 - stage.world.clock * 3) % (_w + 180) - 90;
+      _puff(canvas, 'puff_pink_large', Offset(x, height - 190 + i % 2 * 24),
+          170, 0.28);
+    }
+    stage.depth.back(canvas, Rect.fromLTWH(0, 0, _w, height), height,
+        stage.world.clock * 8, RecapLandSet.open, theme,
+        own: 0, alpha: 0.35);
   }
 
   void _puff(Canvas canvas, String name, Offset centre, double width,
@@ -169,6 +183,21 @@ class RecapClimbView {
     final left = top.dx - width / 2;
     void rect(double x, double y, double w, double h) =>
         canvas.drawRect(Rect.fromLTWH(x, y, w, h), paint);
+    // A stepped cloud under each, outlined like the path.
+    final outline = Paint()
+      ..isAntiAlias = false
+      ..color = RecapColors.barPurple.withValues(alpha: alpha);
+    final fill = Paint()
+      ..isAntiAlias = false
+      ..color = RecapColors.opaque.withValues(alpha: alpha);
+    for (final (inset, y, h) in const [(10.0, 14.0, 10.0), (26.0, 24.0, 8.0)]) {
+      canvas.drawRect(
+          Rect.fromLTWH(left + inset - 2, top.dy + y, width - inset * 2 + 4,
+              h + 2),
+          outline);
+      canvas.drawRect(
+          Rect.fromLTWH(left + inset, top.dy + y, width - inset * 2, h), fill);
+    }
     final blocks = climb.bingoBar == bar;
     if (blocks) {
       const count = 5, space = 3.0;
@@ -381,22 +410,25 @@ class RecapClimbView {
 
   // Up into the clouds
 
+  /// Open land, under whichever sky it is.
   void _land(Canvas canvas, double height, double drop, double alpha) {
-    final top = height - 72 + drop;
-    if (top > height) return;
+    if (drop > 300) return;
     stage.vector(
         canvas,
         'golden_sun',
-        Offset(262, height - 108 + drop) & RecapDimens.sun,
+        Offset(262, RecapStage.feet(height) - 90 + drop) & RecapDimens.sun,
         alpha);
     stage.vector(canvas, 'golden_cloud',
         Rect.fromLTWH(30, 62 + drop, 96, 21), alpha);
-    final land = stage.art.vector['golden_land']!;
-    final size = Size(land.width / 3, land.height / 3);
-    for (var x = -(stage.world.scroll % size.width); x < _w; x += size.width) {
-      stage.image(
-          canvas, land, Rect.fromLTWH(x, top, size.width + 0.5, size.height));
-    }
+    final view = Rect.fromLTWH(0, 0, _w, height);
+    final scroll = stage.world.scroll;
+    canvas.save();
+    canvas.translate(0, drop);
+    stage.depth.back(
+        canvas, view, height, scroll, RecapLandSet.open, stage.world.theme,
+        own: 0);
+    stage.depth.floor(canvas, view, height, scroll, RecapLandSet.open);
+    canvas.restore();
   }
 
   /// A band of cloud to pass through, moving down (or up) over everything.

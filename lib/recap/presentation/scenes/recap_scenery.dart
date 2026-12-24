@@ -55,17 +55,6 @@ class RecapScenery {
         Rect.fromLTWH(x.roundToDouble(), y.roundToDouble(), w, h), _flat);
   }
 
-  /// A stepped skyline filling the view down to its foot, never ending.
-  void _ridge(Canvas canvas, Rect view, double travel, double alpha,
-      Color colour, double Function(double) top) {
-    const step = 8.0;
-    var x = ((view.left + travel) / step).floor() * step;
-    for (; x - travel < view.right; x += step) {
-      final y = (top(x) / 4).round() * 4.0;
-      _box(canvas, x - travel, y, step + 0.5, view.bottom - y, colour, alpha);
-    }
-  }
-
   /// Calls [draw] at every [every] units of a layer that travels.
   void _repeat(Rect view, double travel, double every,
       void Function(double x, int i) draw) {
@@ -104,10 +93,6 @@ class RecapScenery {
     final travel = camera * _far;
     final assam = share(RecapSeason.monsoon);
     if (assam > 0) {
-      _ridge(canvas, view, travel, assam, RecapColors.farHill,
-          (x) => feet - 140 - 36 * sin(x / 70) - 18 * sin(x / 29));
-      _ridge(canvas, view, travel * 1.5, assam, RecapColors.nearHill,
-          (x) => feet - 106 - 20 * sin(x / 55 + 2));
       final first = journey.lands
           .where((l) => l.season == RecapSeason.monsoon)
           .firstOrNull;
@@ -115,14 +100,6 @@ class RecapScenery {
         _rhino(
             canvas, 250 + (first.arrival - camera) * _far, feet - 112, assam);
       }
-    }
-    final mp = share(RecapSeason.autumn);
-    if (mp > 0) {
-      // Flat-topped sandstone.
-      _ridge(canvas, view, travel, mp, RecapColors.sandstoneFar, (x) {
-        final high = sin(x / 80) + sin(x / 33) * 0.4;
-        return feet - (high > 0.3 ? 176 : (high > -0.5 ? 132 : 104));
-      });
     }
   }
 
@@ -143,31 +120,21 @@ class RecapScenery {
   void middle(Canvas canvas, Rect view, double feet, double camera,
       double Function(RecapSeason) share) {
     final travel = camera * _mid;
-    final mp = share(RecapSeason.autumn);
-    if (mp > 0) {
-      _ridge(canvas, view, travel, mp, RecapColors.sandstone,
-          (x) => feet - 52 - 24 * sin(x / 120) - 8 * sin(x / 37));
-    }
     final assam = share(RecapSeason.monsoon);
-    if (assam > 0) {
-      for (var row = 0; row < 4; row++) {
-        _ridge(
-            canvas,
-            view,
-            travel + row * 17,
-            assam,
-            row.isEven ? RecapColors.teaLight : RecapColors.teaDark,
-            (x) => feet - 80 + row * 18 - ((x ~/ 16).isEven ? 6 : 0));
-      }
-    }
     for (final land in journey.lands) {
       for (final (art, size, past, left) in _landmarks[land.season]!) {
         final x = left + (land.arrival + past - camera) * _mid;
         if (x > view.right || x + size.width < view.left) continue;
-        if (land.season == RecapSeason.autumn && past == 0 && art == 'land_saltree') {
+        if (land.season == RecapSeason.autumn &&
+            past == 0 &&
+            art == 'land_saltree') {
           _tail(canvas, x + size.width / 2, feet - 44);
         }
-        stage.vector(canvas, art, Offset(x, feet - 16 - size.height) & size);
+        // Landmarks take the mid layer's tint of the sky.
+        final sky = land.season.theme;
+        final rect = Offset(x, feet - 16 - size.height) & size;
+        stage.tinted(canvas, art, rect,
+            Color.lerp(sky.sky[2], sky.ink, RecapDepthTints.mid + 0.08)!);
       }
       if (land.season == RecapSeason.monsoon) {
         final x = (land.arrival - camera) * _mid;
@@ -264,8 +231,7 @@ class RecapScenery {
     final left = max(screen(land.from), view.left - 80);
     final right = min(screen(land.to), view.right + 80);
     if (right < view.left || left > view.right) return;
-    final deep = land.season == RecapSeason.spring;
-    final top = feet - (deep ? 48 : 20);
+    final top = feet - 48;
     double step(double y) => ((y - top) / 8).floor() * 4;
     final shape = Path()..moveTo(left, top);
     shape.lineTo(right, top);
@@ -281,40 +247,22 @@ class RecapScenery {
     }
     shape.close();
 
-    final (base, lip, fleck) = switch (land.season) {
-      RecapSeason.monsoon => (
-          RecapColors.wetGround,
-          RecapColors.wetLip,
-          RecapColors.wetFleck
-        ),
-      RecapSeason.autumn => (
-          RecapColors.ochreGround,
-          RecapColors.ochreLip,
-          RecapColors.ochreFleck
-        ),
-      _ => (RecapColors.sandGround, RecapColors.sandLip, RecapColors.sandFleck),
+    final set = switch (land.season) {
+      RecapSeason.monsoon => RecapLandSet.assam,
+      RecapSeason.autumn => RecapLandSet.mp,
+      _ => RecapLandSet.hyd,
     };
     canvas.save();
     canvas.clipPath(shape, doAntiAlias: false);
-    if (deep) {
-      stage.depth.floor(canvas, Rect.fromLTRB(left, top, right, view.bottom),
-          height, camera, RecapLandSet.hyd);
-      canvas.restore();
-      _sign(canvas, screen(land.arrival + 120), feet - 14, land.contest.name);
-      return;
-    }
-    _box(canvas, left, top, right - left, view.bottom - top, base);
-    _box(canvas, left, top, right - left, 6, lip);
-    _repeat(view, camera - _home, 28, (x, i) {
-      _box(canvas, x, top + 6, 8, 4, lip);
-      _box(canvas, x + (i * 13 % 20), top + 18 + (i * 7 % 40), 8, 4, fleck);
-    });
-    for (var y = top; y < view.bottom; y += 8) {
-      _box(canvas, right - step(y) - 6, y, 6, 8, RecapColors.dim, 0.25);
-      _box(canvas, left + step(y), y, 6, 8, RecapColors.dim, 0.25);
-    }
+    final ground = Rect.fromLTRB(left, top, right, view.bottom);
+    stage.depth.floor(canvas, ground, height, camera, set);
     canvas.restore();
-    _sign(canvas, screen(land.arrival + 120), top + 6, land.contest.name);
+    _sign(canvas, screen(land.arrival + 120), feet - 14, land.contest.name);
+    if (set == RecapLandSet.mp) {
+      final marker = screen(land.arrival + 420);
+      stage.depth.prop(canvas, height, set, 0, marker,
+          (marker - RecapDepthDimens.propClear) / RecapDepthDimens.propFade);
+    }
   }
 
   void _sign(Canvas canvas, double x, double ground, String place) {
@@ -342,8 +290,8 @@ class RecapScenery {
         final at = land.arrival + past;
         if (journey.pickups.any((p) => (p.x - at).abs() < 100)) continue;
         final left = at - camera + _home - 40;
-        final clear = (left - RecapDepthDimens.propClear) /
-            RecapDepthDimens.propFade;
+        final clear =
+            (left - RecapDepthDimens.propClear) / RecapDepthDimens.propFade;
         if (left > stageWidth * 2) continue;
         stage.depth.prop(canvas, height, RecapLandSet.hyd, i, left, clear);
       }
@@ -396,6 +344,8 @@ class RecapScenery {
         alpha = 1 - fallen;
       }
       if (alpha <= 0) continue;
+      _box(canvas, left + x - 2, y - 2, bamboo ? 18 : 16, 16, RecapColors.post,
+          alpha);
       if (bamboo) {
         for (var i = 0; i < 2; i++) {
           _box(canvas, left + x + i * 8, y, 6, 12, RecapColors.bamboo, alpha);

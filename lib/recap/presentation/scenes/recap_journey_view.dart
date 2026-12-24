@@ -148,11 +148,17 @@ class RecapJourneyView {
     canvas.translate(focus, feet);
     canvas.scale(zoom);
     canvas.translate(-_home, -feet);
-    final city = share(RecapSeason.spring);
-    if (city > 0) {
-      stage.depth.back(
-          canvas, view, height, camera, RecapLandSet.hyd, theme,
-          alpha: city);
+    // Both lands' shapes cross over as he does, the haze lying on the water.
+    for (final (season, set) in const [
+      (RecapSeason.spring, RecapLandSet.hyd),
+      (RecapSeason.monsoon, RecapLandSet.assam),
+      (RecapSeason.autumn, RecapLandSet.mp),
+    ]) {
+      final alpha = share(season);
+      if (alpha > 0) {
+        stage.depth
+            .back(canvas, view, height, camera, set, theme, alpha: alpha);
+      }
     }
     _scenery.far(canvas, view, feet, camera, share);
     _scenery.middle(canvas, view, feet, camera, share);

@@ -14,13 +14,13 @@ import 'package:koshiqa/sandbox/sandbox_chapters.dart';
 
 /// Art named after a season, needed only by the chapters set in it.
 const List<String> _seasonal = [
-  'open_land', 'open_cloud', 'open_sun', 'open_ground', 'open_sky', //
-  'monsoon_land', 'monsoon_cloud', 'monsoon_cloud2', 'monsoon_ground',
-  'monsoon_falling', 'autumn_land', 'autumn_cloud', 'autumn_tree',
-  'autumn_ground', 'autumn_falling', 'winter_land', 'winter_sun',
-  'winter_ground', 'winter_sky', 'winter_falling', 'spring_land',
-  'spring_sky', 'spring_branch', 'spring_ground', 'spring_falling',
-  'golden_sun', 'golden_cloud', 'golden_land', 'night_moon', 'night_land',
+  'open_cloud', 'open_sun', 'open_sky', //
+  'monsoon_cloud', 'monsoon_cloud2', 
+  'monsoon_falling', 'autumn_cloud', 
+  'autumn_falling', 'winter_sun',
+  'winter_sky', 'winter_falling', 
+  'spring_sky', 'spring_branch', 'spring_falling',
+  'golden_sun', 'golden_cloud', 'night_moon', 
 ];
 
 /// Art any chapter may draw.

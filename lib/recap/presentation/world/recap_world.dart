@@ -133,9 +133,5 @@ class RecapWorld {
     }
   }
 
-  /// A looping position for something that travels with the land.
-  double loop(double base, double width, {double parallax = 1}) =>
-      (base - scroll * parallax + width) % (346 + width + 80) - width;
-
   double fade(double at) => recapSpan(clock, at, at + 1);
 }

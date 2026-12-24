@@ -1,7 +1,0 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="28" viewBox="0 0 20 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Ground">
-<path id="stem" d="M8 0H12V4H16V8H12V20H16V24H12V28H8V24H4V20H8V8H4V4H8V0ZM0 16H4V20H0V16Z" fill="#2A7A48"/>
-<path id="flower/cream" d="M8 0H12V4H16V8H12V12H8V8H4V4H8V0Z" fill="#FFF6DC"/>
-<path id="flower/yellow" d="M8 4H12V8H8V4Z" fill="#F6C945"/>
-</g>
-</svg>
