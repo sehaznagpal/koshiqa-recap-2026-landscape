@@ -16,14 +16,16 @@ import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_text_image.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_four_texts.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
 /// Your pattern: one screen to a tap, each resting at [rest] and going on for
 /// [tail] after it.
 enum RecapBeatOfDay {
-  evening(5, 0.2),
+  evening(6.6, 0.2),
   bolt(8.6, 0.8),
   // The shoe's card, then the bandage: see [restFor].
   shoe(0, 1.2);
@@ -74,6 +76,12 @@ class RecapPatternView {
     switch (beat) {
       case RecapBeatOfDay.evening:
         _evening = RecapEveningText(data.peakHour);
+        _dialog = RecapDialog(
+            const RecapCue(RecapBeat.talk(RecapStrings.afternoonsAnswer),
+                RecapEveningText.says, double.infinity),
+            stage,
+            textScale,
+            chapter: 2);
         label = _evening!.label;
       case RecapBeatOfDay.bolt:
         _bolt = RecapBoltText('${data.bigHourDays}',
@@ -92,6 +100,7 @@ class RecapPatternView {
   final RecapStage stage;
   RecapPatchText? _patch;
   RecapEveningText? _evening;
+  RecapDialog? _dialog;
   RecapBoltText? _bolt;
   late final String label;
 
@@ -214,6 +223,7 @@ class RecapPatternView {
     if (time >= _previous) stage.world.scroll += covered - _covered;
     _covered = covered;
     bool crossed(double at) => _previous < at && time >= at && at < leaveAt;
+    _dialog?.sound(_previous, time, leaveAt, keys);
     for (final find in _finds) {
       if (crossed(find.at + _Find.grab)) keys.cue(RecapKey.o);
     }
@@ -277,6 +287,7 @@ class RecapPatternView {
     if (beat == RecapBeatOfDay.shoe) _popups(canvas, t, height, 1 - gone);
     _patch?.paint(canvas, t, height, leaveAt);
     _evening?.paint(canvas, t, height, leaveAt, scroll: _stopsAt(t));
+    _dialog?.paint(canvas, t, height, leaveAt);
     _bolt?.paint(canvas, t, height, leaveAt);
     _card?.paint(canvas, height,
         s: t - _opens,
@@ -608,6 +619,7 @@ class RecapPatternView {
   void dispose() {
     _patch?.dispose();
     _evening?.dispose();
+    _dialog?.dispose();
     _bolt?.dispose();
     _card?.dispose();
     if (beat == RecapBeatOfDay.shoe) _broken.dispose();

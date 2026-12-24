@@ -125,11 +125,14 @@ Apply these to every chapter. They live in the shared widgets:
 - Text is one centred column, sentence case, with no slow counting. It sits high
   in open sky and ends at least 24 above the rooftops, hills or Torty. These
   screens are all set the same way, and ignore the horizon centring rule.
-- Chapters connect physically: the end of one is the first frame of the next.
-- Chapters 5, 6 and the ending are one continuous walk on one ground: street,
-  park, foot of the hill, hilltop, down the far side, open path. The camera
-  only follows Torty. No crossfades between places, nothing sliding or
-  appearing from nowhere.
+- Two different landscapes are never on screen together, except the contest
+  lands joined by their bridges.
+- To move between other places, tilt up to the sky and come down at the next
+  one, or go through the tunnel: street, up to the night, down onto the hill;
+  hill, up to the morning, down onto chapter 1's open path.
+- New ground is always drawn in the same pixel style as the existing lands. No
+  flat shapes.
+- Torty faces us whenever he stands still at the end of a screen.
 - Never draw limbs on Torty. Use his poses.
 - An effect must visibly cause the result: the flame touches, then it lights.
   The water falls, then it grows.
@@ -141,13 +144,14 @@ Apply these to every chapter. They live in the shared widgets:
 - Water, smoke and similar effects always start from a clearly visible object,
   away from Torty's body.
 - Both hill screens carry a tiny "Koshiqa, 2026" at the very top, level with
-  the middle of the moon (13, 70%). No logo.
+  the middle of the moon (13, 70%), with at least 72 clear under it. No logo.
 - The night sky is Figma `Q9pVKhRUXqvkMQLyT7H3KN` node `188:1415`: a plain
   navy to royal blue gradient, small square stars, the crescent top right and
   two flat stepped clouds that never pass behind text. Lanterns are the only
   warm colour, spread over the whole sky, none directly behind letters.
 - On the hill, "30.4" is soft pink `FFB3D1`, the lead cream, and "billion
-  steps." navy on a pink block (padding 6 by 3).
+  steps." navy on a pink block (padding 6 by 3). "30.4" breathes a soft warm
+  halo. On the trees' screen "24,664" is crimson and the other lines navy.
 
 ### Share card
 

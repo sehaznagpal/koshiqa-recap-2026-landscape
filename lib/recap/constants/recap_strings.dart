@@ -150,6 +150,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
       'you fit $steps+ steps into one hour.';
   static const String boltBlink = "Blink and we'd have missed you.";
   static const String movedMost = 'You moved most around';
+  static const String favouriteHour = 'Your favourite hour to walk';
   static String hour(int h) =>
       '${h % 12 == 0 ? 12 : h % 12} ${h < 12 ? 'AM' : 'PM'}';
   static const String afternoons =

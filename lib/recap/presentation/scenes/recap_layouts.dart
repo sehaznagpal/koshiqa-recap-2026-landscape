@@ -970,18 +970,41 @@ class _Contest extends RecapTextLayout {
     }
   }
 
-  /// Three lines, one after another, then still.
+  /// Three lines, one after another, then still. High over the minarets, in
+  /// a dark ink with a soft cream light behind.
   void _first(Canvas canvas, double t, double height, double exit) {
-    final lead = _support;
-    final hero = _line(stat.big!, type.displayAt(_hero));
-    final aside = _line(stat.closing!, type.aside);
-    var y = _start(height,
-        lead.optical + _tight + hero.optical + _tight + aside.optical);
-    _row(canvas, lead, t, y, _navy, exit, stat.leadAt);
+    const ink = Color(0xFF0B1440);
+    TextStyle medium(TextStyle style) => style.copyWith(
+        fontWeight: FontWeight.w500,
+        fontVariations: const [FontVariation('wght', 500)]);
+    final small = medium(type.bodyAt(RecapLayout.support));
+    final lead = _line(stat.lead, small);
+    final hero = _line(stat.big!, medium(type.displayAt(_hero)));
+    final aside = _line(stat.closing!, small);
+    final tall =
+        lead.optical + _tight + hero.optical + _tight + aside.optical;
+    var y = min(_start(height, tall), max(32.0, height * 0.09));
+    final lit =
+        recapSpan(t, stat.leadAt, stat.leadAt + 0.6) * _gone(exit);
+    if (lit > 0) {
+      canvas.save();
+      canvas.translate(_mid, y + tall / 2);
+      canvas.scale(1, 0.55);
+      canvas.drawCircle(
+          Offset.zero,
+          210,
+          Paint()
+            ..shader = ui.Gradient.radial(Offset.zero, 210, [
+              RecapType.light.withValues(alpha: 0.3 * lit),
+              RecapType.light.withValues(alpha: 0),
+            ]));
+      canvas.restore();
+    }
+    _row(canvas, lead, t, y, ink, exit, stat.leadAt);
     y += lead.optical + _tight;
-    _row(canvas, hero, t, y, _navy, exit, stat.numberAt);
+    _row(canvas, hero, t, y, ink, exit, stat.numberAt);
     y += hero.optical + _tight;
-    _row(canvas, aside, t, y, _navy, exit, stat.closingAt);
+    _row(canvas, aside, t, y, ink, exit, stat.closingAt);
   }
 
   /// A line, the comfort on a crimson block and the excuse in brackets.

@@ -183,10 +183,9 @@ enum RecapHourSky { sunrise, day, sunset, night }
 class RecapEveningText {
   RecapEveningText(this.peak) : hour = RecapStrings.hour(peak) {
     final type = RecapType.of(2);
-    _lead = RecapInkLine(RecapStrings.movedMost, type.bodyAt(18));
-    _hour = RecapInkLine(hour, type.displayAt(RecapLayout.number),
+    _lead = RecapInkLine(RecapStrings.favouriteHour, type.bodyAt(18));
+    _hour = RecapInkLine(hour, type.displayAt(RecapLayout.longNumber),
         maxWidth: _radius * 2 - 16);
-    _aside = RecapInkLine(RecapStrings.afternoonsAnswer, type.bodyAt(15));
   }
 
   static RecapHourSky skyAt(int hour) => switch (hour) {
@@ -197,19 +196,22 @@ class RecapEveningText {
       };
 
   static const double _comes = 0.6, _settles = 2.6;
+
+  /// When he says his piece about afternoons.
+  static const double says = _settles + 0.8;
   static const double _space = 16;
   static const Color _navy = Color(0xFF14235C);
 
   final int peak;
   final String hour;
-  late final RecapInkLine _lead, _hour, _aside;
+  late final RecapInkLine _lead, _hour;
 
   RecapHourSky get sky => skyAt(peak);
 
   double get _radius => sky == RecapHourSky.sunset ? 85 : 72;
 
   String get label =>
-      '${RecapStrings.movedMost} $hour. ${RecapStrings.afternoonsAnswer}';
+      '${RecapStrings.favouriteHour} $hour. ${RecapStrings.afternoonsAnswer}';
 
   /// The top of the far buildings under the number, above the screen's top.
   /// [scroll] is where the path comes to a stop.
@@ -234,15 +236,21 @@ class RecapEveningText {
     return height - (356 - highest) * wide / 358;
   }
 
-  /// Where the disc comes to rest. High up by day; else on the skyline, with
-  /// both lines above it.
+  /// Where the disc comes to rest. High up by day; else on the skyline, and
+  /// high enough that his box below never reaches the time.
   double _rest(double height, double scroll) {
     final high = 16 + _lead.optical + _space + _radius;
     if (sky == RecapHourSky.day) return high;
     final roof = _roof(height, scroll);
+    // Two lines of dialog, its tag and a little air.
+    final clear =
+        RecapStage.headTop(height) - RecapDimens.dialogGap - 104;
     return max(
-        high + _aside.optical + 10,
-        sky == RecapHourSky.night ? roof - _radius - 10 : roof - _radius / 2);
+        high,
+        min(clear - _hour.optical / 2,
+            sky == RecapHourSky.night
+                ? roof - _radius - 10
+                : roof - _radius / 2));
   }
 
   /// It comes down by day and at sunset; else it rises from the skyline.
@@ -388,25 +396,17 @@ class RecapEveningText {
         _navy,
         _rises ? seen(_settles - 0.5) : 1 - gone);
     final rest = _rest(height, scroll);
-    final day = sky == RecapHourSky.day;
-    final ink = day ? _navy : RecapType.light;
-    final lead = rest - _radius - _space;
-    _lead.paint(canvas, mid - _lead.width / 2 + shift, lead, ink,
-        seen(_settles - 0.3));
-    _aside.paint(
+    _lead.paint(
         canvas,
-        mid - _aside.width / 2 + shift,
-        day
-            ? rest + _radius + _space + _aside.optical
-            : lead - _lead.optical - 10,
-        ink,
-        (day ? 1 : 0.85) * seen(_settles + 0.8));
+        mid - _lead.width / 2 + shift,
+        rest - _radius - _space,
+        sky == RecapHourSky.day ? _navy : RecapType.light,
+        seen(_settles - 0.3));
   }
 
   void dispose() {
     _lead.dispose();
     _hour.dispose();
-    _aside.dispose();
   }
 }
 

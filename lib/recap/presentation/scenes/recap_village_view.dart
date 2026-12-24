@@ -29,7 +29,7 @@ enum RecapVillageBeat {
 
   /// The watering can, kept under the seed's name. Its tail walks him to the
   /// foot of the next chapter's hill.
-  seed(8.4, tail: 2.6);
+  seed(8.4, tail: 1.4);
 
   const RecapVillageBeat(this.rest, {this.tail = 0.6});
   final double rest;
@@ -125,7 +125,7 @@ class RecapVillageView {
   static const double _w = RecapDimens.designWidth;
 
   /// How far each screen's after-walk goes, and the one before the tap.
-  static const double _teamOn = 170, _torchOn = 220, _toHill = 260;
+  static const double _teamOn = 170, _torchOn = 220, _onward = 140;
   static const double _toTorch = 60, _toCan = 20;
 
   /// Where the saplings are watered from, past him.
@@ -134,10 +134,17 @@ class RecapVillageView {
   /// The pouring starts at [_pours] and takes [_each] a sapling.
   static const double _pours = 1.8;
   double get _each => min(1.9, 4.2 / max(1, _trees));
-  double get _apart => min(70.0, 100.0 / max(1, _trees - 1));
+  double get _apart => min(60.0, 220.0 / max(1, _trees));
 
-  /// Where sapling [i] stands as the watering screen opens.
-  double _sapling(int i) => 212 + i * _apart;
+  /// The garden bed's left end as the watering screen opens.
+  static const double _bedAt = 182;
+
+  /// Where sapling [i] stands then.
+  double _sapling(int i) => _bedAt + (i + 0.5) * _apart;
+
+  /// The soil, at the back edge of the footpath.
+  static double _soil(double height) =>
+      RecapStage.feet(height) - RecapDimens.pathAboveFeet;
 
   double _treeWalk(double t) {
     var walked = 0.0;
@@ -156,7 +163,7 @@ class RecapVillageView {
           _toTorch * _ease(t, 0, 1) + _torchOn * _ease(away, 0.6, 1.9),
         RecapVillageBeat.seed => _toCan * _ease(t, 0, 0.6) +
             _treeWalk(t) +
-            _toHill * _ease(away, 0.4, 2.6),
+            _onward * _ease(away, 0, 1.6),
       };
 
   double _previous = 0;
@@ -196,16 +203,13 @@ class RecapVillageView {
       {required double breath}) {
     final away = max(0.0, t - leaveAt);
     final walked = _walked(t, away);
-    final onHill = beat == RecapVillageBeat.seed
-        ? _toHill * _ease(away, 0.4, 2.6)
-        : 0.0;
     stage.paint(canvas, height, ground: false);
-    if (beat == RecapVillageBeat.seed) {
-      // The same sky, settling into the hill's.
-      final out = _ease(away, 0.8, 2.5);
-      if (out > 0) RecapHillView.dusk(canvas, height, out);
-    }
-    _ground(canvas, height, walked, onHill);
+    // The camera tilts up off the street into the night.
+    final up = beat == RecapVillageBeat.seed ? _ease(away, 0.25, 1.45) : 0.0;
+    if (up > 0) RecapHillView.lookUp(canvas, stage, height, up);
+    canvas.save();
+    canvas.translate(0, up * height);
+    stage.land(canvas, height);
 
     if (beat == RecapVillageBeat.team) {
       // The doorway he steps out of.
@@ -247,42 +251,8 @@ class RecapVillageView {
       case RecapVillageBeat.seed:
         _can(canvas, t, height, away);
     }
+    canvas.restore();
     _words(canvas, t, height, leaveAt);
-  }
-
-  /// The street, giving way to the park's grass, which carries on up the hill.
-  void _ground(Canvas canvas, double height, double walked, double onHill) {
-    final feet = RecapStage.feet(height);
-    // Where the paving ends.
-    final edge = switch (beat) {
-      RecapVillageBeat.team => _w * 2,
-      RecapVillageBeat.torch =>
-        150 + _torchOn - max(0.0, walked - _toTorch),
-      RecapVillageBeat.seed => 150 - walked,
-    };
-    // The town is left behind, a tree standing where it ends.
-    final town = _w + 110 - 2.1 * onHill;
-    if (town > 0) {
-      canvas.save();
-      canvas.clipRect(Rect.fromLTRB(0, 0, town, height));
-      stage.land(canvas, height);
-      // A wider lawn, so the buildings stand further back.
-      if (edge < _w) {
-        canvas.drawRect(Rect.fromLTRB(max(0, edge), feet - 34, town, height),
-            Paint()..color = const Color(0xFF3A6E55));
-      }
-      canvas.restore();
-      if (onHill > 0) {
-        for (final (dx, tall) in const [(-18.0, 128.0), (16.0, 100.0)]) {
-          _tree(canvas, town + dx, feet - 24, tall);
-        }
-      }
-    }
-    if (edge < _w) {
-      RecapHillView.grass(canvas, height,
-          from: max(0, edge),
-          shift: beat == RecapVillageBeat.seed ? _toHill - onHill : _toHill);
-    }
   }
 
   void _tree(Canvas canvas, double x, double foot, double tall) =>
@@ -511,29 +481,45 @@ class RecapVillageView {
     canvas.restore();
   }
 
-  /// A sapling in its bed for each tree, growing where the water fell.
+  /// One planter with a sapling for each tree, each growing where the water
+  /// fell.
   void _saplings(Canvas canvas, double t, double height, double walked) {
-    final feet = RecapStage.feet(height);
+    final soil = _soil(height);
+    final left = _bedAt - walked, wide = _apart * _trees;
+    if (_trees == 0 || left > _w || left + wide < -60) return;
+    final paint = Paint()..isAntiAlias = false;
+    void block(double x, double y, double w, double h, Color colour) =>
+        canvas.drawRect(
+            Rect.fromLTWH(x.roundToDouble(), y, w, h), paint..color = colour);
+    // Dark soil, then the stone border in front of it.
+    block(left, soil - 4, wide, 10, const Color(0xFF3A2430));
+    for (var x = 6.0; x < wide - 6; x += 14) {
+      block(left + x, soil - 2, 4, 4, const Color(0xFF52343C));
+    }
+    for (var x = 0.0; x < wide; x += 16) {
+      final w = min(14.0, wide - x);
+      block(left + x, soil + 6, w, 8, const Color(0xFF6E5F80));
+      block(left + x, soil + 6, w, 2, const Color(0xFF9A8AAC));
+      block(left + x, soil + 12, w, 2, const Color(0xFF4A3F5C));
+    }
+    for (final end in [left - 6, left + wide]) {
+      block(end, soil - 6, 6, 20, const Color(0xFF6E5F80));
+      block(end, soil - 6, 6, 2, const Color(0xFF9A8AAC));
+    }
     for (var i = 0; i < _trees; i++) {
       final x = _sapling(i) - walked;
-      if (x < -60 || x > _w + 60) continue;
-      canvas.drawOval(
-          Rect.fromCenter(center: Offset(x, feet + 1), width: 30, height: 9),
-          Paint()..color = const Color(0xFF6B4527));
       final from = _pours + (i + 0.35) * _each + 0.2;
       final grown = beat == RecapVillageBeat.seed
           ? Curves.easeOutCubic.transform(recapSpan(t, from, from + 0.8))
           : 0.0;
       if (grown > 0) {
-        final full = i.isEven ? 118.0 : 100.0;
-        _tree(canvas, x, feet + 2, 24 + (full - 24) * grown);
+        final full = i.isEven ? 112.0 : 96.0;
+        _tree(canvas, x, soil + 4, 24 + (full - 24) * grown);
         continue;
       }
-      canvas.drawRect(Rect.fromLTWH(x - 1.5, feet - 20, 3, 20),
-          Paint()..color = const Color(0xFF4E8A34));
-      final leaf = Paint()..color = const Color(0xFF8FD05A);
-      canvas.drawOval(Rect.fromLTWH(x - 11, feet - 24, 11, 7), leaf);
-      canvas.drawOval(Rect.fromLTWH(x, feet - 28, 11, 7), leaf);
+      block(x - 2, soil - 18, 4, 20, const Color(0xFF4E8A34));
+      block(x - 10, soil - 20, 8, 6, const Color(0xFF8FD05A));
+      block(x + 2, soil - 24, 8, 6, const Color(0xFF8FD05A));
     }
   }
 
@@ -579,11 +565,12 @@ class RecapVillageView {
     final rose = at +
         Offset(side * (0.34 * cos(tilt) + 0.1 * sin(tilt)),
             side * (0.34 * sin(tilt) - 0.1 * cos(tilt)));
-    // It falls onto the sapling and nowhere else.
-    final onto = Offset(_sapling(sapling) - _walked(t, away), feet - 22);
+    // It falls on the soil by its sapling and nowhere else.
+    final onto =
+        Offset(_sapling(sapling) - _walked(t, away), _soil(height));
     for (var i = 0; i < 30; i++) {
       final p = (t * 1.8 + i / 30) % 1;
-      final spread = ((i * 7) % 11 - 5) * 1.3 * p;
+      final spread = ((i * 7) % 11 - 5) * 1.2 * p;
       final drop = Offset(ui.lerpDouble(rose.dx, onto.dx, p)! + spread,
           rose.dy + (onto.dy - rose.dy) * p * p);
       canvas.drawOval(
@@ -613,7 +600,7 @@ class RecapVillageView {
     final on = switch (beat) {
       RecapVillageBeat.team => away > 0.3 && away < 1.5,
       RecapVillageBeat.torch => away > 0.6 && away < 1.9,
-      RecapVillageBeat.seed => away > 0.4,
+      RecapVillageBeat.seed => away > 0.05,
     };
     switch (beat) {
       case RecapVillageBeat.team:
