@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_console_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/presentation/art/recap_console_art.dart';
@@ -21,6 +20,9 @@ class RecapConsole extends StatefulWidget {
 
 class _RecapConsoleState extends State<RecapConsole> {
   RecapConsoleArt? _art = RecapConsoleArt.cached;
+
+  /// The key under each finger.
+  final Map<int, RecapKey> _fingers = {};
 
   @override
   void initState() {
@@ -70,57 +72,82 @@ class _RecapConsoleState extends State<RecapConsole> {
                 ),
               ),
             ),
-          _dpad(layout),
-          _button(layout, RecapConsoleDimens.buttonA, RecapKey.a,
-              RecapStrings.buttonA),
-          _button(layout, RecapConsoleDimens.buttonB, RecapKey.b,
-              RecapStrings.buttonB),
+          _touch(layout, RecapConsoleDimens.dpadTouch, _direction(layout)),
+          _touch(layout, RecapConsoleDimens.buttonOTouch, (_) => RecapKey.o),
+          ..._labels(layout),
         ]);
       }),
     );
   }
 
-  /// The left and right halves are keys; a narrow strip above and below the
-  /// centre is up and down.
-  Widget _dpad(RecapConsoleLayout layout) {
-    final centre = layout.control(RecapConsoleDimens.dpad).center;
-    const reach = RecapConsoleDimens.dpadReach;
-    const spine = RecapConsoleDimens.dpadSpine;
-    Widget zone(Rect rect, RecapKey key, String label) => Positioned.fromRect(
-          rect: layout.pixels(rect.shift(centre)),
-          child: _zone(key, label),
-        );
-    return Positioned.fill(
-      child: Stack(children: [
-        zone(const Rect.fromLTRB(-reach, -reach, 0, reach), RecapKey.left,
-            RecapStrings.keyLeft),
-        zone(const Rect.fromLTRB(0, -reach, reach, reach), RecapKey.right,
-            RecapStrings.keyRight),
-        zone(const Rect.fromLTRB(-spine, -reach, spine, -spine), RecapKey.up,
-            RecapStrings.keyUp),
-        zone(const Rect.fromLTRB(-spine, spine, spine, reach), RecapKey.down,
-            RecapStrings.keyDown),
-      ]),
+  /// Lines from the middle of the keys to the area's corners cut it in four,
+  /// so every direction reaches an edge.
+  RecapKey Function(Offset) _direction(RecapConsoleLayout layout) {
+    final area = layout.pixels(layout.control(RecapConsoleDimens.dpadTouch));
+    final centre =
+        layout.pixels(layout.control(RecapConsoleDimens.dpad)).center -
+            area.topLeft;
+    return (at) {
+      final d = at - centre;
+      final x = d.dx / (d.dx < 0 ? centre.dx : area.width - centre.dx);
+      final y = d.dy / (d.dy < 0 ? centre.dy : area.height - centre.dy);
+      if (x.abs() > y.abs()) return x < 0 ? RecapKey.left : RecapKey.right;
+      return y < 0 ? RecapKey.up : RecapKey.down;
+    };
+  }
+
+  Widget _touch(RecapConsoleLayout layout, Rect design,
+      RecapKey Function(Offset) keyAt) {
+    var area = layout.pixels(layout.control(design));
+    // Down to the very edge, past the home indicator.
+    area = Rect.fromLTRB(area.left, area.top, area.right,
+        area.bottom + layout.chin * layout.scale);
+    void lift(PointerEvent event) {
+      final key = _fingers.remove(event.pointer);
+      if (key != null) widget.keys.lift(key);
+    }
+
+    return Positioned.fromRect(
+      rect: area,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (event) {
+          final key = keyAt(event.localPosition);
+          _fingers[event.pointer] = key;
+          widget.keys.press(key, held: true);
+        },
+        onPointerUp: lift,
+        onPointerCancel: lift,
+      ),
     );
   }
 
-  Widget _button(
-          RecapConsoleLayout layout, Rect design, RecapKey key, String label) =>
-      Positioned.fromRect(
-        rect: layout.pixels(
-            layout.control(design).inflate(RecapConsoleDimens.buttonReach)),
-        child: _zone(key, label),
-      );
-
-  Widget _zone(RecapKey key, String label) => Semantics(
-        button: true,
-        label: label,
-        onTap: () => widget.keys.press(key),
-        child: Listener(
-          key: ValueKey(key),
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: (_) => widget.keys.press(key),
-          child: const ColoredBox(color: RecapColors.clear),
+  /// For screen readers, one button per key.
+  Iterable<Widget> _labels(RecapConsoleLayout layout) {
+    final pad = layout.pixels(layout.control(RecapConsoleDimens.dpad));
+    final third = Size(pad.width / 3, pad.height / 3);
+    Rect cell(int x, int y) =>
+        pad.topLeft + Offset(x * third.width, y * third.height) & third;
+    return [
+      for (final (key, rect, label) in [
+        (RecapKey.left, cell(0, 1), RecapStrings.keyLeft),
+        (RecapKey.right, cell(2, 1), RecapStrings.keyRight),
+        (RecapKey.up, cell(1, 0), RecapStrings.keyUp),
+        (RecapKey.down, cell(1, 2), RecapStrings.keyDown),
+        (
+          RecapKey.o,
+          layout.pixels(layout.control(RecapConsoleDimens.buttonO)),
+          RecapStrings.buttonO
         ),
-      );
+      ])
+        Positioned.fromRect(
+          rect: rect,
+          child: Semantics(
+            button: true,
+            label: label,
+            onTap: () => widget.keys.press(key),
+          ),
+        ),
+    ];
+  }
 }

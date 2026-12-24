@@ -1,9 +1,0 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="30" height="14" viewBox="0 0 30 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Pill left">
-<path id="#17181B" d="M2 0H28V2H2V0ZM0 2H4V4H0V2ZM26 2H30V4H26V2ZM0 4H2V6H0V4ZM28 4H30V6H28V4Z" fill="#17181B"/>
-<path id="#6C6F7B" d="M4 2H26V4H4V2Z" fill="#6C6F7B"/>
-<path id="#0E0F11" d="M2 4H4V10H2V4ZM26 4H28V10H26V4ZM4 10H26V12H4V10Z" fill="#0E0F11"/>
-<path id="#50525C" d="M4 4H26V10H4V4Z" fill="#50525C"/>
-<path id="#4A4C55" d="M0 6H2V12H0V6ZM28 6H30V12H28V6ZM2 10H4V14H2V10ZM26 10H28V14H26V10ZM4 12H26V14H4V12Z" fill="#4A4C55"/>
-</g>
-</svg>

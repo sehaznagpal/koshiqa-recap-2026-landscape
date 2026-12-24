@@ -4,8 +4,16 @@ import 'package:koshiqa/recap/presentation/controllers/recap_key_sound.dart';
 
 /// SANDBOX ONLY: plays the key click from the WAV. It follows the silent
 /// switch and mixes with whatever is already playing.
-class SandboxKeySound implements RecapKeySound {
-  final List<AudioPlayer> _players = [];
+class SandboxKeySound {
+  static const Map<RecapButtonSound, String> _files = {
+    RecapButtonSound.press: 'recap/recap_press.wav',
+    RecapButtonSound.release: 'recap/recap_release.wav',
+    RecapButtonSound.pressO: 'recap/recap_press_o.wav',
+    RecapButtonSound.releaseO: 'recap/recap_release_o.wav',
+  };
+
+  /// A few players for each, so quick repeated taps are not cut off.
+  final Map<RecapButtonSound, List<AudioPlayer>> _players = {};
   int _next = 0;
 
   Future<void> load() async {
@@ -18,27 +26,27 @@ class SandboxKeySound implements RecapKeySound {
           audioFocus: AndroidAudioFocus.none,
         ),
       );
-      // A few players, so a quick second press is not cut off.
-      for (var i = 0; i < 3; i++) {
-        final player = AudioPlayer();
-        await player.setAudioContext(context);
-        await player.setPlayerMode(PlayerMode.lowLatency);
-        await player.setReleaseMode(ReleaseMode.stop);
-        await player.setSource(AssetSource('recap/recap_key_click.wav'));
-        _players.add(player);
+      for (final MapEntry(key: sound, value: file) in _files.entries) {
+        for (var i = 0; i < 3; i++) {
+          final player = AudioPlayer();
+          await player.setAudioContext(context);
+          await player.setPlayerMode(PlayerMode.lowLatency);
+          await player.setReleaseMode(ReleaseMode.stop);
+          await player.setSource(AssetSource(file));
+          (_players[sound] ??= []).add(player);
+        }
       }
     } catch (error) {
       debugPrint('key sound unavailable: $error');
     }
   }
 
-  @override
-  void play(double volume) {
-    if (_players.isEmpty) return;
-    final player = _players[_next++ % _players.length];
+  void play(RecapButtonSound sound) {
+    final players = _players[sound];
+    if (players == null) return;
+    final player = players[_next++ % players.length];
     player
         .stop()
-        .then((_) => player.setVolume(volume))
         .then((_) => player.resume())
         .catchError((Object error) => debugPrint('key sound: $error'));
   }

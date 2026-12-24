@@ -108,6 +108,9 @@ abstract final class RecapTimings {
 
   // Console keys
   static const double keyNavigate = 0.1;
-  static const double keyRelease = 0.18;
-  static const double autoVolume = 0.5;
+  static const double pressDownKey = 0.06;
+  static const double keyRelease = 0.14;
+
+  /// How long a key pressed by the story, or by a tap, stays down.
+  static const double keyHold = 0.18;
 }

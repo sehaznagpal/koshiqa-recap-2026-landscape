@@ -16,7 +16,14 @@ import 'package:provider/provider.dart';
 /// Public entry point of the recap.
 class RecapScreen extends StatefulWidget {
   const RecapScreen(
-      {super.key, required this.onShare, this.playback, this.startChapter});
+      {super.key,
+      required this.onShare,
+      this.onButtonSound,
+      this.playback,
+      this.startChapter});
+
+  /// Plays a console button's click; silent without it.
+  final RecapButtonSoundCallback? onButtonSound;
 
   /// Opens on this chapter, counting from 1, instead of the opening.
   final int? startChapter;
@@ -36,7 +43,8 @@ class _RecapScreenState extends State<RecapScreen>
   late final RecapPlaybackController _playback =
       widget.playback ?? RecapPlaybackController();
   late final RecapKeys _keys =
-      RecapKeys(playback: _playback, sound: GetIt.instance<RecapKeySound>());
+      RecapKeys(
+      playback: _playback, onButtonSound: widget.onButtonSound);
   late final Ticker _ticker;
   Duration _last = Duration.zero;
 

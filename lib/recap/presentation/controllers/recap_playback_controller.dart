@@ -62,6 +62,14 @@ class RecapPlaybackController extends ChangeNotifier {
     }
   }
 
+  /// Jumps ahead within this scene.
+  void skipTo(double time) {
+    if (time <= _time || time > leaveAt) return;
+    _time = time;
+    _paused = false;
+    notifyListeners();
+  }
+
   /// The previous scene from its start, or this one again if it is the first.
   void previous() => jumpTo(_index - 1);
 

@@ -61,6 +61,22 @@ class RecapScriptScene extends RecapScene {
   double _textScale = 0;
   double _previous = 0;
 
+  /// Where O takes this screen from [time]: past the box or modal that is up,
+  /// or onto the on-screen button. Null to move on.
+  double? confirm(double time) {
+    final moment = spec.moment;
+    if (moment != null && time >= moment.open && time < moment.close) {
+      return moment.close;
+    }
+    for (final cue in spec.cues) {
+      if (cue.beat.talk != null && time >= cue.at && time < cue.until) {
+        return cue.until;
+      }
+    }
+    final press = spec.pressAt;
+    return press != null && time < press ? press : null;
+  }
+
   @override
   RecapTimeline get timeline => RecapTimeline(
         intro: spec.duration,
@@ -130,13 +146,13 @@ class RecapScriptScene extends RecapScene {
     if (ending?.pressed(_previous, time) ?? false) keys.buzz();
     bool crossed(double? at) =>
         at != null && _previous < at && time >= at && at < leaveAt;
-    if (crossed(spec.pressAt)) keys.cue(RecapKey.a);
+    if (crossed(spec.pressAt)) keys.cue(RecapKey.o);
     for (final (at, key) in spec.climb?.keys ?? const <(double, RecapKey)>[]) {
       if (crossed(at)) keys.cue(key);
     }
     final moment = spec.moment;
     if (moment != null) {
-      if (crossed(moment.grab) || crossed(moment.land)) keys.cue(RecapKey.a);
+      if (crossed(moment.grab) || crossed(moment.land)) keys.cue(RecapKey.o);
       for (var i = 0; i < 4; i++) {
         if (crossed(moment.beat(i))) keys.buzz();
       }

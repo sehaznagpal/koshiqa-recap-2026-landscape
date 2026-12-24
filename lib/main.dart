@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:koshiqa/recap/di/recap_di.dart';
 import 'package:koshiqa/recap/presentation/art/recap_console_art.dart';
-import 'package:koshiqa/recap/presentation/controllers/recap_key_sound.dart';
 import 'package:koshiqa/sandbox/sandbox_chapter_page.dart';
 import 'package:koshiqa/sandbox/sandbox_chapters.dart';
 import 'package:koshiqa/sandbox/sandbox_download_stub.dart'
@@ -19,7 +18,7 @@ Future<void> main() async {
   RecapDI.setup();
   GetIt.instance.allowReassignment = true;
   final sound = SandboxKeySound();
-  GetIt.instance.registerSingleton<RecapKeySound>(sound);
+  GetIt.instance.registerSingleton(sound);
   unawaited(sound.load());
   // The console is there from the first frame.
   await RecapConsoleArt.load();

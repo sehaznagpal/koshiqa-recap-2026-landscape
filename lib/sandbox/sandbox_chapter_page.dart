@@ -14,6 +14,7 @@ import 'package:koshiqa/recap/presentation/widgets/recap_console_layout.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 import 'package:koshiqa/sandbox/sandbox_art.dart';
 import 'package:koshiqa/sandbox/sandbox_chapters.dart';
+import 'package:koshiqa/sandbox/sandbox_key_sound.dart';
 import 'package:koshiqa/sandbox/sandbox_download_stub.dart'
     if (dart.library.js_interop) 'package:koshiqa/sandbox/sandbox_download_web.dart';
 
@@ -104,13 +105,14 @@ class _SandboxChapterPageState extends State<SandboxChapterPage> {
             RecapConsoleLayout(box.biggest, MediaQuery.paddingOf(context));
         // The bare chin above the two pills, clear of the screen and keys.
         final spot = console.pixels(console.control(
-            Rect.fromCircle(center: const Offset(195, 752), radius: 24)));
+            Rect.fromCircle(center: const Offset(195, 796), radius: 24)));
         return Stack(children: [
           RecapScreen(
             key: ValueKey(_playback),
             playback: _playback,
             startChapter: widget.chapter?.number,
             onShare: sandboxDownload,
+          onButtonSound: GetIt.instance<SandboxKeySound>().play,
           ),
           Positioned.fromRect(
             rect: console.pixels(console.opening),

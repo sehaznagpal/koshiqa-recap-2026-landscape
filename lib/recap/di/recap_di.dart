@@ -8,7 +8,6 @@ import 'package:koshiqa/recap/domain/repositories/recap_analytics.dart';
 import 'package:koshiqa/recap/domain/repositories/recap_repository.dart';
 import 'package:koshiqa/recap/domain/usecases/build_recap_story_usecase.dart';
 import 'package:koshiqa/recap/domain/usecases/fetch_recap_usecase.dart';
-import 'package:koshiqa/recap/presentation/controllers/recap_key_sound.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_story_controller.dart';
 import 'package:koshiqa/services/remote_service/dio_client.dart';
 
@@ -25,7 +24,6 @@ abstract final class RecapDI {
           : RecapRepositoryImpl(recapService: getIt<RecapService>()),
     );
     getIt.registerLazySingleton<RecapAnalytics>(RecapDebugAnalytics.new);
-    getIt.registerLazySingleton<RecapKeySound>(RecapSystemKeySound.new);
     getIt.registerFactory(() => FetchRecapUseCase(getIt<RecapRepository>()));
     getIt.registerLazySingleton(() => const BuildRecapStoryUseCase());
     getIt.registerFactory(

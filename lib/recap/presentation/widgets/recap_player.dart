@@ -56,6 +56,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
     }
     _playback.attach([for (final scene in _scenes) scene.timeline],
         start: start);
+    widget.keys.onConfirm = _confirm;
     widget.keys.onTick = (dt) =>
         _scenes[_playback.index]
         .advance(_playback.time, _playback.leaveAt, dt, widget.keys);
@@ -64,6 +65,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
   @override
   void dispose() {
     widget.keys.onTick = null;
+    widget.keys.onConfirm = null;
     widget.keys.walking = false;
     for (final scene in _scenes) {
       scene.dispose();
@@ -78,6 +80,19 @@ class _RecapPlayerState extends State<RecapPlayer> {
 
   bool _sharing = false;
 
+  void _confirm() {
+    if (_onCard) {
+      _share();
+      return;
+    }
+    final to = _scenes[_playback.index].confirm(_playback.time);
+    if (to == null || to >= _playback.leaveAt) {
+      _playback.next();
+    } else {
+      _playback.skipTo(to);
+    }
+  }
+
   void _watchAgain() {
     // By the end of a full watch the shell holds everything again.
     for (final scene in _scenes) {
@@ -90,7 +105,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
     final view = _scenes[_playback.index].ending;
     if (_sharing || view == null) return;
     _sharing = true;
-    widget.keys.cue(RecapKey.a);
+    widget.keys.cue(RecapKey.o);
     final image = await view.export();
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();

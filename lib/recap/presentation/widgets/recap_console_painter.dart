@@ -37,25 +37,30 @@ class RecapConsolePainter extends CustomPainter {
       );
       y += height;
     }
-    _key(canvas, art.pill, RecapConsoleDimens.pillLeft);
-    _key(canvas, art.pill, RecapConsoleDimens.pillRight);
-    _key(canvas, _dpad, RecapConsoleDimens.dpad);
-    _key(canvas, keys.isDown(RecapKey.a) ? art.buttonPressed : art.button,
-        RecapConsoleDimens.buttonA);
-    _key(canvas, keys.isDown(RecapKey.b) ? art.buttonPressed : art.button,
-        RecapConsoleDimens.buttonB);
+    _image(canvas, art.dpad, RecapConsoleDimens.dpad);
+    _image(canvas, art.buttonO, RecapConsoleDimens.buttonO);
+    for (final key in RecapKey.values) {
+      final pose = keys.pose(key);
+      if (pose == null) continue;
+      final (depth, lit) = pose;
+      final design = key == RecapKey.o
+          ? RecapConsoleDimens.buttonO
+          : RecapConsoleDimens.dpad;
+      final sheet = art.keys[key]!;
+      final width = sheet.width / 6, height = sheet.height / 2;
+      canvas.drawImageRect(
+        sheet,
+        Rect.fromLTWH(
+            (depth.round() + 1) * width, lit ? height : 0, width, height),
+        layout.control(design),
+        _paint,
+      );
+    }
     canvas.restore();
   }
 
-  ui.Image get _dpad {
-    if (keys.isDown(RecapKey.right)) return art.dpadRight;
-    if (keys.isDown(RecapKey.left)) return art.dpadLeft;
-    if (keys.isDown(RecapKey.up)) return art.dpadUp;
-    if (keys.isDown(RecapKey.down)) return art.dpadDown;
-    return art.dpad;
-  }
-
-  void _key(Canvas canvas, ui.Image image, Rect design) => canvas.drawImageRect(
+  void _image(Canvas canvas, ui.Image image, Rect design) =>
+      canvas.drawImageRect(
         image,
         Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
         layout.control(design),
