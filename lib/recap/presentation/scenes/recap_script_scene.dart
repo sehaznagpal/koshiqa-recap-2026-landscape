@@ -321,16 +321,11 @@ class RecapScriptScene extends RecapScene {
     }
     final shift = _shift(t, leaveAt);
     if (climb == null) {
-      // He drifts from the middle back to his usual place as he walks on.
-      final glide = behind != null && segment == 0
-          ? RecapTrophy.centred *
-              (1 - Curves.easeInOut.transform(recapSpan(t, 0, 2.5)))
-          : 0.0;
       stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
           lift: shift != 0
               ? 0
               : _bob(t) + (item?.dip(t) ?? 0) + (frame.resting ? _breath : 0),
-          shift: shift + glide);
+          shift: shift);
     } else {
       canvas.save();
       canvas.translate(0, frame.resting ? -_breath : 0);
@@ -374,13 +369,15 @@ class RecapScriptScene extends RecapScene {
     final near = Curves.easeInOut.transform(span(0.1, RecapTimings.runEnds));
     final e = Curves.easeInOut
         .transform(span(RecapTimings.leapFrom, RecapTimings.leapTo));
-    const ledge = RecapDimens.designWidth / 2 + 34;
+    const ledge = RecapDimens.tortyX + 34;
+    // Where the next road begins, once he is on it.
+    const landing = RecapDimens.tortyX - 53;
     double lerp(double a, double b, double p) => a + (b - a) * p;
     final leaving = e > 0
-        ? lerp(ledge, -10, e)
+        ? lerp(ledge, -90, e)
         : lerp(width + 60, ledge, near);
     // Never closer than the gap between them.
-    final road = lerp(width + 60, 120, e), behind = lerp(width + 60, 0, e);
+    final road = lerp(width + 60, landing, e), behind = lerp(width + 60, 0, e);
 
     final soft = trophy.blur(t);
     canvas.save();
@@ -407,7 +404,7 @@ class RecapScriptScene extends RecapScene {
       if (e > 0) {
         canvas.save();
         canvas.clipRect(Rect.fromLTRB(behind, 0, width, height));
-        canvas.translate(road - 120, 0);
+        canvas.translate(road - landing, 0);
         onward.paint(canvas, 0, height, double.infinity,
             shift: 0,
             textScale: frame.textScale,
@@ -433,7 +430,7 @@ class RecapScriptScene extends RecapScene {
       final bend = trophy.bend(t);
       // With no walk to hand over to, he leaves the screen as usual.
       final off = _shift(t, frame.leaveAt);
-      final shift = trophy.shift(t) + off;
+      final shift = off;
       final x = RecapDimens.tortyLeft + RecapDimens.torty.width / 2 + shift;
       final feet = RecapStage.feet(height);
       canvas.save();
@@ -451,8 +448,7 @@ class RecapScriptScene extends RecapScene {
     }
     trophy.paint(canvas, stage, _card!, height, t);
     for (final dialog in _dialogs) {
-      dialog.paint(canvas, t, height, frame.leaveAt,
-          aside: RecapTrophy.centred);
+      dialog.paint(canvas, t, height, frame.leaveAt);
     }
   }
 
@@ -478,7 +474,7 @@ class RecapScriptScene extends RecapScene {
   /// [gone] seconds after the tap. He stays in the middle as the lands move.
   void _paintLeap(Canvas canvas, double height, double gone) {
     double span(double from, double to) => recapSpan(gone, from, to);
-    const x = RecapDimens.designWidth / 2;
+    const x = RecapDimens.tortyX;
     const from = RecapTimings.leapFrom, to = RecapTimings.leapTo;
     final feet = RecapStage.feet(height);
     final air = span(from, to);
@@ -508,7 +504,7 @@ class RecapScriptScene extends RecapScene {
     canvas.scale(1 + 0.12 * squash, 1 - 0.18 * squash);
     canvas.translate(-x, -feet);
     stage.torty(canvas, height, pose,
-        lift: lift, shift: RecapTrophy.centred, shadow: !flying);
+        lift: lift, shadow: !flying);
     canvas.restore();
 
     final dust = span(to, to + 0.5);

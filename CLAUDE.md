@@ -18,6 +18,10 @@ Apply these to every chapter. They live in the shared widgets:
 - The top line starts at the same height on every screen.
 - Balance line breaks. Never leave a single word alone on the last line.
 - No clouds, sun, kites or board behind text.
+- Whenever Torty stops, his centre is at 24% of the screen width, fully
+  visible, in every scene and behind every card (`RecapDimens.tortyX`). Fit
+  boards and props around him (board right, Torty left, item between, nothing
+  overlapping); never move the camera or Torty to make room.
 - One story = one tap. Related lines play by themselves.
 - Picked-up items get the item card. Normal stats never do.
 

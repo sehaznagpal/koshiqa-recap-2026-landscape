@@ -121,22 +121,28 @@ class RecapItemCard {
           _inner);
 
   /// Sets [value] with its capitals starting at [capTop], [t] seconds into
-  /// arriving, and returns its last baseline. Nothing is drawn without a
+  /// arriving, and returns the lowest point of its letters. Nothing is drawn without a
   /// canvas.
   double _say(Canvas? canvas, String value, double capTop, double t,
       {double size = 16, FontWeight weight = FontWeight.w400}) {
     final painter = _painter(value, size, weight);
     final lines = painter.computeLineMetrics();
     final y = capTop - (lines.first.baseline - RecapInk.capShare * size);
-    final baseline = y + lines.last.baseline;
+    final end = painter
+        .getPositionForOffset(Offset(0, lines.last.baseline - 2))
+        .offset;
+    final last = painter.getLineBoundary(TextPosition(offset: end));
+    final lowest = y +
+        lines.last.baseline +
+        RecapInk.drop(value.substring(last.start, last.end), size);
     final enter = Curves.easeOutCubic.transform(recapSpan(t, 0, 0.45));
-    if (canvas == null || enter <= 0) return baseline;
+    if (canvas == null || enter <= 0) return lowest;
     final at = Offset(_mid - painter.width / 2, y + (1 - enter) * 12);
     canvas.saveLayer((at & painter.size).inflate(12),
         Paint()..color = RecapColors.opaque.withValues(alpha: enter));
     painter.paint(canvas, at);
     canvas.restore();
-    return baseline;
+    return lowest;
   }
 
   double _lead(Canvas? canvas, double s) =>
@@ -233,22 +239,30 @@ class RecapItemCard {
     return end + _pad;
   }
 
-  /// Three stops on one line, which dips where the walk was missed.
+  /// Three stops on one line, which dips where the walk was missed. The end
+  /// labels sit above their dots and the middle one below, clear of the line.
   double _yoyo(Canvas? canvas, double s) {
     var y = _lead(canvas, s);
     y = _say(canvas, card.hero, y, s - 2.7,
         size: 36, weight: FontWeight.w700);
-    final row = y + _below + 12;
-    const stops = [width * 0.19, width * 0.49, width * 0.79];
-    const dip = 26.0;
-    Offset on(double p) => Offset(
-        stops.first + (stops.last - stops.first) * p, row + dip * sin(pi * p));
-    final foot = row + dip + 8;
-    final height = foot + 13 * 1.3 + _pad;
+    const dot = 7.0, apart = 10.0, edge = 20.0, tall = 13 * 1.3, dip = 26.0;
+    final labels = [
+      for (final place in card.places.take(3))
+        _painter(place, 13, FontWeight.w500),
+    ];
+    final row = y + _below + tall + apart + dot;
+    final foot = row + dip + dot + apart + tall;
+    final height = foot + _pad;
     if (canvas == null) return height;
 
+    // Far enough in that no label comes near an edge.
+    final first = max(width * 0.19, edge + labels.first.width / 2);
+    final last = min(width * 0.81, width - edge - labels.last.width / 2);
+    Offset on(double p) =>
+        Offset(first + (last - first) * p, row + dip * sin(pi * p));
+
     final seen = recapSpan(s, 0.4, 0.8);
-    final line = Path()..moveTo(stops.first, row);
+    final line = Path()..moveTo(first, row);
     for (var p = 0.05; p <= 1.001; p += 0.05) {
       line.lineTo(on(p).dx, on(p).dy);
     }
@@ -257,21 +271,24 @@ class RecapItemCard {
       ..strokeWidth = 2.5
       ..color = RecapColors.opaque.withValues(alpha: 0.6 * seen);
     canvas.drawPath(line, stroke);
-    for (var i = 0; i < card.places.length && i < 3; i++) {
+    for (var i = 0; i < labels.length; i++) {
       final at = on(i / 2);
       // The missed one is hollow.
-      canvas.drawCircle(at, 7,
+      canvas.drawCircle(
+          at,
+          dot,
           Paint()
             ..color = (i == 1 ? _looks[card.kind]!.$1 : RecapColors.opaque)
                 .withValues(alpha: seen));
       if (i == 1) {
-        canvas.drawCircle(at, 7,
+        canvas.drawCircle(at, dot,
             stroke..color = RecapColors.opaque.withValues(alpha: seen));
       }
-      final label = _painter(card.places[i], 13, FontWeight.w500);
       if (seen > 0) {
-        label.paint(
-            canvas, Offset(stops[i] - label.width / 2, at.dy + 12));
+        final top = i == 1
+            ? at.dy + dot + apart
+            : at.dy - dot - apart - labels[i].height;
+        labels[i].paint(canvas, Offset(at.dx - labels[i].width / 2, top));
       }
     }
     // Along the line, then up to the top edge like the other items.

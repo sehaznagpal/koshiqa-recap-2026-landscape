@@ -22,6 +22,7 @@ abstract final class RecapDepthDimens {
   static const double backDrop = 30;
   static const double mistDrop = 38;
   static const double hoodMistDrop = 42;
+  static const double assamMistDrop = 92;
 
   /// The top of the path.
   static const double pathTop = 602;

@@ -125,6 +125,7 @@ class RecapStatView {
     final heroTop = leadTop +
         _lead.height -
         _lead.lineHeight * (1 - RecapInk.top.$2) +
+        RecapInk.drop(_lead.lastLine, RecapTextStyles.statTop.fontSize!) +
         _gap;
 
     var below = heroTop;
@@ -136,7 +137,9 @@ class RecapStatView {
       either(big, _bigLater, stat.numberAt, top);
       below = top +
           big.height -
-          big.lineHeight * (1 - RecapInk.statement.$2);
+          big.lineHeight * (1 - RecapInk.statement.$2) +
+          RecapInk.drop(
+              big.lastLine, RecapTextStyles.statement.fontSize!);
     }
 
     final enter = recapEnter(t, stat.numberAt, RecapTimings.headerEnter);

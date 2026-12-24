@@ -10,7 +10,9 @@ abstract final class RecapDimens {
   static const double feetLine = 89;
 
   static const Size torty = Size(96, 120);
-  static const double tortyLeft = 25;
+  /// Where his middle is whenever he stops.
+  static const double tortyX = designWidth * 0.24;
+  static const double tortyLeft = tortyX - 48;
 
   /// Units of ground per walk frame.
   static const double stride = 4.5;
@@ -41,7 +43,7 @@ abstract final class RecapDimens {
 
   static const Size button = Size(150, 44);
 
-  static const double dialogLeft = 23;
+  static const double dialogLeft = 33;
   static const double dialogWidth = 300;
 
   /// Space between Torty's head and the box above him.

@@ -33,25 +33,18 @@ class RecapTrophy {
   /// Where it lies, at the right edge of the path.
   static const double lies = 312;
 
-  /// From his usual place to the middle of the screen.
-  static const double centred =
-      RecapDimens.designWidth / 2 - (RecapDimens.tortyLeft + 48);
-
   /// How far the path moves under him as he walks over.
-  static const double ground =
-      lies - (RecapDimens.designWidth / 2 + 50);
+  static const double ground = lies - (RecapDimens.tortyX + 50);
 
   static double _walked(double t) =>
       Curves.easeInOut.transform(recapSpan(t, walk, arrive));
-
-  double shift(double t) => centred * _walked(t);
 
   RecapPose pose(double t) {
     if (t < notice) return RecapPose.happy;
     if (t < walk) return RecapPose.thinking;
     if (t < arrive) {
       return RecapPose.values[RecapPose.walk0.index +
-          (shift(t) ~/ RecapDimens.stride) % 8];
+          (ground * _walked(t) ~/ RecapDimens.stride) % 8];
     }
     if (t < look) return RecapPose.happy;
     if (t < glad) return RecapPose.starstruck;
@@ -88,7 +81,7 @@ class RecapTrophy {
       double t) {
     final feet = RecapStage.feet(height);
     final head = RecapStage.headTop(height);
-    const middle = RecapDimens.designWidth / 2;
+    const middle = RecapDimens.tortyX;
     final overhead = Offset(middle, head - 22);
     if (t < grab) {
       paintLying(canvas, stage, height, lies - ground * _walked(t));

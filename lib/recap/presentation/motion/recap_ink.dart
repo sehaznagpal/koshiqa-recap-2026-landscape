@@ -14,6 +14,13 @@ abstract final class RecapInk {
   static (double, double) closing = (0.21, 0.75);
   static (double, double) statement = (0.18, 0.78);
 
+  /// How far g, j, p, q and y hang below the line, as a share of the size.
+  static double dropShare = 0.22;
+
+  /// The extra room [line] needs below its baseline.
+  static double drop(String line, double size) =>
+      line.contains(RegExp('[gjpqy]')) ? dropShare * size : 0;
+
   /// Space Grotesk's capital and digit height, as a share of its size.
   static double capShare = 0.7;
 
@@ -41,6 +48,8 @@ abstract final class RecapInk {
     top = await rows('H', RecapTextStyles.statTop);
     closing = await rows('H', RecapTextStyles.statClosing);
     statement = await rows('H', RecapTextStyles.statement);
+    final hangs = await rows('y', RecapTextStyles.statement);
+    dropShare = (hangs.$2 - statement.$2) * 1.08;
     final bold = await rows('H', RecapTextStyles.card(64, FontWeight.w700));
     capShare = (bold.$2 - bold.$1) * 1.05;
     presentsFoot = (await rows('q', RecapTextStyles.presents)).$2;

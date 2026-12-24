@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/animation.dart';
 import 'package:intl/intl.dart';
+import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
@@ -97,27 +98,8 @@ class RecapJourney {
   /// land shows while he stands.
   static const double _approach = 230, _exit = 220;
 
-  /// How far left of the middle he stands to share a scene with a board.
-  static const double _left = -100;
-
-  /// (from, to, offset before, offset after) as he moves across the screen.
-  final List<(double, double, double, double)> _glides = [];
-
-  /// How far he is from the middle of the screen.
-  double aside(double time) {
-    var at = 0.0;
-    for (final (from, to, x0, x1) in _glides) {
-      if (time < from) break;
-      final p = Curves.easeInOut.transform(recapSpan(time, from, to));
-      at = x0 + (x1 - x0) * p;
-    }
-    return at;
-  }
-
-  void _glide(double from, double seconds, double to) {
-    final now = _glides.isEmpty ? 0.0 : _glides.last.$4;
-    if (now != to) _glides.add((from, from + seconds, now, to));
-  }
+  /// Where an item lies when it waits between him and a welcome board.
+  static const double _between = 178;
   static const double _walk = 50;
 
   double _time = 0, _x = 0;
@@ -212,19 +194,24 @@ class RecapJourney {
     pickups.add(RecapPickup(card,
         start: from,
         // Across a standing scene it lies between him and the board.
-        x: _x + (standing ? 7 : RecapPickup.distance + RecapPickup.reach),
+        x: _x +
+            (standing
+                ? _between - RecapDimens.tortyX
+                : RecapPickup.distance + RecapPickup.reach),
         drop: start + rest,
         noticed: noticed,
         reacts: reacts,
         lifts: lifts));
     _stand(from + RecapPickup.walk);
     const walking = RecapPickup.arrive - RecapPickup.walk;
-    if (standing) {
-      _glide(_time, walking, 130 - 173);
-      _go(walking, 0, RecapGait.walk);
-    } else {
-      _go(walking, RecapPickup.distance, RecapGait.walk, Curves.easeInOut);
-    }
+    // A few steps only, so the board never reaches him.
+    _go(
+        walking,
+        standing
+            ? _between - RecapDimens.tortyX - RecapPickup.reach
+            : RecapPickup.distance,
+        RecapGait.walk,
+        Curves.easeInOut);
     _close(land, start, rest,
         after: RecapCard.fall,
         cues: cues,
@@ -315,13 +302,9 @@ class RecapJourney {
         RecapTimings.bridgeCross *
             (_approach + bridgeLength / 2) /
             across);
-    // Back to the middle as he sets off.
-    _glide(_time, 1.5, 0);
     _go(RecapTimings.bridgeCross, across, RecapGait.walk);
     land.board = _x;
     final there = _time - start;
-    // And to the left of the board as he arrives.
-    _glide(_time - 1.2, 1.2, _left);
     final month = land.contest.month;
     final months = [
       for (var back = 2; back >= 0; back--) _month((month - back - 1) % 12 + 1),
@@ -443,7 +426,6 @@ class RecapJourney {
 
   void _medals(RecapDataEntity data, int land) {
     final start = _time;
-    _glide(start, RecapTimings.moveBetween, 0);
     _go(RecapTimings.moveBetween, _walk * RecapTimings.moveBetween,
         RecapGait.walk, Curves.easeInOut);
     const hung = 1.4, closing = 2.8;

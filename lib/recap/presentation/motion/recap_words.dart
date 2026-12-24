@@ -60,6 +60,7 @@ class RecapWords {
     ];
     lineHeight = images.first.height;
     var breaks = _breaks(images, gap, maxWidth);
+    final parts = text.split(' ');
     if (centred && breaks.length > 1) {
       // As narrow as the same number of lines allows, so they come out even.
       var low = images.fold(0.0, (w, i) => i.width > w ? i.width : w);
@@ -80,6 +81,7 @@ class RecapWords {
         breaks[last]--;
       }
     }
+    _lastLine = parts.sublist(breaks.last).join(' ');
     for (var line = 0; line < breaks.length; line++) {
       final end =
           line + 1 < breaks.length ? breaks[line + 1] : images.length;
@@ -114,6 +116,9 @@ class RecapWords {
   double lineHeight = 0;
 
   double get height => lineHeight * _lines.length;
+
+  String get lastLine => _lastLine;
+  String _lastLine = '';
   int get count => _words.length;
 
   /// [left] is the centre when centred. With [whole] the text fades in at

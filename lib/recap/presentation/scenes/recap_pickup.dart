@@ -46,7 +46,7 @@ class RecapPickup {
   static const double reach = 50;
 
   /// How far he walks to it, so that it is noticed at the right edge.
-  static const double distance = 312 - (RecapDimens.designWidth / 2 + reach);
+  static const double distance = 312 - (RecapDimens.tortyX + reach);
 
   /// His face, or null while he walks over.
   RecapPose? pose(double s) {

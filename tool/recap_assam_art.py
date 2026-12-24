@@ -57,10 +57,6 @@ def layers():
     far = {}
     ridge(far, waves(386, 26, 9), rgb("8fb8bd"), rgb("a9cdcd"), 580)
     ridge(far, waves(424, 18, 7), rgb("6fa3a2"), rgb("8ab9b5"), 580)
-    for y in (446, 462):
-        for x in range(0, W, 2):
-            if (x // 34) % 3 != 2:
-                box(far, x, y, 2, 4, (214, 232, 232, 150))
     save("recap_depth_assam_far.png", far, W, H, top=340)
 
     # The wide river and its near bank.

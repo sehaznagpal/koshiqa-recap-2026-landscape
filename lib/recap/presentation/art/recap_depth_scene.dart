@@ -153,7 +153,10 @@ class RecapDepthScene {
         theme.sky.last, RecapDepthTints.light, RecapDepthTints.haze)!;
     final drop = land == RecapLandSet.hood
         ? RecapDepthDimens.hoodMistDrop
-        : RecapDepthDimens.mistDrop;
+        : land == RecapLandSet.assam
+            // Low enough to leave the ferry clear.
+            ? RecapDepthDimens.assamMistDrop
+            : RecapDepthDimens.mistDrop;
     final bottom = height + drop * _scale;
     final travel = scroll * RecapDepthDimens.hazeSpeed;
     final painted = _painted.contains(land);

@@ -47,7 +47,7 @@ class RecapJourneyView {
   RecapStep get _step => journey.steps[index];
 
   static const double _w = RecapDimens.designWidth;
-  static const double _home = _w / 2;
+  static const double _home = RecapDimens.tortyX;
 
   /// Where the calendar stands.
   static const double _monthsAt = 0.2;
@@ -216,6 +216,7 @@ class RecapJourneyView {
       stage.depth.mist(canvas, view, height, camera, _set(season), theme,
           slide: slide);
     }
+    _scenery.rhinos(canvas, feet, camera, share(RecapSeason.monsoon));
     _scenery.river(canvas, view, height);
     // The gap he leapt: soft clouds below the first ledge.
     final ledge = screen(journey.lands.first.from);
@@ -239,13 +240,12 @@ class RecapJourneyView {
     final drop = onBridge == 0
         ? 0.0
         : RecapScenery.drop(_onDeck(camera));
-    final aside = journey.aside(at);
-    final hold = RecapHoldPoint(_home + shift + aside,
-        RecapStage.headTop(height) + drop, feet + drop);
+    final hold = RecapHoldPoint(
+        _home + shift, RecapStage.headTop(height) + drop, feet + drop);
     // A skipping step or two of excitement over the water.
     final hop = onBridge > 0 && _moving(at) ? 4 * sin(at * 9).abs() : 0.0;
     _paintTorty(
-        canvas, height, at, hold, shift + aside, shift, drop - breath - hop,
+        canvas, height, at, hold, shift, drop - breath - hop,
         resting);
     _paintItems(canvas, at, camera, hold, screen, height);
     if (t < leaveAt + RecapTimings.textLeave) {
@@ -420,8 +420,7 @@ class RecapJourneyView {
     }
     final gait = journey.gait(at);
     if (gait == RecapGait.walk) {
-      return walking(
-          journey.camera(at) + journey.aside(at), RecapDimens.stride);
+      return walking(journey.camera(at), RecapDimens.stride);
     }
     if (gait == RecapGait.run) {
       return walking(journey.camera(at), RecapDimens.sprintStride);
@@ -448,7 +447,7 @@ class RecapJourneyView {
   }
 
   void _paintTorty(Canvas canvas, double height, double at, RecapHoldPoint hold,
-      double offset, double shift, double drop, bool resting) {
+      double shift, double drop, bool resting) {
     final found = _finding(at);
     final bend =
         found == null ? 0.0 : journey.pickups[found.$1].bending(found.$2);
@@ -472,7 +471,7 @@ class RecapJourneyView {
     canvas.scale(1 + 0.06 * bend + 0.04 * squash,
         1 - 0.2 * bend - 0.07 * squash - 0.05 * nod);
     canvas.translate(-hold.x, -hold.feet);
-    stage.torty(canvas, height, pose, lift: -drop + thrilled, shift: offset);
+    stage.torty(canvas, height, pose, lift: -drop + thrilled, shift: shift);
     canvas.restore();
   }
 

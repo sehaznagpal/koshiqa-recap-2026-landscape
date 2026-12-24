@@ -11,7 +11,7 @@ import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 /// (art, size, camera distance past arrival, left edge on screen there).
 typedef _Prop = (String, Size, double, double);
 
-const double _home = RecapDimens.designWidth / 2;
+const double _home = RecapDimens.tortyX;
 const double _mid = 0.6;
 
 const Map<RecapSeason, List<_Prop>> _landmarks = {
@@ -88,9 +88,23 @@ class RecapScenery {
       final stop = land.board ?? land.arrival;
       double at(double x, double speed) => x + (stop - camera) * speed;
       _rangGhar(canvas, at(236, RecapDepthDimens.farSpeed), feet - 134, alpha);
-      _ferry(canvas, at(128, RecapDepthDimens.midSpeed) + sin(_clock * 0.4) * 8,
-          feet - 86 + (sin(_clock * 2) > 0 ? 2 : 0), alpha);
-      _rhino(canvas, at(146, RecapDepthDimens.propSpeed), feet - 62, alpha);
+      _ferry(canvas, at(138, RecapDepthDimens.midSpeed) + sin(_clock * 0.4) * 3,
+          feet - 104 + (sin(_clock * 2) > 0 ? 2 : 0), alpha);
+    }
+  }
+
+  /// One in the grass, between him and the board.
+  void rhinos(Canvas canvas, double feet, double camera, double alpha) {
+    if (alpha <= 0) return;
+    const scale = 1.3;
+    for (final land in journey.lands) {
+      if (land.season != RecapSeason.monsoon) continue;
+      final stop = land.board ?? land.arrival;
+      canvas.save();
+      canvas.translate(135 + stop - camera, feet - 28 - 32 * scale);
+      canvas.scale(scale);
+      _rhino(canvas, 0, 0, alpha);
+      canvas.restore();
     }
   }
 
@@ -153,8 +167,6 @@ class RecapScenery {
   /// The middle layer: each land's rolling ground and what stands on it.
   void middle(Canvas canvas, Rect view, double feet, double camera,
       double Function(RecapSeason) share) {
-    final travel = camera * _mid;
-    final wet = share(RecapSeason.monsoon);
     for (final land in journey.lands) {
       for (final (art, size, past, left) in _landmarks[land.season]!) {
         final x = left + (land.arrival + past - camera) * _mid;
@@ -169,16 +181,6 @@ class RecapScenery {
         final rect = Offset(x, feet - 28 - size.height) & size;
         stage.tinted(canvas, art, rect,
             Color.lerp(sky.sky[2], sky.ink, RecapDepthTints.mid + 0.08)!);
-      }
-    }
-    if (wet > 0) {
-      for (var i = 0; i < 3; i++) {
-        _repeat(
-            view,
-            travel - _clock * (6 + i * 2) + i * 130,
-            420,
-            (x, _) => _box(canvas, x, feet - 120 + i * 30, 190, 8,
-                RecapColors.opaque, 0.18 * wet));
       }
     }
   }
