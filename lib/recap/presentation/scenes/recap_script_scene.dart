@@ -13,14 +13,13 @@ import 'package:koshiqa/recap/presentation/scenes/recap_climb_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_crowd_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_ending_view.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_hud.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 
 /// Draws any entry of the script over the shared world.
 class RecapScriptScene extends RecapScene {
-  RecapScriptScene(this.spec, this.stage, this.hud,
+  RecapScriptScene(this.spec, this.stage,
       {required this.data,
       required this.fromIndex,
       required this.carried,
@@ -29,7 +28,6 @@ class RecapScriptScene extends RecapScene {
 
   final RecapScreenSpec spec;
   final RecapStage stage;
-  final RecapHud hud;
 
   final RecapDataEntity data;
 
@@ -52,12 +50,10 @@ class RecapScriptScene extends RecapScene {
   List<RecapBlockView> _blocks = const [];
   List<RecapDialog> _dialogs = const [];
   RecapItemView? _item;
-  late final RecapCrowdView? _crowd = spec.crowd == null
-      ? null
-      : RecapCrowdView(spec.crowd!, stage);
-  late final RecapClimbView? _climb = spec.climb == null
-      ? null
-      : RecapClimbView(spec.climb!, stage);
+  late final RecapCrowdView? _crowd =
+      spec.crowd == null ? null : RecapCrowdView(spec.crowd!, stage);
+  late final RecapClimbView? _climb =
+      spec.climb == null ? null : RecapClimbView(spec.climb!, stage);
   double _textScale = 0;
   double _previous = 0;
 
@@ -85,8 +81,8 @@ class RecapScriptScene extends RecapScene {
             ? 0
             : RecapTimings.textLeave +
                 (_ends
-                ? RecapTimings.walkOff
-                : spec.tail ?? RecapTimings.quiet),
+                    ? RecapTimings.walkOff
+                    : spec.tail ?? RecapTimings.quiet),
       );
 
   @override
@@ -117,9 +113,6 @@ class RecapScriptScene extends RecapScene {
         (1 - time / RecapTimings.walkIn);
   }
 
-  /// What the shell shows as the card fills.
-  int get _held => fromIndex ? RecapEndingView.stickerCount : carried;
-
   /// Moves the world, the console keys and the haptics along with the screen.
   void advance(double time, double leaveAt, double dt, RecapKeys keys) {
     final lead = spec.blend < RecapTimings.weatherLead
@@ -137,8 +130,7 @@ class RecapScriptScene extends RecapScene {
       glimmer: spec.glimmer,
     );
     final dawn = spec.dawn;
-    stage.world.dawn =
-        dawn == null ? null : recapSpan(time, dawn.$1, dawn.$2);
+    stage.world.dawn = dawn == null ? null : recapSpan(time, dawn.$1, dawn.$2);
     keys.walking = stage.world.speed > 0 ||
         _shift(time, leaveAt) != 0 ||
         (spec.ending != null && time < RecapTimings.cardFrom);
@@ -173,8 +165,7 @@ class RecapScriptScene extends RecapScene {
         if (cue.beat.talk != null) RecapDialog(cue, stage, textScale),
     ];
     if (spec.moment case final moment?) {
-      _item =
-          RecapItemView(moment, stage, textScale, climb: _climb);
+      _item = RecapItemView(moment, stage, textScale, climb: _climb);
     }
   }
 
@@ -185,7 +176,6 @@ class RecapScriptScene extends RecapScene {
     final height = frame.height;
     final leaveAt = frame.leaveAt;
     final item = _item;
-    final moment = spec.moment;
 
     if (spec.ending == RecapEnding.card) {
       _paintCard(canvas, t, height);
@@ -203,15 +193,13 @@ class RecapScriptScene extends RecapScene {
     // Only the world dims: Torty and the item are drawn after.
     final dim = item?.dim(t, leaveAt) ?? 0;
     if (dim > 0) {
-      canvas.drawRect(
-          Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
+      canvas.drawRect(Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
           Paint()..color = RecapColors.dim.withValues(alpha: 0.4 * dim));
     }
     final shift = _shift(t, leaveAt);
     if (climb == null) {
       stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
-          lift: shift != 0 ? 0 : _bob(t) + (item?.dip(t) ?? 0),
-          shift: shift);
+          lift: shift != 0 ? 0 : _bob(t) + (item?.dip(t) ?? 0), shift: shift);
     } else {
       climb.paintTorty(canvas, t, height, pose: item?.pose(t), shift: shift);
     }
@@ -223,50 +211,33 @@ class RecapScriptScene extends RecapScene {
       dialog.paint(canvas, t, height, leaveAt);
     }
 
-    final arrived = moment != null && t >= moment.land;
-    hud.paint(
-      canvas,
-      segment: segment,
-      segments: segments,
-      fill: (t / leaveAt).clamp(0.0, 1.0),
-      count: fromIndex && spec.chapter == 6
-          ? _held
-          : carried + (arrived ? 1 : 0),
-      pulse: moment == null
-          ? 0
-          : recapSpan(
-              t, moment.land, moment.land + RecapTimings.shellPulse),
-    );
-    item?.paintItem(canvas, t, height, hud.shellCentre(carried), leaveAt);
+    if (item != null) {
+      // Found items go into the shell on his back.
+      final (x, head) = climb?.anchor(height) ??
+          (
+            RecapDimens.tortyLeft + RecapDimens.torty.width / 2,
+            RecapStage.headTop(height),
+          );
+      item.paintItem(canvas, t, height,
+          Offset(x - 12, head + RecapDimens.shellDepth), leaveAt);
+    }
   }
 
   /// He walks off, the land sinks and the album page fills.
   void _paintCard(Canvas canvas, double t, double height) {
     final view = ending!;
-    final sink = Curves.easeIn.transform(recapSpan(
-        t, RecapTimings.landSinks, RecapTimings.landSinks + 1.2));
+    final sink = Curves.easeIn.transform(
+        recapSpan(t, RecapTimings.landSinks, RecapTimings.landSinks + 1.2));
     stage.paint(canvas, height, landDrop: sink * 160);
 
     final off = t * RecapTimings.walkOffSpeed;
-    final gone =
-        RecapDimens.tortyLeft + off > RecapDimens.designWidth;
+    final gone = RecapDimens.tortyLeft + off > RecapDimens.designWidth;
     if (!gone) {
       stage.torty(canvas, height, _stride(off), shift: off);
     }
 
-    final bar = view.barAlpha(t);
-    final shell = hud.shellCentre(_held);
-    if (bar > 0) {
-      canvas.saveLayer(
-          null, Paint()..color = RecapColors.opaque.withValues(alpha: bar));
-      hud.paint(canvas,
-          segment: segment,
-          segments: segments,
-          fill: 1,
-          count: view.inShell(t, _held));
-      canvas.restore();
-    }
-    view.paintForming(canvas, t, height, shell);
+    view.paintForming(
+        canvas, t, height, const Offset(RecapDimens.designWidth / 2, -30));
     view.paintActions(canvas, t, height);
   }
 

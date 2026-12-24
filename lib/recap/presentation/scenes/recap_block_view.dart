@@ -84,7 +84,7 @@ class RecapBlockView {
         rest += sizes[i];
       }
     }
-    const top = RecapDimens.barBottom + RecapDimens.textGap;
+    const top = RecapDimens.skyTop + RecapDimens.textGap;
     final room = RecapStage.headTop(height) - RecapDimens.textGap - top;
     final fit =
         headers == 0 ? 1.0 : min(1.0, max(0.4, (room - rest) / headers));

@@ -1,6 +1,4 @@
-abstract final class RecapStrings {
-  static String barName(String name) => "${name.toUpperCase()}'S 2026";
-  static String shellCount(int n) => '×$n';
+abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
 
   static String hello(String name) =>
       'Hey $name. You left a few things behind in 2026.';

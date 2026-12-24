@@ -177,12 +177,12 @@ class RecapCrowdView {
 
     canvas.save();
     // Never over the top bar, and up from behind the horizon.
-    canvas.clipRect(Rect.fromLTRB(0, RecapDimens.barBottom, _w, height));
+    canvas.clipRect(Rect.fromLTRB(0, RecapDimens.skyTop, _w, height));
 
     if (now >= crowd.riseAt) {
       canvas.save();
       canvas.clipRect(Rect.fromLTRB(0, 0, _w, horizon));
-      final span = horizon + 30 - RecapDimens.barBottom;
+      final span = horizon + 30 - RecapDimens.skyTop;
       for (var i = 0; i < RecapDimens.lanternCount; i++) {
         // One, then three, then all the rest.
         final born = crowd.riseAt +
@@ -196,7 +196,7 @@ class RecapCrowdView {
             sin(now * (0.5 + depth * 0.4) + i) * (3 + 5 * depth);
         final y = horizon + 18 - travel;
         var alpha = (0.4 + 0.6 * depth) *
-            ((y - RecapDimens.barBottom) / 40).clamp(0.0, 1.0);
+            ((y - RecapDimens.skyTop) / 40).clamp(0.0, 1.0);
         // Thinner and dimmer behind the words.
         final behind = (1 - ((y - text).abs() - 100) / 50).clamp(0.0, 1.0);
         alpha *= 1 - behind * reading * (i.isOdd ? 1 : 0.75);
@@ -214,7 +214,7 @@ class RecapCrowdView {
       RecapDimens.tortyLeft +
           48 +
           (free > 0 ? sin(free * 1.1) * 9 : shift),
-      max(RecapDimens.barBottom + 24, head - 20 - climbed),
+      max(RecapDimens.skyTop + 24, head - 20 - climbed),
     );
     final behind =
         (1 - ((at.dy - text).abs() - 100) / 50).clamp(0.0, 1.0);

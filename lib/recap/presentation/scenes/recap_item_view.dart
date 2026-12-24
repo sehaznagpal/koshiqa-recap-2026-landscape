@@ -62,9 +62,9 @@ class RecapItemView {
         RecapDimens.messageGap +
         _message.height;
     final head = _torty(height).$2;
-    final room = head - RecapDimens.barBottom - 24;
+    final room = head - RecapDimens.skyTop - 24;
     final fit = min(1.0, room / full);
-    final middle = (RecapDimens.barBottom + head) / 2;
+    final middle = (RecapDimens.skyTop + head) / 2;
     return (
       Rect.fromCenter(
           center: Offset(_centre, middle), width: _width, height: full),
@@ -326,7 +326,7 @@ class RecapItemView {
       final size = i.isEven ? 22.0 : 14.0;
       final at = from + Offset(cos(angle), sin(angle)) * reach;
       // Never over the top bar or down among the words.
-      if (at.dy < RecapDimens.barBottom || at.dy > from.dy + 60) continue;
+      if (at.dy < RecapDimens.skyTop || at.dy > from.dy + 60) continue;
       stage.vector(canvas, 'sparkle',
           Rect.fromCenter(center: at, width: size, height: size), 1 - p);
     }

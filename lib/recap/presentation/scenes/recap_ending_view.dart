@@ -94,26 +94,16 @@ class RecapEndingView {
     return false;
   }
 
-  /// What the shell still holds, out of [start].
-  int inShell(double t, int start) {
-    var gone = 0;
-    for (var order = 0; order < stickerCount; order++) {
-      if (t >= _leaves(order)) gone++;
-    }
-    return (start * (stickerCount - gone) / stickerCount).round();
-  }
-
-  /// The top bar, gone once the page is full.
-  double barAlpha(double t) => 1 - recapSpan(t, _full + 0.2, _full + 0.6);
-
   // Screen layout
 
-  /// Where the card sits on the console screen: below the X, above the button.
+  /// Where the card sits on the console screen, centred above the button.
   Rect cardRect(double height) {
-    final room = height - 52 - RecapDimens.cardActions;
-    final width = room * card.width / card.height;
-    return Rect.fromLTWH(
-        (RecapDimens.designWidth - width) / 2, 52, width, room);
+    final room = height - RecapDimens.cardActions;
+    final width = min(RecapDimens.designWidth - 2 * RecapDimens.cardSide,
+        (room - RecapDimens.skyTop) * card.width / card.height);
+    final tall = width * card.height / card.width;
+    return Rect.fromLTWH((RecapDimens.designWidth - width) / 2,
+        (room - tall) / 2, width, tall);
   }
 
   static Rect shareButton(double height) => Rect.fromLTWH(

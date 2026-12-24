@@ -71,7 +71,6 @@ class _RecapPlayerState extends State<RecapPlayer> {
       scene.dispose();
       scene.ending?.dispose();
     }
-    _scenes.first.hud.dispose();
     super.dispose();
   }
 
@@ -186,23 +185,6 @@ class _RecapPlayerState extends State<RecapPlayer> {
                   ],
                 ]);
               },
-            ),
-          ),
-          Positioned(
-            right: RecapDimens.closeRight * scale,
-            top: RecapDimens.barTop * scale,
-            width: RecapDimens.closeSize * scale,
-            height: RecapDimens.closeSize * scale,
-            child: ListenableBuilder(
-              listenable: _playback,
-              builder: (context, _) => IconButton(
-                padding: EdgeInsets.zero,
-                iconSize: 22 * scale,
-                tooltip: RecapStrings.close,
-                onPressed: () => Navigator.maybePop(context),
-                icon: Icon(Icons.close,
-                    color: _scenes.first.stage.world.theme.bar),
-              ),
             ),
           ),
         ]),

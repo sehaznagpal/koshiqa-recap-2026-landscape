@@ -211,7 +211,7 @@ class RecapStage {
   void weather(Canvas canvas, double height) {
     canvas.save();
     canvas.clipRect(
-        Rect.fromLTRB(0, RecapDimens.barBottom, _w, height));
+        Rect.fromLTRB(0, 0, _w, height));
     for (final MapEntry(key: season, value: look) in _seasons.entries) {
       final alpha = world.weather[season]!;
       if (alpha <= 0 || look.fall == 0) continue;

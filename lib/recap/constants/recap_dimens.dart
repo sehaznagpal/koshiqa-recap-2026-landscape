@@ -21,27 +21,20 @@ abstract final class RecapDimens {
   static const double lineGap = 10;
 
   /// Where every stat header sits, as a share of the screen's height.
-  static const double headerAt = 0.40;
+  static const double headerAt = 0.37;
   static const double aboveGap = 16;
   static const double belowGap = 20;
 
-  /// Nothing is drawn over the top bar, above this.
-  static const double barBottom = 50;
+  /// Text and props stay below this.
+  static const double skyTop = 16;
   static const double textGap = 8;
 
   /// The share of a header's line box its letters fill, and where they start.
   static const double headerBody = 0.68;
   static const double headerLead = 0.16;
 
-  static const Rect progress = Rect.fromLTWH(16, 6, 314, 4);
-  static const double progressGap = 4;
-  static const double barTop = 16;
-  static const double barHeight = 32;
-  static const double barLeft = 16;
-  static const double shellRight = 298;
-  static const Size shell = Size(36, 32);
-  static const double closeSize = 32;
-  static const double closeRight = 10;
+  /// How far below the top of his head found items go into his shell.
+  static const double shellDepth = 65;
 
   static const Size button = Size(204, 60);
 
@@ -77,6 +70,7 @@ abstract final class RecapDimens {
   static const Size card = Size(920, 1480);
   static const Size shareImage = Size(1080, 1920);
   static const double cardActions = 122;
+  static const double cardSide = 10;
 
   /// How tall new trees are: short of his head.
   static const double treeHeight = 62;
