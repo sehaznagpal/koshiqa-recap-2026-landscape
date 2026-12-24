@@ -418,16 +418,18 @@ class RecapJourneyView {
     final p = Curves.easeInOutCubic
         .transform(recapSpan(since - now * every, 0, roll));
     final middle = height * _monthsAt;
-    const window = 64.0;
+    const window = 32.0;
     canvas.save();
     canvas.clipRect(Rect.fromLTWH(0, middle - window / 2, _w, window));
     void month(int i, double offset, double alpha) {
-      final image = _label(months[i], 44, FontWeight.w700);
+      final image = _labels['${months[i]}|month'] ??= RecapTextImage(
+          months[i], RecapType.of(1).display(size: 20, weight: 600),
+          pad: true);
       image.paint(
           canvas,
           Offset((_w - image.width) / 2 - _w / 2 * gone,
               middle - image.height / 2 + offset),
-          const Color(0xFF14235C),
+          const Color(0xFF8A0E2E),
           alpha * (1 - gone));
     }
 

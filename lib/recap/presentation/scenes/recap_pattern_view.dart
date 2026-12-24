@@ -73,7 +73,7 @@ class RecapPatternView {
     final number = NumberFormat.decimalPattern('en_IN');
     switch (beat) {
       case RecapBeatOfDay.evening:
-        _evening = RecapEveningText(RecapStrings.hour(data.peakHour));
+        _evening = RecapEveningText(data.peakHour);
         label = _evening!.label;
       case RecapBeatOfDay.bolt:
         _bolt = RecapBoltText('${data.bigHourDays}',
@@ -106,6 +106,20 @@ class RecapPatternView {
                 _day(data.tenKRunTo)
               ]),
           stage);
+
+  /// The world's season under each beat, by the hour on the first.
+  static RecapSeason skyFor(RecapBeatOfDay beat, RecapDataEntity data) =>
+      beat == RecapBeatOfDay.evening &&
+              RecapEveningText.skyAt(data.peakHour) == RecapHourSky.night
+          ? RecapSeason.midnight
+          : RecapSeason.golden;
+
+  /// Whether the chapter opened here, with no walk before it.
+  bool? _alone;
+
+  /// Where the path stops on the first beat.
+  double _stopsAt(double t) =>
+      stage.world.scroll + RecapTimings.walkSpeed * max(0, 3.4 - t);
 
   static String _day(DateTime? date) =>
       date == null ? '' : DateFormat('d MMMM').format(date);
@@ -183,12 +197,15 @@ class RecapPatternView {
 
   void advance(double time, double leaveAt, double dt, RecapKeys keys) {
     final evening = beat == RecapBeatOfDay.evening;
-    final season = evening && time < 0.3
+    _alone ??= stage.world.clock == 0;
+    // It carries on from the autumn road unless it opens here.
+    final season = evening && time < 0.3 && !_alone!
         ? RecapSeason.autumn
-        : RecapSeason.golden;
+        : skyFor(beat, data);
     stage.world.advance(dt,
         sky: season,
-        falling: season,
+        falling:
+            season == RecapSeason.midnight ? RecapSeason.openSky : season,
         targetSpeed: 0,
         blend: evening ? 3 : RecapTimings.themeBlend,
         ground: RecapLandSet.mp);
@@ -238,7 +255,8 @@ class RecapPatternView {
     } else {
       // The hour is the sun here.
       stage.paint(canvas, height, sunk: sunk, sun: false, ground: false);
-      evening.paintSky(canvas, t, height, leaveAt, stage.world.clock);
+      evening.paintSky(canvas, t, height, leaveAt,
+          scroll: _stopsAt(t), alone: _alone ?? false);
       stage.land(canvas, height, behind: behind);
     }
     stage.weather(canvas, height);
@@ -258,7 +276,7 @@ class RecapPatternView {
     _items(canvas, t, height, leaveAt);
     if (beat == RecapBeatOfDay.shoe) _popups(canvas, t, height, 1 - gone);
     _patch?.paint(canvas, t, height, leaveAt);
-    _evening?.paint(canvas, t, height, leaveAt);
+    _evening?.paint(canvas, t, height, leaveAt, scroll: _stopsAt(t));
     _bolt?.paint(canvas, t, height, leaveAt);
     _card?.paint(canvas, height,
         s: t - _opens,

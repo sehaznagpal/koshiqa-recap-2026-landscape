@@ -5,15 +5,28 @@ Apply these to every chapter. They live in the shared widgets:
 `recap_item_card.dart` (item card). Chapters 5 and 6 use `recap_sky_group.dart`
 (a centred column). Use those rather than drawing text by hand.
 
+### All chapters
+
+- A text group's position is set once, from its finished layout. It never
+  shifts or re-centres when a later line arrives.
+- A small word never sits on the baseline beside a big number, except "31,240
+  steps.", "12K Club.", "62 days." and "64 days,". Use STACK (the word, 32,
+  centred under the number, 70, visible gap 12) or MIDDLE (the word, 32, beside
+  the number, vertically centred on the number's height).
+- The next thing starts only when the previous action has visibly finished.
+- A chapter opened on its own starts in its own sky and light, never in plain
+  blue first.
+
 ### Chapters 1 and 2: motion
 
 1. Never hold an empty gap for something that comes later. What is visible
    always looks like a finished, correctly spaced layout. If something arrives
    between two things, they glide apart (0.4s, easeInOutCubic).
-2. Boxes open sized to what is in them. Only the rocket, yo-yo and crown cards
-   grow: the bottom edge glides down 0.4s and the closing line appears in the
-   new space, 32 above it. Everywhere else every line is there from the start.
-3. Movements overlap slightly and share one easing. Nothing pops, jumps or
+2. Boxes open sized to what is in them. Only the rocket, yo-yo, crown and
+   backpack cards grow: the bottom edge glides down 0.4s and the new line
+   appears in the new space (the closing line 32 above it on the rocket and
+   crown, 24 on the yo-yo). Everywhere else every line is there from the start.
+3. Movements share one easing. Nothing pops, jumps or
    blinks. No bounce on text.
 4. Torty walks right, so text always leaves to the left.
 5. Snow, rain, petals and leaves are painted behind text, never over it.
@@ -78,16 +91,18 @@ Apply these to every chapter. They live in the shared widgets:
 - Text block centred between the top of the screen and the horizon, above any
   welcome board. No word alone on the last line. Numbers never wrap.
 - No typewriter (except Torty's dialog), bounce or spin, except an item doing
-  what it does (the crown bounces on, the yo-yo spins). Hold 1s after the last
+  what it does (the yo-yo spins). The crown floats down without bouncing. Hold 1s after the last
   line.
-- Solid blocks, strips and pills behind text are part of the layouts, except
-  in Contests.
+- Solid blocks, strips and pills behind text are part of the layouts. In
+  Contests only "It's okay." has one.
 - No clouds, sun, kites or board behind text.
 - Whenever Torty stops, his centre is at 24% of the screen width, fully
   visible, in every scene and behind every card (`RecapDimens.tortyX`). Fit
   boards and props around him (board right, Torty left, item between, nothing
   overlapping); never move the camera or Torty to make room.
 - One story = one tap. Related lines play by themselves.
+- The hour screen (chapter 3) shows the real sky at that hour, India time:
+  sunrise 5-8, high sun 8-16, sunset 16-19, rising moon and stars 19-5.
 - Picked-up items get the item card. Normal stats never do. The torch and the
   watering can have no card: they are shown being used.
 
@@ -96,11 +111,14 @@ Apply these to every chapter. They live in the shared widgets:
 - Uses chapter 1's fonts, navy text and centred layouts. No maroon text
   anywhere. Crimson is the only accent, never on Hyderabad's sky (the first
   contest's date sticker excepted).
-- No blocks, strips, side bars or underlines on text in this chapter.
+- No blocks, strips, side bars or underlines on text in this chapter, except
+  the crimson block behind "It's okay.".
 - Items are shown doing what they do: a rocket launches, a yo-yo is played
   with.
-- Closing lines use `RecapType.aside` (upright body face, 18) and stay on one line whenever they fit at
-  14 or larger.
+- Closing lines use `RecapType.aside` (upright body face, 18) on one line.
+  The rocket card's is the exception: display face, 26, gold.
+- "You managed it all." (chapter 1) is always deep crimson `8A0E2E`, with no
+  contrast fallback. Rolling month names are 20, semi-bold, the same crimson.
 
 ### Community and Koshiqa (chapters 5 and 6)
 
@@ -159,6 +177,8 @@ One shared widget, `recap_dialog.dart`. Never draw his words any other way.
   the closing line may sit below the graphic (the rocket), and the crown is
   worn on the top edge. An item being used
   may move inside the card (the yo-yo hangs in its own space above the text).
+- The crown is its card's star: about 130 wide on the top edge, with sun rays
+  from behind it over the sky and behind the card, never inside it.
 - Words are centred on one card and left aligned on the next. The closing line
   is treated differently from the lead (a solid strip). Contests cards are
   always centred, with no strip.

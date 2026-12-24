@@ -16,7 +16,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
 
   static const String daysLead = 'You showed up on';
   static String days(String n) => '$n days.';
-  static const String daysExcuses = 'Rain. Weddings. Mondays.';
+  static const String daysExcuses = 'Rain. Deadlines. Mondays.';
   static const String daysManaged = 'You managed it all.';
 
   // A no-break space (\u00A0) keeps a date, place or "10K" on its line.
@@ -31,8 +31,8 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
       "Into the shell it goes. Now, let's cross over into different states.";
 
   // The walk across the contest lands.
-  static const String joined = 'You joined your';
-  static const String firstContest = 'first contest.';
+  static String joined(String month) => 'In $month, you joined';
+  static const String firstContest = 'your first contest.';
   static String noPressure(int days) => '$days days of walking. No pressure.';
   static const String hitOn = 'You hit 10K\u00A0on';
   static String firstTry(int days) => 'of $days days. Quite the first try.';
@@ -42,6 +42,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String blameRain = 'We blame the rain.';
   static String missed(String place) => 'You missed $place.';
   static const String cameBack = 'You came right back.';
+  static const String areYouAYoyo = 'Are you a yo-yo?';
   static const String cameHome = 'You came home with';
   static String medals(int n) => switch (n) {
         1 => 'One medal.',
@@ -56,9 +57,8 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static String ofDays(int days) => 'of $days days.';
   static const String neverAway = 'You never stay away for long.';
   static const String regularLead = 'On regular days, you hit 10K';
-  static const String ofTheTime = 'of the time.';
   static const String giveContest = 'But give you a contest?';
-  static const String ofContestDays = 'of contest days.';
+  static const String bestInYou = 'Contests bring out the best in you.';
   static const String percent = '%';
   static String ranked(String state) => state.isEmpty
       ? 'You ranked'
@@ -87,7 +87,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String gloves = 'BOXING GLOVES';
   static String glovesStat(int won, int played) =>
       '$won of $played Step\u00A0Matches won';
-  static const String glovesMessage = "That's a strong year. Who's next?";
+  static const String glovesMessage = "That's a strong year. Who can beat you?";
   static const String whistle = "TORTY'S WHISTLE";
   static String whistleStat(int hours) => '$hours Torty\u00A0Hours joined';
   static const String whistleMessage =
@@ -168,7 +168,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String noticed = 'I noticed.';
   static const String youWon = 'You won';
   static String ofMatches(int played) =>
-      "of $played Step\u00A0Matches. Who's next?";
+      "of $played Step\u00A0Matches. Who can beat you?";
   static const String youFinished = 'You finished';
   static const String bullseye = 'Bingo Challenges.';
   static const String upFor = 'You were up for';

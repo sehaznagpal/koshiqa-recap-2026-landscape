@@ -276,9 +276,8 @@ class RecapJourney {
     _go(1.6, _walk * 1.6, RecapGait.walk, Curves.easeInOut);
     const nod = 2.4, cleared = 4.8;
     final cue = _cue(
-        RecapStat(RecapStrings.joined,
+        RecapStat(RecapStrings.joined(_month(contest.month)),
             layout: RecapStatLayout.highlight,
-            pill: _month(contest.month),
             big: RecapStrings.firstContest,
             closing: RecapStrings.noPressure(contest.days),
             leadAt: 0.3,
@@ -366,7 +365,8 @@ class RecapJourney {
               ? _rocket(data)
               : RecapCard.yoyo(
                   lead: RecapStrings.missed(before.name),
-                  hero: RecapStrings.cameBack),
+                  hero: RecapStrings.cameBack,
+                  after: RecapStrings.areYouAYoyo),
           noticed: first ? RecapPose.starstruck : RecapPose.suspicious,
           reacts: first ? RecapPose.starstruck : RecapPose.suspicious,
           lifts: first ? RecapPose.cheer : RecapPose.laugh,
@@ -438,17 +438,29 @@ class RecapJourney {
 
   void _medals(RecapDataEntity data, int land) {
     final start = _time;
-    _go(RecapTimings.moveBetween, _walk * RecapTimings.moveBetween,
-        RecapGait.walk, Curves.easeInOut);
+    // The welcome board is well behind him before anything is said.
+    final board = lands[land].board;
+    final past =
+        board == null ? 0.0 : board + RecapDimens.designWidth - _x;
+    if (past > _walk * RecapTimings.moveBetween) {
+      // Brisk, at no more than 18 frames a second.
+      _go(past / 80, past, RecapGait.walk);
+    } else {
+      _go(RecapTimings.moveBetween, _walk * RecapTimings.moveBetween,
+          RecapGait.walk, Curves.easeInOut);
+    }
+    final cleared = _time - start;
     const hung = 1.4, closing = 2.8;
     // Room for 10 to roll up to 12 and shine.
-    const rest = closing + 2.4 + RecapTimings.settled;
+    final rest = cleared + closing + 2.4 + RecapTimings.settled;
     final places = [
       for (final l in lands)
         if (l.contest.joined) l.contest.name,
     ].take(min(2, data.medals)).toList();
     acts.add(RecapAct(
-        start + hung, start + rest + RecapTimings.textLeave, RecapPose.proud));
+        start + cleared + hung,
+        start + rest + RecapTimings.textLeave,
+        RecapPose.proud));
     _close(land, start, rest, cues: [
       _cue(
           RecapStat(RecapStrings.cameHome,
@@ -462,7 +474,7 @@ class RecapJourney {
               medals: places,
               medalsAt: hung,
               closingAt: closing),
-          0,
+          cleared,
           rest),
     ]);
   }
@@ -475,7 +487,7 @@ class RecapJourney {
     const swap = 1.9 + 1.5 + 0.8;
     _go(swap, _walk * swap, RecapGait.walk);
     _go(RecapTimings.statCount, 220, RecapGait.run, Curves.easeInOut);
-    // Struck through and rewritten once the number lands.
+    // The last line follows once the number has landed.
     const rest = swap + RecapTimings.statCount + 1.4 + RecapTimings.settled;
     _close(land, start, rest, cues: [
       _cue(
@@ -484,14 +496,13 @@ class RecapJourney {
               accent: _warm(land),
               number: '${data.contestHitRate}',
               suffix: RecapStrings.percent,
-              closing: RecapStrings.ofTheTime,
+              closing: RecapStrings.bestInYou,
               from: data.otherHitRate,
               laterLead: RecapStrings.giveContest,
-              laterClosing: RecapStrings.ofContestDays,
               swapAt: swap,
               leadAt: 0.4,
               numberAt: 0.8,
-              closingAt: 1.2),
+              closingAt: swap + RecapTimings.statCount + 0.2),
           0,
           rest),
     ]);

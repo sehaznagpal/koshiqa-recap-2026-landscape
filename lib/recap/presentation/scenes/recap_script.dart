@@ -371,9 +371,8 @@ RecapScreenSpec _stat(List<(RecapStat, double, double?)> blocks, String last,
   );
 }
 
-/// From the tap to his first step, and from there into the next land: as long
-/// as what he says takes to type, and 1.2 to read it.
-const double _setsOff = 0.1;
+/// From his first step into the next land: as long as what he says takes to
+/// type, and 1.2 to read it.
 final double recapCrossing = recapTalkLength(RecapStrings.intoShell) + 1.2;
 
 /// Chapter 1: one stat to a tap, from a winter opening into the season of the
@@ -401,13 +400,12 @@ List<RecapScreenSpec> _totals(
       tail: RecapStrings.streakAfter,
       after: RecapStrings.streakBoard(data.streakRank));
   const drop = RecapTrophy.opens + RecapTrophyPlate.settles;
-  final talkAt = drop + RecapCard.fall + 0.1;
+  const talkAt = drop + RecapTrophy.setsOff;
   final talkRest = talkAt +
       recapTalkLength(RecapStrings.intoShell) +
       RecapTimings.settled;
   // With a bridge ahead he talks as he walks, and no tap follows.
-  const crossAt = drop + _setsOff;
-  final across = crossAt + recapCrossing;
+  final across = talkAt + recapCrossing;
 
   return [
     // 1. Greeting, flowing into the title
@@ -506,7 +504,7 @@ List<RecapScreenSpec> _totals(
       cues: [
         RecapCue(
             const RecapBeat.talk(RecapStrings.intoShell),
-            onward == null ? talkAt : crossAt,
+            talkAt,
             // Closed just before he steps off.
             onward == null ? talkRest : across - 0.4),
       ],
@@ -561,6 +559,7 @@ List<RecapScreenSpec> _community(RecapDataEntity data) {
       RecapScreenSpec(
         chapter: 4,
         duration: beat.rest,
+        seasons: const [(0, RecapSeason.dusk)],
         stops: [RecapStop(beat.rest, beat.rest)],
         tail: beat.tail,
         village: beat,
@@ -577,6 +576,7 @@ List<RecapScreenSpec> _koshiqa(RecapDataEntity data) {
       RecapScreenSpec(
         chapter: 5,
         duration: RecapHillView.restFor(beat, data),
+        seasons: const [(0, RecapSeason.midnight)],
         stops: [
           RecapStop(RecapHillView.restFor(beat, data),
               RecapHillView.restFor(beat, data)),
@@ -599,6 +599,9 @@ List<RecapScreenSpec> _sideStuff(RecapDataEntity data) {
       RecapScreenSpec(
         chapter: 3,
         duration: RecapSideView.restOf(step, items),
+        seasons: [
+          (0, step == 0 ? RecapSeason.golden : RecapSeason.midnight),
+        ],
         stops: [
           if (step < items.length)
             RecapStop(RecapSideView.restOf(step, items),
@@ -618,6 +621,7 @@ List<RecapScreenSpec> _pattern(RecapDataEntity data) {
       RecapScreenSpec(
         chapter: 2,
         duration: beat.restFor(data),
+        seasons: [(0, RecapPatternView.skyFor(beat, data))],
         stops: [RecapStop(beat.restFor(data), beat.restFor(data))],
         tail: beat.tail,
         pattern: beat,

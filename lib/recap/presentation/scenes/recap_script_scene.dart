@@ -410,8 +410,8 @@ class RecapScriptScene extends RecapScene {
     _steps?.paint(canvas, t, height, leaveAt, stage.world.theme.sky[1]);
   }
 
-  /// He sets off as the trophy drops into his shell.
-  double get _crossAt => spec.trophy!.drop + 0.1;
+  /// He sets off once the trophy is in his shell.
+  double get _crossAt => spec.trophy!.drop + RecapTrophy.setsOff;
 
   static const double _ease = 0.6;
 

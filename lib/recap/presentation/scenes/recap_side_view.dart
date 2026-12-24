@@ -117,7 +117,11 @@ class RecapSideView {
   // At the door he walks in, the camera follows, and inside a rocky passage
   // the pink cloud picks him up.
   static const double _enter = 1.3, _push = 0.8;
-  static const double _cloudIn = 0.7, _stops = 1.6, _boards = 2.05, _up = 3.7;
+  static const double _cloudIn = 0.7, _stops = 1.6;
+
+  /// He looks at it, crouches, leaps, and it dips before it rises.
+  static const double _crouch = 2.0, _leap = 2.2, _lands = 2.65;
+  static const double _boards = _lands + 0.4, _up = _boards + 1.85;
 
   /// When the dark of the doorway fills the screen.
   static final double _through = _door + _enter + _push;
@@ -379,23 +383,42 @@ class RecapSideView {
       canvas.restore();
     }
 
-    // The pink cloud drifts in, stops at his feet and takes him up.
+    // The pink cloud drifts in and stops beside him, a little off the ground.
     final arrives =
         Curves.easeOutCubic.transform(recapSpan(since, _cloudIn, _stops));
-    final hop = recapSpan(since, _stops + 0.05, _boards);
-    final lift = 12 * sin(pi * hop) + _jitter[1] * rise;
-    if (arrives > 0) {
-      _pinkCloud(canvas, x + (_w + 80 - x) * (1 - arrives),
-          feet - 2 + _jitter[1] * rise);
-    }
+    final dip = 9 * sin(pi * recapSpan(since, _lands, _boards));
+    // Up it goes, as the ground falls away under it.
+    final cloudTop = feet -
+        24 +
+        (24 + _jitter[1] - 2) * rise -
+        60 * sin(pi * rise) +
+        dip;
+    const meet = x + 100;
+    final under = meet + (x - meet) * rise;
+    final cloudX = under + (_w + 80 - under) * (1 - arrives);
+    if (arrives > 0) _pinkCloud(canvas, cloudX, cloudTop);
+
+    // The same hop as on the way down.
+    final hop = recapSpan(since, _leap, _lands);
+    final at = since < _leap
+        ? Offset(x, feet)
+        : (since < _lands
+            ? Offset.lerp(Offset(x, feet), Offset(meet, cloudTop + 2), hop)! -
+                Offset(0, 48 * sin(pi * hop))
+            : Offset(cloudX, cloudTop + 2 - breath * rise));
     _torty(
         canvas,
         height,
-        Offset(x, feet - lift + _jitter[1] * rise * 2 - breath * rise),
+        at,
         since < 1.5
             ? _stride(since)
-            : (since < _boards ? RecapPose.starstruck : RecapPose.happy),
-        shadow: since < _stops);
+            : (since < _stops
+                ? _stand()
+                : (since < _leap
+                    ? RecapPose.curious
+                    : (since < _lands ? RecapPose.laugh : RecapPose.happy))),
+        squash: since < _leap ? recapSpan(since, _crouch, _leap) : 0,
+        shadow: since < _leap);
 
     // Eyes adjusting.
     final adjusting = 1 - recapSpan(since, 0, 0.4);

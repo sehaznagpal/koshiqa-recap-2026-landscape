@@ -132,7 +132,7 @@ class RecapHighlight {
             label: 'Proudest of',
             headline:
                 '${number.format(data.streakDays)} ${s(data.streakDays, 'day')}',
-            line: 'in a row. Rain, weddings, Mondays and all.',
+            line: 'in a row. Rain, deadlines, Mondays and all.',
             item: RecapItem.trophy,
             count: '${data.streakDays}',
             scene: openSky,
@@ -256,7 +256,7 @@ class RecapHighlight {
             headline:
                 '${data.matchesWon} ${s(data.matchesWon, 'win')}',
             line: 'out of ${data.matchesPlayed} Step '
-                "${s(data.matchesPlayed, 'Match', 'Matches')}. Who's next?",
+                "${s(data.matchesPlayed, 'Match', 'Matches')}. Who can beat you?",
             item: RecapItem.gloves,
             count: '${data.matchesWon}',
             scene: at(RecapLandSet.bloom, RecapColors.blossom),

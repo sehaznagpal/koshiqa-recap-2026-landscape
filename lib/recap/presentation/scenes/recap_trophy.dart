@@ -29,6 +29,9 @@ class RecapTrophy {
   static const double opens = 3.1;
   static const double fall = RecapCard.fall;
 
+  /// After the tap: the trophy is fully in, then a breath before he sets off.
+  static const double setsOff = fall + 0.2;
+
   static const double size = 64;
 
   /// Where it lies, at the right edge of the path.

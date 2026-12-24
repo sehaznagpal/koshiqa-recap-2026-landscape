@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
+import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
@@ -175,10 +176,12 @@ class RecapStepsText {
   }
 }
 
-/// 6 PM: the hour sinks like the sun, rests on the skyline and sets. Only
-/// 6 PM: the hour is the sun, between two small lines.
+/// The sky at that hour, India time.
+enum RecapHourSky { sunrise, day, sunset, night }
+
+/// The hour is in that sky's sun or moon, between or under two small lines.
 class RecapEveningText {
-  RecapEveningText(this.hour) {
+  RecapEveningText(this.peak) : hour = RecapStrings.hour(peak) {
     final type = RecapType.of(2);
     _lead = RecapInkLine(RecapStrings.movedMost, type.bodyAt(18));
     _hour = RecapInkLine(hour, type.displayAt(RecapLayout.number),
@@ -186,105 +189,190 @@ class RecapEveningText {
     _aside = RecapInkLine(RecapStrings.afternoonsAnswer, type.bodyAt(15));
   }
 
+  static RecapHourSky skyAt(int hour) => switch (hour) {
+        >= 5 && < 8 => RecapHourSky.sunrise,
+        >= 8 && < 16 => RecapHourSky.day,
+        >= 16 && < 19 => RecapHourSky.sunset,
+        _ => RecapHourSky.night,
+      };
+
   static const double _comes = 0.6, _settles = 2.6;
-  static const double _radius = 75, _cell = 8, _space = 16;
-  static const Color _gold = Color(0xFFFFD562);
-  static const Color _rim = Color(0xFFFFC93C);
+  static const double _space = 16;
   static const Color _navy = Color(0xFF14235C);
 
-  /// The tallest far building left of the screen, above its foot.
-  static const double _skyline = (386 - 30) * RecapDimens.designWidth / 358;
-
+  final int peak;
   final String hour;
   late final RecapInkLine _lead, _hour, _aside;
+
+  RecapHourSky get sky => skyAt(peak);
+
+  double get _radius => sky == RecapHourSky.sunset ? 85 : 72;
 
   String get label =>
       '${RecapStrings.movedMost} $hour. ${RecapStrings.afternoonsAnswer}';
 
-  /// Where the sun comes to rest: the last line under it ends 16 above the
-  /// buildings, unless a short screen leaves no room.
-  double _rest(double height) => max(
-      16 + _lead.optical + _space + _radius,
-      height - _skyline - 16 - _aside.optical - _space - _radius);
+  /// The top of the far buildings under the number, above the screen's top.
+  /// [scroll] is where the path comes to a stop.
+  double _roof(double height, double scroll) {
+    const wide = RecapDimens.designWidth;
+    var highest = 100.0;
+    for (var x = wide / 2 - 45; x <= wide / 2 + 45; x += 5) {
+      final u = x + scroll * RecapDepthDimens.farSpeed;
+      final tile = (u / wide).floor();
+      var local = u - tile * wide;
+      if (tile.isOdd) local = wide - local;
+      final a = local * 358 / wide;
+      final top = a >= 76 && a < 104
+          ? 0.0
+          : (a >= 52 && a < 124
+              ? 16.0
+              : (a >= 32 && a < 150
+                  ? 32.0
+                  : (a >= 150 && a < 250 ? 72.0 : 100.0)));
+      highest = min(highest, top);
+    }
+    return height - (356 - highest) * wide / 358;
+  }
 
-  Offset _sun(double t, double height) {
-    final down =
-        Curves.easeInOutCubic.transform(recapSpan(t, _comes, _settles));
-    final rest = _rest(height);
-    return Offset(RecapDimens.designWidth / 2,
-        -_radius - 20 + (rest + _radius + 20) * down);
+  /// Where the disc comes to rest. High up by day; else on the skyline, with
+  /// both lines above it.
+  double _rest(double height, double scroll) {
+    final high = 16 + _lead.optical + _space + _radius;
+    if (sky == RecapHourSky.day) return high;
+    final roof = _roof(height, scroll);
+    return max(
+        high + _aside.optical + 10,
+        sky == RecapHourSky.night ? roof - _radius - 10 : roof - _radius / 2);
+  }
+
+  /// It comes down by day and at sunset; else it rises from the skyline.
+  bool get _rises =>
+      sky == RecapHourSky.sunrise || sky == RecapHourSky.night;
+
+  Offset _disc(double t, double height, double scroll) {
+    final p = Curves.easeInOutCubic.transform(recapSpan(t, _comes, _settles));
+    final rest = _rest(height, scroll);
+    final from = _rises ? rest + _radius * 2 + 60 : -_radius - 20;
+    return Offset(RecapDimens.designWidth / 2, from + (rest - from) * p);
   }
 
   /// All of it leaves to the left together.
   double _away(double t, double leaveAt) => Curves.easeInOutCubic
       .transform(recapSpan(t - leaveAt, 0, RecapLayout.leave));
 
-  /// Behind the land: the dusk that carries the cream, and the sun.
-  void paintSky(
-      Canvas canvas, double t, double height, double leaveAt, double clock) {
+  /// Behind the land: that hour's sky, and its sun or moon. [alone] when the
+  /// chapter opens here, so the sky is already there.
+  void paintSky(Canvas canvas, double t, double height, double leaveAt,
+      {required double scroll, required bool alone}) {
     final gone = _away(t, leaveAt);
-    final dusk = recapSpan(t, 0, 2) * (1 - gone);
-    const deep = Color(0xFF2B1B5A);
-    final reach = _horizon(height) - 40;
+    final shown = (alone ? 1.0 : recapSpan(t, 0, 1.5)) * (1 - gone);
+    final colours = switch (sky) {
+      RecapHourSky.sunrise => const [
+          Color(0xFF45559E),
+          Color(0xFFD98BA6),
+          Color(0xFFFFD29A)
+        ],
+      RecapHourSky.day => const [
+          Color(0xFF6FB6F5),
+          Color(0xFF9CD0FA),
+          Color(0xFFD9F0FF)
+        ],
+      RecapHourSky.sunset => const [
+          Color(0xFF3D2A6B),
+          Color(0xFFC2527F),
+          Color(0xFFFF9E54)
+        ],
+      RecapHourSky.night => const [
+          Color(0xFF0B1033),
+          Color(0xFF1B2360),
+          Color(0xFF3B427F)
+        ],
+    };
     canvas.drawRect(
-        Rect.fromLTWH(0, 0, RecapDimens.designWidth, reach),
+        Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
         Paint()
-          ..shader = ui.Gradient.linear(Offset.zero, Offset(0, reach), [
-            deep.withValues(alpha: 0.6 * dusk),
-            deep.withValues(alpha: 0.66 * dusk),
-            deep.withValues(alpha: 0),
+          ..shader = ui.Gradient.linear(Offset.zero, Offset(0, height), [
+            for (final colour in colours) colour.withValues(alpha: shown),
           ], const [
             0,
-            0.72,
-            1
+            0.42,
+            0.72
           ]));
+    if (sky == RecapHourSky.night) {
+      for (var i = 0; i < 36; i++) {
+        canvas.drawRect(
+            Rect.fromLTWH((i * 97.0) % RecapDimens.designWidth,
+                (i * 61.0) % (height * 0.6), 2, 2),
+            Paint()
+              ..color =
+                  RecapColors.opaque.withValues(alpha: shown * 0.8));
+      }
+    }
     if (gone >= 1) return;
-    final centre =
-        _sun(t, height) - Offset(RecapDimens.designWidth * gone, 0);
-    final warm = Curves.easeInOutCubic.transform(recapSpan(t, 1.6, 3.2));
+    final centre = _disc(t, height, scroll) -
+        Offset(RecapDimens.designWidth * gone, 0);
     void glow(double radius, Color colour, double alpha) => canvas.drawCircle(
         centre,
         radius,
         Paint()
           ..shader = ui.Gradient.radial(centre, radius, [
-            colour.withValues(alpha: alpha),
+            colour.withValues(alpha: alpha * shown),
             colour.withValues(alpha: 0),
           ]));
-    // The sky warms around it, then its own soft glow.
-    glow(280, const Color(0xFFFF9B3D), 0.35 * warm * (1 - gone));
-    glow(130, _gold, 0.6);
-    // Wide faint rays, turning very slowly.
-    final rays = Paint()
-      ..shader = ui.Gradient.radial(centre, 170, [
-        _gold.withValues(alpha: 0.22),
-        _gold.withValues(alpha: 0),
-      ]);
-    for (var i = 0; i < 10; i++) {
-      final a = clock * 0.08 + i * pi / 5;
-      canvas.drawPath(
-          Path()
-            ..moveTo(centre.dx, centre.dy)
-            ..lineTo(centre.dx + cos(a) * 170, centre.dy + sin(a) * 170)
-            ..lineTo(centre.dx + cos(a + pi / 11) * 170,
-                centre.dy + sin(a + pi / 11) * 170)
-            ..close(),
-          rays);
+    final r = _radius;
+    switch (sky) {
+      case RecapHourSky.sunset:
+        glow(300, const Color(0xFFFF5F8F), 0.55);
+        glow(180, const Color(0xFFFF9B3D), 0.8);
+      case RecapHourSky.sunrise:
+        glow(260, const Color(0xFFFFB36B), 0.6);
+        glow(130, const Color(0xFFFFD562), 0.6);
+      case RecapHourSky.day:
+        glow(220, const Color(0xFFFFF4C2), 0.8);
+        glow(120, const Color(0xFFFFD562), 0.7);
+      case RecapHourSky.night:
+        glow(150, const Color(0xFFDDE4FF), 0.4);
     }
-    // A disc of chunky pixels.
+    // A disc of chunky pixels, in rows.
     final pixel = Paint()..isAntiAlias = false;
-    for (var x = -_radius; x < _radius; x += _cell) {
-      for (var y = -_radius; y < _radius; y += _cell) {
-        final far = Offset(x + _cell / 2, y + _cell / 2).distance;
-        if (far > _radius) continue;
+    const row = 4.0;
+    for (var y = -r; y < r; y += row) {
+      // A few thin gaps across the setting sun's lower half.
+      if (sky == RecapHourSky.sunset &&
+          const [24, 40, 52, 64].any((gap) => (y - gap).abs() < row / 2 + 0.5)) {
+        continue;
+      }
+      final mid = y + row / 2;
+      final half = (sqrt(max(0.0, r * r - mid * mid)) / row).round() * row;
+      final down = (y + r) / (2 * r);
+      pixel.color = (switch (sky) {
+        RecapHourSky.sunset => Color.lerp(
+            const Color(0xFFFFA434), const Color(0xFFFF5C7A), down)!,
+        RecapHourSky.sunrise => Color.lerp(
+            const Color(0xFFFFE27A), const Color(0xFFFFB45C), down)!,
+        RecapHourSky.day => const Color(0xFFFFDD55),
+        RecapHourSky.night => const Color(0xFFE9EDFF),
+      })
+          .withValues(alpha: 1 - gone);
+      canvas.drawRect(
+          Rect.fromLTWH(centre.dx - half, centre.dy + y, half * 2, row), pixel);
+    }
+    if (sky == RecapHourSky.night) {
+      pixel.color = const Color(0xFFC9D0EF).withValues(alpha: 1 - gone);
+      for (final (x, y, side) in const [
+        (-44.0, -32.0, 16.0),
+        (28.0, -48.0, 10.0),
+        (36.0, 30.0, 14.0),
+      ]) {
         canvas.drawRect(
-            Rect.fromLTWH(centre.dx + x, centre.dy + y, _cell, _cell),
-            pixel..color = far > _radius - 11 ? _rim : _gold);
+            Rect.fromLTWH(centre.dx + x, centre.dy + y, side, side), pixel);
       }
     }
   }
 
   /// The words, over the weather.
-  void paint(Canvas canvas, double t, double height, double leaveAt) {
+  void paint(Canvas canvas, double t, double height, double leaveAt,
+      {required double scroll}) {
     final gone = _away(t, leaveAt);
     if (gone >= 1) return;
     double seen(double from) =>
@@ -292,18 +380,27 @@ class RecapEveningText {
         (1 - gone);
     const mid = RecapDimens.designWidth / 2;
     final shift = -RecapDimens.designWidth * gone;
-    final sun = _sun(t, height);
-    _hour.paint(canvas, mid - _hour.width / 2 + shift,
-        sun.dy + _hour.optical / 2, _navy, 1 - gone);
-    final rest = _rest(height);
-    _lead.paint(canvas, mid - _lead.width / 2 + shift,
-        rest - _radius - _space, RecapType.light, seen(_settles - 0.3));
+    // A rising one carries its time only once it is clear of the buildings.
+    _hour.paint(
+        canvas,
+        mid - _hour.width / 2 + shift,
+        _disc(t, height, scroll).dy + _hour.optical / 2,
+        _navy,
+        _rises ? seen(_settles - 0.5) : 1 - gone);
+    final rest = _rest(height, scroll);
+    final day = sky == RecapHourSky.day;
+    final ink = day ? _navy : RecapType.light;
+    final lead = rest - _radius - _space;
+    _lead.paint(canvas, mid - _lead.width / 2 + shift, lead, ink,
+        seen(_settles - 0.3));
     _aside.paint(
         canvas,
         mid - _aside.width / 2 + shift,
-        rest + _radius + _space + _aside.optical,
-        RecapType.light,
-        0.8 * seen(_settles + 0.8));
+        day
+            ? rest + _radius + _space + _aside.optical
+            : lead - _lead.optical - 10,
+        ink,
+        (day ? 1 : 0.85) * seen(_settles + 0.8));
   }
 
   void dispose() {
@@ -339,9 +436,13 @@ class RecapPatchText {
         .transform(recapSpan(t - leaveAt, 0, RecapLayout.leave));
     if (t < at || gone >= 1) return;
     const mid = RecapDimens.designWidth / 2;
-    const space = 9.0;
-    final tall =
-        _lead.optical + 18 + _number.optical + 20 + _good.optical;
+    final tall = _lead.optical +
+        18 +
+        _number.optical +
+        12 +
+        _times.optical +
+        20 +
+        _good.optical;
     final top = max(
         16.0,
         min((_horizon(height) - tall) / 2,
@@ -358,9 +459,9 @@ class RecapPatchText {
     var base = top + _lead.optical;
     line(_lead, mid - _lead.width / 2, base, _navy, at);
     base += 18 + _number.optical;
-    final left = mid - (_number.width + space + _times.width) / 2;
-    line(_number, left, base, _crimson, at + 0.15);
-    line(_times, left + _number.width + space, base, _crimson, at + 0.15);
+    line(_number, mid - _number.width / 2, base, _crimson, at + 0.15);
+    base += 12 + _times.optical;
+    line(_times, mid - _times.width / 2, base, _crimson, at + 0.15);
     base += 20 + _good.optical;
     line(_good, mid - _good.width / 2, base, _navy, at + 0.65);
   }
@@ -376,7 +477,7 @@ class RecapPatchText {
 class RecapBoltText {
   RecapBoltText(this.days, String steps, this.at) {
     final type = RecapType.of(2);
-    final statement = type.bodyAt(RecapLayout.statement);
+    final statement = type.bodyAt(24);
     _number = RecapInkLine(days, type.displayAt(RecapLayout.number));
     _outline = RecapTextImage(
         days,
@@ -391,14 +492,15 @@ class RecapBoltText {
           [RecapInkLine(RecapStrings.boltLabel, type.subAt(RecapLayout.label))],
           at: at),
       RecapRow([RecapInkLine(RecapStrings.boltOn, statement)],
+          gap: 8,
           at: at + RecapLayout.stagger),
       RecapRow([_number, RecapInkLine(RecapStrings.boltDays, statement)],
-          at: at + 2 * RecapLayout.stagger),
+          gap: 8, at: at + 2 * RecapLayout.stagger),
       // "into one hour." sits close under the words before it.
       for (final (i, row) in _wrapped(RecapStrings.boltFit(steps), statement,
-              at: at + 3 * RecapLayout.stagger)
+              gap: 8, at: at + 3 * RecapLayout.stagger)
           .indexed)
-        i == 0 ? row : RecapRow(row.lines, gap: 8, at: row.at),
+        i == 0 ? row : RecapRow(row.lines, gap: 6, at: row.at),
     ];
     _blink = _wrapped(
         RecapStrings.boltBlink, type.bodyAt(RecapLayout.support),

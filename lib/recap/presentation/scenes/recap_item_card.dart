@@ -53,10 +53,10 @@ class RecapCard {
         tail = '',
         after = '',
         count = 0;
-  const RecapCard.yoyo({required this.lead, required this.hero})
+  const RecapCard.yoyo(
+      {required this.lead, required this.hero, required this.after})
       : kind = RecapCardKind.yoyo,
         tail = '',
-        after = '',
         count = 0,
         total = 0,
         places = const [];
@@ -108,8 +108,8 @@ class RecapCard {
   /// Seconds from the card starting to rise to its last words settling.
   double get settles => switch (kind) {
         RecapCardKind.rocket => 3.9,
-        RecapCardKind.yoyo => 3.4,
-        RecapCardKind.crown => 3.4,
+        RecapCardKind.yoyo => 3.6,
+        RecapCardKind.crown => 3.8,
         RecapCardKind.trophy => 3.7,
         RecapCardKind.shoe => RecapItemCard.shoeSettles,
         _ => RecapItemCard.settleOf(kind),
@@ -210,9 +210,9 @@ class RecapItemCard {
         RecapCardKind.whistle ||
         RecapCardKind.gloves ||
         RecapCardKind.bullseye ||
-        RecapCardKind.clock ||
-        RecapCardKind.backpack =>
+        RecapCardKind.clock =>
           2.2,
+        RecapCardKind.backpack => 2.6,
         _ => 4.2,
       };
 
@@ -234,6 +234,7 @@ class RecapItemCard {
   static const double _below = 28;
   static const double _mid = width / 2;
   static const double _top = RecapDimens.skyTop + _art / 2;
+  static const double _crownSide = 130;
 
   RecapType get _type => RecapType.of(switch (card.kind) {
         RecapCardKind.trophy => 0,
@@ -467,7 +468,8 @@ class RecapItemCard {
     base += 18 + number.optical;
     final left = _mid - (number.width + 9 + unit.width) / 2;
     ripple(number, left, base, _look.$2);
-    ripple(unit, left + number.width + 9, base, _look.$2);
+    ripple(unit, left + number.width + 9,
+        base - (number.optical - unit.optical) / 2, _look.$2);
     return height;
   }
 
@@ -591,19 +593,29 @@ class RecapItemCard {
     const navy = Color(0xFF14235C), cream = Color(0xFFFFF4DF);
     final lead = _small(card.lead);
     final after = _big(card.tail);
-    final name = _one(
-        card.hero,
-        _type.subAt(22).copyWith(
-            fontWeight: FontWeight.w500,
-            fontVariations: const [FontVariation('wght', 500)]));
+    final name = _one(card.hero, _type.bodyAt(RecapLayout.support));
     final top = lead.optical + 18;
     final said = top + tall + 20 + after.optical;
-    final height = said + 28 + name.optical;
+    final strip = name.ascent + name.descent + 16;
+    final height = said + 24 + strip;
     if (canvas == null) return height;
     _centred(canvas, lead, 0, _look.$2);
     _centred(canvas, after, top + tall + 20, _look.$2);
-    // As the sun finishes rising.
-    _centred(canvas, name, said + 28, navy, recapSpan(s, 1.3, 1.7));
+    // Stuck on once the sun is up.
+    final stuck =
+        Curves.easeOutCubic.transform(recapSpan(s, 1.5, 1.9));
+    if (stuck > 0) {
+      final area = Rect.fromLTWH(_mid - name.width / 2 - 12 - (1 - stuck) * 80,
+          said + 24, name.width + 24, strip);
+      canvas.save();
+      canvas.translate(area.center.dx, area.center.dy);
+      canvas.rotate(-2 * pi / 180);
+      canvas.translate(-area.center.dx, -area.center.dy);
+      canvas.drawRect(area, Paint()..color = navy.withValues(alpha: stuck));
+      name.paint(canvas, area.left + 12, area.top + 8 + name.ascent, cream,
+          stuck);
+      canvas.restore();
+    }
     final digits = '${card.total}'.padLeft(2, '0');
     final flip = Curves.easeInOut.transform(recapSpan(s, 0.3, 0.8));
     var x = _mid - (digits.length * (wide + space) - space) / 2;
@@ -652,7 +664,8 @@ class RecapItemCard {
     return height;
   }
 
-  /// Three lines, then the box grows once and the pills tumble out of the pack.
+  /// The first line, then the box grows as the pills tumble out of the pack,
+  /// and again for the last line under them.
   double _backpack(Canvas? canvas, double s) {
     const tall = 28.0, space = 6.0, navy = Color(0xFF14235C);
     const fills = [
@@ -666,11 +679,17 @@ class RecapItemCard {
     final after = _small(card.tail);
     var y = _art / 2 + 12;
     y = _centred(canvas, lead, y, _look.$2) + 18;
-    y = _centred(canvas, hero, y, _look.$3) + 32;
-    y = _centred(canvas, after, y, _look.$2);
+    y = _centred(canvas, hero, y, _look.$3);
     final top = y + _below;
-    final full = top + 2 * tall + space;
-    final height = y + (full - y) * _grown(s, 0.7) + _pad;
+    final pills = top + 2 * tall + space;
+    final last = pills + 24 + after.optical;
+    final height = y +
+        (pills - y) * _grown(s, 0.7) +
+        (last - pills) * _grown(s, 1.75) +
+        _pad;
+    if (canvas != null) {
+      _centred(canvas, after, pills + 24, _look.$2, recapSpan(s, 2, 2.3));
+    }
     if (canvas == null) return height;
     final labels = [
       for (final place in card.places) _one(place, _type.bodyAt(13))
@@ -826,6 +845,11 @@ class RecapItemCard {
         Curves.easeInCubic.transform(recapSpan(fallen, 0, RecapCard.fall));
     final middle = Offset.lerp(Offset.lerp(from, rest, up)!, shell, away)!;
     final scale = fit * (0.12 + 0.88 * up) * (1 - 0.92 * away);
+    final crowned = card.kind == RecapCardKind.crown;
+    if (crowned) {
+      _sunRays(canvas, height, middle - Offset(0, tall / 2 * scale), s,
+          up * (1 - recapSpan(fallen, 0, RecapCard.fall)));
+    }
 
     // The gloves' bump gives the box one small shake.
     final bump = card.kind == RecapCardKind.gloves
@@ -842,8 +866,9 @@ class RecapItemCard {
     // The item itself is what goes into the shell.
     if (away > 0) {
       final high = Offset(centre, _top);
+      final side = (crowned ? _crownSide : _art) * fit;
       _item(canvas, Offset.lerp(high, shell, away)!,
-          _art * fit + (20 - _art * fit) * away);
+          side + (20 - side) * away);
     }
   }
 
@@ -866,9 +891,10 @@ class RecapItemCard {
     y = _say(canvas, card.tail.substring(0, stop + 1), y + 18, there);
     final top = y + _below;
     final end = top + rows * gap;
-    final after = _say(canvas, closing, end + RecapLayout.punch, s - 3.1,
-        role: _Role.closing);
-    final open = _grown(s, settled);
+    // Only once the rocket has settled at the top.
+    final after = _say(canvas, closing, end + RecapLayout.punch, s - 3.35,
+        role: _Role.hero, size: 26);
+    final open = _grown(s, settled + 0.1);
     final height = end + (after - end) * open + _pad;
     if (canvas == null) return height;
 
@@ -963,9 +989,15 @@ class RecapItemCard {
   double _yoyo(Canvas? canvas, double s) {
     const zone = 100.0, side = 40.0, low = zone - side / 2 - 2;
     final y = _say(canvas, card.lead, zone + 12, s - 0.1, role: _Role.support);
-    // Snapped back up, the box grows for the answer.
-    final after = _say(canvas, card.hero, y + RecapLayout.punch, s - 2.55,
-        role: _Role.hero);
+    // Snapped back up, the box grows once for both lines.
+    final answer = y + RecapLayout.punch;
+    final hero = _lines(card.hero, _Role.hero, RecapLayout.statement);
+    final bottom =
+        _say(canvas, card.hero, answer, s - 2.55, role: _Role.hero);
+    // 24 under the answer's baseline, to the top of its letters.
+    final ask = _lines(card.after, _Role.closing, RecapLayout.statement).first;
+    final under = bottom - hero.last.descent + 24 - (ask.ascent - ask.optical);
+    final after = _say(canvas, card.after, under, s - 3, role: _Role.closing);
     final height = y + (after - y) * _grown(s, 2.3) + _pad;
     if (canvas == null) return height;
     // Slowly down, spinning there, snapped up, then a gentle bob.
@@ -989,7 +1021,7 @@ class RecapItemCard {
     return height;
   }
 
-  /// The crown lands on the top edge, worn by the card.
+  /// The crown floats down onto the top edge, worn by the card.
   double _crown(Canvas? canvas, double s) {
     // Header and number there from the start.
     final there = s - 0.1;
@@ -998,41 +1030,52 @@ class RecapItemCard {
     final foot = top + number.ascent + number.descent;
     final after = _say(null, card.after, foot + RecapLayout.punch, 0,
         role: _Role.closing);
-    final height = foot + (after - foot) * _grown(s, 2.2) + _pad;
-    final rays = recapSpan(s, 2, 2.6);
-    if (canvas != null && rays > 0) {
-      final centre = Offset(_mid, (top + foot) / 2);
-      canvas.save();
-      canvas.clipRect(Rect.fromLTWH(9, 9, width - 18, height - 18));
-      const reach = 180.0;
-      final paint = Paint()
-        ..shader = ui.Gradient.radial(centre, reach, [
-          const Color(0xFFFFF4C2).withValues(alpha: 0.9 * rays),
-          const Color(0x00FFF4C2),
-        ]);
-      for (var i = 0; i < 12; i++) {
-        final a = s * 0.25 + i * pi / 6;
-        canvas.drawPath(
-            Path()
-              ..moveTo(centre.dx, centre.dy)
-              ..lineTo(
-                  centre.dx + cos(a) * reach, centre.dy + sin(a) * reach)
-              ..lineTo(centre.dx + cos(a + pi / 12) * reach,
-                  centre.dy + sin(a + pi / 12) * reach)
-              ..close(),
-            paint);
-      }
-      canvas.restore();
-    }
+    final height = foot + (after - foot) * _grown(s, 2.9) + _pad;
     _lead(canvas, there + 0.5);
     _hero(canvas, card.hero, card.hero, top, there, shadow: false);
-    _say(canvas, card.after, foot + RecapLayout.punch, s - 2.45,
+    _say(canvas, card.after, foot + RecapLayout.punch, s - 3.1,
         role: _Role.closing);
-    if (canvas != null && s > 1.3) {
-      final down = Curves.bounceOut.transform(recapSpan(s, 1.3, 2.2));
-      _item(canvas, Offset(_mid, -60 * (1 - down)), _art);
+    if (canvas != null && s > 1.2) {
+      final down = Curves.easeOutSine.transform(recapSpan(s, 1.2, 2.8));
+      stage.image(
+          canvas,
+          stage.art.items[card.item]!,
+          Rect.fromCenter(
+              center: Offset(_mid, -60 * (1 - down)),
+              width: _crownSide,
+              height: _crownSide),
+          recapSpan(s, 1.2, 1.7));
     }
     return height;
+  }
+
+  /// Sun rays from behind the crown, over the sky and behind the card.
+  void _sunRays(
+      Canvas canvas, double height, Offset centre, double s, double alpha) {
+    final bloom =
+        Curves.easeInOutCubic.transform(recapSpan(s, 2.4, 3.2)) * alpha;
+    if (bloom <= 0) return;
+    final reach = 270 * (0.6 + 0.4 * bloom);
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(
+        0, 0, RecapDimens.designWidth, RecapStage.headTop(height) - 4));
+    final paint = Paint()
+      ..shader = ui.Gradient.radial(centre, reach, [
+        const Color(0xFFFFE9A0).withValues(alpha: 0.95 * bloom),
+        const Color(0x00FFE9A0),
+      ]);
+    for (var i = 0; i < 12; i++) {
+      final a = stage.world.clock * 0.12 + i * pi / 6;
+      canvas.drawPath(
+          Path()
+            ..moveTo(centre.dx, centre.dy)
+            ..lineTo(centre.dx + cos(a) * reach, centre.dy + sin(a) * reach)
+            ..lineTo(centre.dx + cos(a + pi / 12) * reach,
+                centre.dy + sin(a + pi / 12) * reach)
+            ..close(),
+          paint);
+    }
+    canvas.restore();
   }
 
   /// The number inside its ring.
