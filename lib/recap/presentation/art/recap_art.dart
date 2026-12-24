@@ -69,6 +69,16 @@ class RecapArt {
   final Map<String, ui.Image> vector;
   final Map<RecapItem, ui.Image> items;
 
+  /// Every depth layer, kept beside the vectors.
+  static const List<String> depthLayers = [
+    'depth_open_far', 'depth_open_mid', 'depth_open_haze', 'depth_open_path',
+    'depth_open_front', 'depth_open_prop0', 'depth_open_prop1',
+    'depth_hyd_far', 'depth_hyd_mid', 'depth_hyd_haze', 'depth_hyd_path',
+    'depth_hyd_front', 'depth_hyd_prop0', 'depth_hyd_prop1',
+    'depth_hood_far', 'depth_hood_mid', 'depth_hood_haze', 'depth_hood_path',
+    'depth_hood_front', 'depth_hood_prop0', 'depth_hood_prop1',
+  ];
+
   static const List<String> _vectors = [
     'open_land', 'open_cloud', 'open_sun', 'open_ground', 'open_sky',
     'monsoon_land', 'monsoon_cloud', 'monsoon_cloud2', 'monsoon_ground',
@@ -96,6 +106,8 @@ class RecapArt {
       vector: {
         for (final name in _vectors)
           name: await recapSvg(RecapAssets.svg(name)),
+        for (final name in depthLayers)
+          name: await recapImage(RecapAssets.depth(name)),
       },
       items: {
         for (final item in RecapItem.values)

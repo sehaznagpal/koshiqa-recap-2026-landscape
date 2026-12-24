@@ -10,5 +10,7 @@ abstract final class RecapAssets {
   static const String buttonOKey = '$_root/recap_console_o_keys.png';
   static String torty(String pose) => '$_root/recap_torty_$pose.png';
   static String item(String name) => '$_root/recap_$name.png';
+  /// A pre-rendered depth layer, named as in [RecapArt.depthLayers].
+  static String depth(String name) => '$_root/recap_$name.png';
   static String svg(String name) => '$_root/recap_$name.svg';
 }
