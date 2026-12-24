@@ -21,6 +21,12 @@ Apply these to every chapter. They live in the shared widgets:
 
 ### Text
 
+- Jokes and asides stay small, one line, never their own beat.
+- Counts finish within 1s.
+- Dates and labels belong on the graphic they describe, not in an extra
+  sentence.
+- Never say in text what the animation has just shown.
+
 - Fonts come only from the `RecapType` roles and sizes from `RecapLayout`, both
   in `lib/recap/constants/recap_type.dart`. No layout may depend on a font.
 - Stat screens pick a `layout` on `RecapStat`, drawn by

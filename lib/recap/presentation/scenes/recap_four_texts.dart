@@ -176,105 +176,199 @@ class RecapStepsText {
 }
 
 /// 6 PM: the hour sinks like the sun, rests on the skyline and sets. Only
-/// then do the afternoons come.
+/// 6 PM: the hour is the sun, between two small lines.
 class RecapEveningText {
   RecapEveningText(this.hour) {
     final type = RecapType.of(2);
-    _lead = RecapRow([
-      RecapInkLine(
-          RecapStrings.movedMost.toUpperCase(),
-          type
-              .bodyAt(RecapLayout.kicker)
-              .copyWith(letterSpacing: RecapLayout.kicker * 0.1))
-    ], at: 0.4, until: _sets);
-    _hour = RecapInkLine(hour, type.displayAt(RecapLayout.number));
-    _ask = _wrapped(RecapStrings.afternoonsAsk,
-        type.bodyAt(RecapLayout.statement),
-        at: _asks, until: _asks + 1.5);
-    _answer = _wrapped(RecapStrings.afternoonsAnswer,
-        type.bodyAt(RecapLayout.punchline),
-        at: _asks + 1.9, maxWidth: RecapLayout.wide - 24);
+    _lead = RecapInkLine(RecapStrings.movedMost, type.bodyAt(18));
+    _hour = RecapInkLine(hour, type.displayAt(RecapLayout.number),
+        maxWidth: _radius * 2 - 16);
+    _aside = RecapInkLine(RecapStrings.afternoonsAnswer, type.bodyAt(15));
   }
 
-  /// It rests at 3, holds 1.2, and takes a second to set.
-  static const double _sets = 4.2, _gone = 5.2, _asks = 5.3;
-
+  static const double _comes = 0.6, _settles = 2.6;
+  static const double _radius = 75, _cell = 8, _space = 16;
   static const Color _gold = Color(0xFFFFD562);
-  static const Color _peach = Color(0xFFFFC09A);
+  static const Color _rim = Color(0xFFFFC93C);
   static const Color _navy = Color(0xFF14235C);
 
   /// The tallest far building left of the screen, above its foot.
   static const double _skyline = (386 - 30) * RecapDimens.designWidth / 358;
 
   final String hour;
-  late final RecapRow _lead;
-  late final RecapInkLine _hour;
-  late final List<RecapRow> _ask, _answer;
+  late final RecapInkLine _lead, _hour, _aside;
 
-  String get label => '${RecapStrings.movedMost} $hour. '
-      '${RecapStrings.afternoonsAsk} ${RecapStrings.afternoonsAnswer}';
+  String get label =>
+      '${RecapStrings.movedMost} $hour. ${RecapStrings.afternoonsAnswer}';
 
-  double _rest(double height) =>
-      height - _skyline + (_hour.ascent + _hour.descent) * 0.1;
+  /// Where the sun comes to rest: the last line under it ends 16 above the
+  /// buildings, unless a short screen leaves no room.
+  double _rest(double height) => max(
+      16 + _lead.optical + _space + _radius,
+      height - _skyline - 16 - _aside.optical - _space - _radius);
 
-  /// Behind the land: the dusk that carries the cream, and the hour.
-  void paintSky(Canvas canvas, double t, double height, double leaveAt) {
-    final gone = recapSpan(t - leaveAt, 0, RecapLayout.leave);
+  Offset _sun(double t, double height) {
+    final down =
+        Curves.easeInOutCubic.transform(recapSpan(t, _comes, _settles));
+    final rest = _rest(height);
+    return Offset(RecapDimens.designWidth / 2,
+        -_radius - 20 + (rest + _radius + 20) * down);
+  }
+
+  /// All of it leaves to the left together.
+  double _away(double t, double leaveAt) => Curves.easeInOutCubic
+      .transform(recapSpan(t - leaveAt, 0, RecapLayout.leave));
+
+  /// Behind the land: the dusk that carries the cream, and the sun.
+  void paintSky(
+      Canvas canvas, double t, double height, double leaveAt, double clock) {
+    final gone = _away(t, leaveAt);
     final dusk = recapSpan(t, 0, 2) * (1 - gone);
-    final dim = 0.16 * recapSpan(t, _sets, _gone) * (1 - gone);
     const deep = Color(0xFF2B1B5A);
     final reach = _horizon(height) - 40;
     canvas.drawRect(
         Rect.fromLTWH(0, 0, RecapDimens.designWidth, reach),
         Paint()
           ..shader = ui.Gradient.linear(Offset.zero, Offset(0, reach), [
-            deep.withValues(alpha: 0.6 * dusk + dim),
-            deep.withValues(alpha: 0.66 * dusk + dim),
+            deep.withValues(alpha: 0.6 * dusk),
+            deep.withValues(alpha: 0.66 * dusk),
             deep.withValues(alpha: 0),
           ], const [
             0,
             0.72,
             1
           ]));
-    if (t >= _gone) return;
-    final tall = _hour.ascent + _hour.descent;
-    final down = Curves.easeInOut.transform(recapSpan(t, 0.8, 3));
-    final set = Curves.easeInOut.transform(recapSpan(t, _sets, _gone));
-    final bottom = 90 + (_rest(height) - 90) * down + (tall + 12) * set;
-    final seen = recapSpan(t, 0.8, 1.3) * (1 - gone);
-    canvas.save();
-    canvas.clipRect(
-        Rect.fromLTRB(0, 0, RecapDimens.designWidth, _rest(height)));
-    _hour.paint(
-        canvas, RecapLayout.side, bottom - tall + _hour.ascent, _gold, seen);
-    canvas.restore();
+    if (gone >= 1) return;
+    final centre =
+        _sun(t, height) - Offset(RecapDimens.designWidth * gone, 0);
+    final warm = Curves.easeInOutCubic.transform(recapSpan(t, 1.6, 3.2));
+    void glow(double radius, Color colour, double alpha) => canvas.drawCircle(
+        centre,
+        radius,
+        Paint()
+          ..shader = ui.Gradient.radial(centre, radius, [
+            colour.withValues(alpha: alpha),
+            colour.withValues(alpha: 0),
+          ]));
+    // The sky warms around it, then its own soft glow.
+    glow(280, const Color(0xFFFF9B3D), 0.35 * warm * (1 - gone));
+    glow(130, _gold, 0.6);
+    // Wide faint rays, turning very slowly.
+    final rays = Paint()
+      ..shader = ui.Gradient.radial(centre, 170, [
+        _gold.withValues(alpha: 0.22),
+        _gold.withValues(alpha: 0),
+      ]);
+    for (var i = 0; i < 10; i++) {
+      final a = clock * 0.08 + i * pi / 5;
+      canvas.drawPath(
+          Path()
+            ..moveTo(centre.dx, centre.dy)
+            ..lineTo(centre.dx + cos(a) * 170, centre.dy + sin(a) * 170)
+            ..lineTo(centre.dx + cos(a + pi / 11) * 170,
+                centre.dy + sin(a + pi / 11) * 170)
+            ..close(),
+          rays);
+    }
+    // A disc of chunky pixels.
+    final pixel = Paint()..isAntiAlias = false;
+    for (var x = -_radius; x < _radius; x += _cell) {
+      for (var y = -_radius; y < _radius; y += _cell) {
+        final far = Offset(x + _cell / 2, y + _cell / 2).distance;
+        if (far > _radius) continue;
+        canvas.drawRect(
+            Rect.fromLTWH(centre.dx + x, centre.dy + y, _cell, _cell),
+            pixel..color = far > _radius - 11 ? _rim : _gold);
+      }
+    }
   }
 
-  /// The lead above the hour, then the afternoons, each alone.
+  /// The words, over the weather.
   void paint(Canvas canvas, double t, double height, double leaveAt) {
-    final exit = t - leaveAt;
-    final foot =
-        _rest(height) - _hour.ascent - _hour.descent - RecapLayout.gap;
-    _lead.paint(canvas, t, foot - _lead.height, RecapType.light,
-        left: RecapLayout.side, exit: exit);
-    final horizon = _horizon(height);
-    recapStack(canvas, _ask, t, (horizon - recapStackHeight(_ask)) / 2, _peach,
-        exit: exit);
-
-    // The answer is a punchline on its own strip.
-    final wide = _answer.fold(0.0, (w, row) => max(w, row.width)) + 24;
-    final tall = recapStackHeight(_answer) + 24;
-    final area = Rect.fromLTWH((RecapDimens.designWidth - wide) / 2,
-        (horizon - tall) / 2, wide, tall);
-    recapRise(canvas, area, t - _asks - 1.9, exit, () {
-      canvas.drawRect(area, Paint()..color = _navy);
-    });
-    recapStack(canvas, _answer, t, area.top + 12, RecapType.light, exit: exit);
+    final gone = _away(t, leaveAt);
+    if (gone >= 1) return;
+    double seen(double from) =>
+        Curves.easeInOutCubic.transform(recapSpan(t, from, from + 0.5)) *
+        (1 - gone);
+    const mid = RecapDimens.designWidth / 2;
+    final shift = -RecapDimens.designWidth * gone;
+    final sun = _sun(t, height);
+    _hour.paint(canvas, mid - _hour.width / 2 + shift,
+        sun.dy + _hour.optical / 2, _navy, 1 - gone);
+    final rest = _rest(height);
+    _lead.paint(canvas, mid - _lead.width / 2 + shift,
+        rest - _radius - _space, RecapType.light, seen(_settles - 0.3));
+    _aside.paint(
+        canvas,
+        mid - _aside.width / 2 + shift,
+        rest + _radius + _space + _aside.optical,
+        RecapType.light,
+        0.8 * seen(_settles + 0.8));
   }
 
   void dispose() {
-    _disposeAll([_lead, ..._ask, ..._answer]);
+    _lead.dispose();
     _hour.dispose();
+    _aside.dispose();
+  }
+}
+
+/// What he did about the broken streaks: one small centred group.
+class RecapPatchText {
+  RecapPatchText(int times, this.at) {
+    final type = RecapType.of(2);
+    _lead = RecapInkLine(RecapStrings.patchedIt, type.bodyAt(18));
+    _number = RecapInkLine('$times', type.displayAt(RecapLayout.number));
+    _times =
+        RecapInkLine(RecapStrings.times, type.displayAt(RecapLayout.statement));
+    _good = RecapInkLine(RecapStrings.goodAsNew, type.bodyAt(18));
+  }
+
+  static const Color _navy = Color(0xFF14235C);
+  static const Color _crimson = Color(0xFFA3123A);
+
+  /// When the first line comes in.
+  final double at;
+  late final RecapInkLine _lead, _number, _times, _good;
+
+  String get label =>
+      '${_lead.text} ${_number.text} ${_times.text} ${_good.text}';
+
+  void paint(Canvas canvas, double t, double height, double leaveAt) {
+    final gone = Curves.easeInOutCubic
+        .transform(recapSpan(t - leaveAt, 0, RecapLayout.leave));
+    if (t < at || gone >= 1) return;
+    const mid = RecapDimens.designWidth / 2;
+    const space = 9.0;
+    final tall =
+        _lead.optical + 18 + _number.optical + 20 + _good.optical;
+    final top = max(
+        16.0,
+        min((_horizon(height) - tall) / 2,
+            RecapStage.feet(height) - 260 - tall));
+    final shift = -RecapDimens.designWidth * gone;
+    void line(RecapInkLine words, double x, double base, Color colour,
+        double from) {
+      final p =
+          Curves.easeInOutCubic.transform(recapSpan(t, from, from + 0.4));
+      words.paint(canvas, x + shift, base + 12 * (1 - p), colour,
+          p * (1 - gone));
+    }
+
+    var base = top + _lead.optical;
+    line(_lead, mid - _lead.width / 2, base, _navy, at);
+    base += 18 + _number.optical;
+    final left = mid - (_number.width + space + _times.width) / 2;
+    line(_number, left, base, _crimson, at + 0.15);
+    line(_times, left + _number.width + space, base, _crimson, at + 0.15);
+    base += 20 + _good.optical;
+    line(_good, mid - _good.width / 2, base, _navy, at + 0.65);
+  }
+
+  void dispose() {
+    for (final line in [_lead, _number, _times, _good]) {
+      line.dispose();
+    }
   }
 }
 
@@ -300,8 +394,11 @@ class RecapBoltText {
           at: at + RecapLayout.stagger),
       RecapRow([_number, RecapInkLine(RecapStrings.boltDays, statement)],
           at: at + 2 * RecapLayout.stagger),
-      ..._wrapped(RecapStrings.boltFit(steps), statement,
-          at: at + 3 * RecapLayout.stagger),
+      // "into one hour." sits close under the words before it.
+      for (final (i, row) in _wrapped(RecapStrings.boltFit(steps), statement,
+              at: at + 3 * RecapLayout.stagger)
+          .indexed)
+        i == 0 ? row : RecapRow(row.lines, gap: 8, at: row.at),
     ];
     _blink = _wrapped(
         RecapStrings.boltBlink, type.bodyAt(RecapLayout.support),
@@ -310,6 +407,9 @@ class RecapBoltText {
 
   static const Color _navy = Color(0xFF14235C);
   static const Color _crimson = Color(0xFFA3123A);
+
+  /// The gap above the label.
+  static const double _above = 20;
 
   final String days;
 
@@ -327,7 +427,7 @@ class RecapBoltText {
   double _top(double height) =>
       (_horizon(height) -
               recapStackHeight(_rows) -
-              RecapLayout.punch -
+              _above -
               recapStackHeight(_blink) -
               20) /
           2;
@@ -337,7 +437,14 @@ class RecapBoltText {
       Offset(RecapDimens.designWidth - 76, _top(height) + 44);
 
   void paint(Canvas canvas, double t, double height, double leaveAt) {
-    final exit = t - leaveAt;
+    // Leaving, it all slides off to the left.
+    final gone = Curves.easeInOutCubic
+        .transform(recapSpan(t - leaveAt, 0, RecapLayout.leave));
+    if (gone >= 1) return;
+    const exit = -1.0;
+    canvas.saveLayer(null,
+        Paint()..color = RecapColors.opaque.withValues(alpha: 1 - gone));
+    canvas.translate(-RecapDimens.designWidth * gone, 0);
     var y = _top(height);
     for (final row in _rows) {
       if (!identical(row, _rows.first)) y += row.gap;
@@ -354,7 +461,8 @@ class RecapBoltText {
       }
       y += row.height;
     }
-    _label(canvas, t, y + RecapLayout.punch, exit);
+    _label(canvas, t, y + _above, exit);
+    canvas.restore();
   }
 
   /// The punchline, stuck on last like a label.

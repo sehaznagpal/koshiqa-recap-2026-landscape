@@ -617,8 +617,8 @@ List<RecapScreenSpec> _pattern(RecapDataEntity data) {
     for (final beat in RecapBeatOfDay.values)
       RecapScreenSpec(
         chapter: 2,
-        duration: beat.rest,
-        stops: [RecapStop(beat.rest, beat.rest)],
+        duration: beat.restFor(data),
+        stops: [RecapStop(beat.restFor(data), beat.restFor(data))],
         tail: beat.tail,
         pattern: beat,
         walkIn: false,

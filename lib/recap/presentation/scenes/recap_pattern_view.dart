@@ -18,20 +18,23 @@ import 'package:koshiqa/recap/presentation/motion/recap_text_image.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_four_texts.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_stat_view.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
 /// Your pattern: one screen to a tap, each resting at [rest] and going on for
 /// [tail] after it.
 enum RecapBeatOfDay {
-  evening(9.2, 0.2),
+  evening(5, 0.2),
   bolt(8.6, 0.8),
-  // The shoe's card, then the bandage.
-  shoe(RecapPatternView.bandageAt + 13, 1.2);
+  // The shoe's card, then the bandage: see [restFor].
+  shoe(0, 1.2);
 
   const RecapBeatOfDay(this.rest, this.tail);
   final double rest, tail;
+
+  /// When it waits for the tap. The last waits on as many windows as broke.
+  double restFor(RecapDataEntity data) => this == RecapBeatOfDay.shoe
+      ? RecapPatternView.patchedAt(data.brokenStreaks) + 0.65 + 0.4 + 1
+      : rest;
 }
 
 /// An item on the path, found [at] that time: it scrolls into view as he
@@ -77,24 +80,17 @@ class RecapPatternView {
             number.format(data.bigHourSteps), _shoot + 0.4);
         label = _bolt!.label;
       case RecapBeatOfDay.shoe:
-        final stat = RecapStat('',
-            layout: RecapStatLayout.thought,
-            big: RecapStrings.patched(data.comebacks),
-            closing: RecapStrings.goodAsNew,
-            numberAt: _popsAt + 4.4,
-            closingAt: _popsAt + 6);
-        _text = RecapStatView(
-            RecapCue(RecapBeat.stat(stat), 0, beat.rest), stage, textScale,
-            chapter: 2);
+        _patch =
+            RecapPatchText(data.comebacks, patchedAt(data.brokenStreaks));
         label = '${RecapStrings.streakBroke(data.brokenStreaks)} '
-            '${stat.label} ${_card!.card.label}';
+            '${_patch!.label} ${_card!.card.label}';
     }
   }
 
   final RecapBeatOfDay beat;
   final RecapDataEntity data;
   final RecapStage stage;
-  RecapStatView? _text;
+  RecapPatchText? _patch;
   RecapEveningText? _evening;
   RecapBoltText? _bolt;
   late final String label;
@@ -105,8 +101,10 @@ class RecapPatternView {
           RecapCard.shoe(
               lead: RecapStrings.tenKEveryDay,
               total: data.tenKRunDays,
-              tail: RecapStrings.fromTo(
-                  _day(data.tenKRunFrom), _day(data.tenKRunTo))),
+              places: [
+                _day(data.tenKRunFrom),
+                _day(data.tenKRunTo)
+              ]),
           stage);
 
   static String _day(DateTime? date) =>
@@ -118,7 +116,7 @@ class RecapPatternView {
   // Shoe: sniffed, scrunched at, held up, then its card.
   static const double _sniff = 3.4, _scrunch = 4.2, _proud = 4.9;
   static const double _opens = 5.6;
-  static const double _closes = _opens + RecapItemCard.shoeSettles + 3.5;
+  static const double _closes = _opens + RecapItemCard.shoeSettles + 2.5;
 
   // Bandage, and then the heartbeat.
   static const double bandageAt = _closes + RecapCard.fall;
@@ -130,6 +128,17 @@ class RecapPatternView {
 
   /// When the first window pops up.
   static const double _popsAt = _blurAt + 0.2;
+
+  static int _windows(int broken) => broken.clamp(0, _pile.length);
+
+  /// Windows 0.12 apart, bandages 0.08 apart, and a moment to see them.
+  static double _bandaged(int count) =>
+      _popsAt + max(0, count - 1) * 0.12 + 0.25;
+  static double _pileGoes(int count) =>
+      _bandaged(count) + max(0, count - 1) * 0.08 + 0.15 + 0.6;
+
+  /// When the words take over from the pile.
+  static double patchedAt(int broken) => _pileGoes(_windows(broken)) + 0.3;
 
   /// Where each window lands, from the middle of the pile.
   static const List<Offset> _pile = [
@@ -229,7 +238,7 @@ class RecapPatternView {
     } else {
       // The hour is the sun here.
       stage.paint(canvas, height, sunk: sunk, sun: false, ground: false);
-      evening.paintSky(canvas, t, height, leaveAt);
+      evening.paintSky(canvas, t, height, leaveAt, stage.world.clock);
       stage.land(canvas, height, behind: behind);
     }
     stage.weather(canvas, height);
@@ -248,7 +257,7 @@ class RecapPatternView {
     _torty(canvas, t, height, leaveAt, breath);
     _items(canvas, t, height, leaveAt);
     if (beat == RecapBeatOfDay.shoe) _popups(canvas, t, height, 1 - gone);
-    _text?.paint(canvas, t, height, leaveAt);
+    _patch?.paint(canvas, t, height, leaveAt);
     _evening?.paint(canvas, t, height, leaveAt);
     _bolt?.paint(canvas, t, height, leaveAt);
     _card?.paint(canvas, height,
@@ -431,6 +440,8 @@ class RecapPatternView {
         side = 130 + (20 - 130) * p;
         turn = 0.2 + p * pi * 2;
       }
+      final charged = away <= 0 ? t - _shoot - 0.8 : -1.0;
+      if (charged >= 0) _charge(canvas, at, side, turn, charged % 3);
       _image(canvas, RecapItem.bolt, at, side, turn);
       return;
     }
@@ -482,17 +493,56 @@ class RecapPatternView {
     }
   }
 
+  /// The bolt's soft glow, flickering twice every 3s, [p] into that, with a
+  /// few pixel sparks off its tip.
+  void _charge(
+      Canvas canvas, Offset centre, double side, double turn, double p) {
+    final flicker = p < 0.08 || (p > 0.16 && p < 0.24) ? 1.0 : 0.0;
+    final reach = side * 0.75;
+    canvas.drawCircle(
+        centre,
+        reach,
+        Paint()
+          ..shader = ui.Gradient.radial(centre, reach, [
+            const Color(0xFFFFFFFF).withValues(alpha: 0.3 + 0.25 * flicker),
+            const Color(0x00FFFFFF),
+          ]));
+    if (p >= 0.3) return;
+    final tip = centre +
+        Offset.fromDirection(pi / 2 + turn + 0.25, side * 0.42);
+    final paint = Paint()
+      ..isAntiAlias = false
+      ..color = const Color(0xFFFFFFFF).withValues(alpha: 1 - p / 0.3);
+    for (var i = 0; i < 3; i++) {
+      final at = tip +
+          Offset.fromDirection(pi / 2 + (i - 1) * 0.9, 6 + 60 * p);
+      canvas.drawRect(Rect.fromCenter(center: at, width: 4, height: 4), paint);
+    }
+  }
+
   /// A loose pile of windows above him, each then bandaged.
   void _popups(Canvas canvas, double t, double height, double alpha) {
-    final shown = alpha * (1 - recapSpan(t, _popsAt + 3.8, _popsAt + 4.2));
-    if (t < _popsAt || shown <= 0) return;
+    final count = _windows(data.brokenStreaks);
+    // The whole pile shrinks and fades.
+    final goes = Curves.easeInOutCubic.transform(
+        recapSpan(t, _pileGoes(count), _pileGoes(count) + 0.3));
+    final shown = alpha * (1 - goes);
+    if (t < _popsAt || shown <= 0 || count == 0) return;
     const size = Size(132, 70);
-    final middle = Offset(130, RecapStage.headTop(height) - 150);
+    // Centred on the screen by what is in it.
+    final across = [for (final spot in _pile.take(count)) spot.dx];
+    final middle = Offset(
+        RecapDimens.designWidth / 2 -
+            (across.reduce(min) + across.reduce(max)) / 2,
+        RecapStage.headTop(height) - 150);
     const edge = Color(0xFF2B1205);
     Paint fill(Color colour) => Paint()..color = colour.withValues(alpha: shown);
-    final count = data.brokenStreaks.clamp(0, _pile.length);
+    canvas.save();
+    canvas.translate(middle.dx, middle.dy - 20);
+    canvas.scale(1 - 0.4 * goes);
+    canvas.translate(-middle.dx, 20 - middle.dy);
     for (var i = 0; i < count; i++) {
-      final s = t - _popsAt - i * 0.35;
+      final s = t - _popsAt - i * 0.12;
       if (s < 0) continue;
       final pop =
           0.6 + 0.4 * Curves.easeOutCubic.transform(recapSpan(s, 0, 0.15));
@@ -522,7 +572,8 @@ class RecapPatternView {
         }
       }
       canvas.restore();
-      final on = recapSpan(t, _popsAt + 2.4 + i * 0.2, _popsAt + 2.6 + i * 0.2);
+      final slapped = _bandaged(count) + i * 0.08;
+      final on = recapSpan(t, slapped, slapped + 0.15);
       if (on > 0) {
         final art = stage.art.items[RecapItem.bandage]!;
         stage.image(
@@ -533,10 +584,11 @@ class RecapPatternView {
             on * shown);
       }
     }
+    canvas.restore();
   }
 
   void dispose() {
-    _text?.dispose();
+    _patch?.dispose();
     _evening?.dispose();
     _bolt?.dispose();
     _card?.dispose();

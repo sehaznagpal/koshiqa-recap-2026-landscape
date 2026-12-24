@@ -136,7 +136,6 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
 
 
   // Your pattern.
-  static const String afternoonsAsk = 'Afternoons?';
   static const String afternoonsAnswer = "We don't talk about afternoons.";
   static const String boltLabel = 'The Lightning Bolt';
   static const String boltOn = 'On';
@@ -153,9 +152,10 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
       '$steps+ steps in a single hour, on';
   static const String blink = "days. Blink and we'd have missed you.";
   static const String tenKEveryDay = 'You hit 10K every day for';
-  static String fromTo(String from, String to) => 'days. $from to $to.';
+  static const String daysUnit = 'days.';
   static String streakBroke(int n) => 'Your streak broke $n times.';
-  static String patched(int n) => 'You patched it $n times.';
+  static const String patchedIt = 'You patched it';
+  static const String times = 'times.';
   static const String goodAsNew = 'Good as new.';
 
   // Side stuff, on the clouds.

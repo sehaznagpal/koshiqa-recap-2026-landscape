@@ -5,6 +5,7 @@ import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
+import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
@@ -45,13 +46,14 @@ class RecapCard {
       this.count = 0,
       this.places = const []})
       : after = '';
+  /// [places] are the first and last dates, set on the grid.
   const RecapCard.shoe(
-      {required this.lead, required this.total, required this.tail})
+      {required this.lead, required this.total, required this.places})
       : kind = RecapCardKind.shoe,
         hero = '',
+        tail = '',
         after = '',
-        count = 0,
-        places = const [];
+        count = 0;
   const RecapCard.yoyo({required this.lead, required this.hero})
       : kind = RecapCardKind.yoyo,
         tail = '',
@@ -610,21 +612,52 @@ class RecapItemCard {
   }
 
   /// Seconds until everything on the shoe's card is in.
-  static const double shoeSettles = 3.7;
+  static const double shoeSettles = 2.2;
 
   /// A square a day, a shoe print stamped on each as the number counts.
   double _shoe(Canvas? canvas, double s) {
-    var y = _lead(canvas, s);
-    final count = recapSpan(s, 1, 3);
-    final days = (card.total * count).round();
-    y = _hero(canvas, '$days', '${card.total}', y, s - 0.8);
-    y = _tail(canvas, card.tail, y, s - 3.1);
-    const columns = 13, cell = _inner / columns;
+    final days = (card.total *
+            Curves.easeOutCubic.transform(recapSpan(s, 0.45, 1.15)))
+        .round();
+    final number =
+        _lines('${card.total}', _Role.hero, RecapLayout.number).first;
+    final unit = (_cache['unit'] ??= [
+      RecapInkLine(
+          RecapStrings.daysUnit, _type.displayAt(RecapLayout.statement))
+    ])
+        .first;
+    final dates = _cache['dates'] ??= [
+      for (final date in card.places)
+        RecapInkLine(date, _type.bodyAt(RecapLayout.label))
+    ];
+    const columns = 13, cell = _inner / columns, space = 9.0;
     final rows = (card.total / columns).ceil();
-    final top = y + _below;
-    final height = top + rows * cell + _pad;
+    // All in place from the start: lead, number, captions and squares.
+    final lead = _say(canvas, card.lead, _art / 2 + 12, 9);
+    final base = lead + 18 + number.ascent;
+    final first = base + 28 + dates.first.ascent;
+    final top = first + dates.first.descent + 8;
+    final last = top + rows * cell + 8 + dates.last.ascent;
+    final height = last + dates.last.descent + _pad;
     if (canvas == null) return height;
-    final seen = recapSpan(s, 0.7, 1);
+    final left = _mid - (number.width + space + unit.width) / 2;
+    final painter = TextPainter(
+        text: TextSpan(
+            text: '$days', style: number.style.copyWith(color: _look.$3)),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    painter.paint(
+        canvas,
+        Offset(
+            left + number.width - painter.width,
+            base -
+                painter.computeDistanceToActualBaseline(
+                    TextBaseline.alphabetic)));
+    painter.dispose();
+    unit.paint(canvas, left + number.width + space, base, _look.$3);
+    dates.first.paint(canvas, _pad, first, _look.$2);
+    dates.last.paint(canvas, width - _pad - dates.last.width, last, _look.$2);
+    const seen = 1.0;
     const ink = Color(0xFF2B1205);
     for (var i = 0; i < card.total; i++) {
       final at = Offset(_pad + (i % columns) * cell + cell / 2,
