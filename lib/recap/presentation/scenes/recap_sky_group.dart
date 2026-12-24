@@ -8,7 +8,10 @@ import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 /// One line of a sky group. Its spans share a baseline.
 class RecapSkyRow {
   const RecapSkyRow(this.spans,
-      {required this.at, this.gap = RecapLayout.gap, this.block});
+      {required this.at,
+      this.gap = RecapLayout.gap,
+      this.block,
+      this.middle = false});
 
   final List<(String, TextStyle)> spans;
   final double at;
@@ -18,7 +21,14 @@ class RecapSkyRow {
 
   /// A solid highlight behind it.
   final Color? block;
+
+  /// The words after the first sit at the middle of its height, not on its
+  /// baseline.
+  final bool middle;
 }
+
+/// A painter, how far along its line it starts and how far it is raised.
+typedef _Piece = (TextPainter, double, double);
 
 /// A centred column of short lines high in open sky, each kept whole on one
 /// line. Gaps are optical.
@@ -27,32 +37,50 @@ class RecapSkyGroup {
     final scale = textScale.clamp(0.9, 1.15);
     var base = 0.0;
     for (final row in rows) {
-      var size = 0.0;
-      final painter = TextPainter(
-          text: TextSpan(children: [
-            for (final (text, style) in row.spans)
-              TextSpan(
-                  text: text,
-                  style: style.copyWith(fontSize: style.fontSize! * scale)),
-          ]),
-          textDirection: TextDirection.ltr)
-        ..layout();
-      for (final (_, style) in row.spans) {
-        size = max(size, style.fontSize! * scale);
+      // One piece for the line, or one a span where they sit apart.
+      final parts = row.middle
+          ? [
+              for (final span in row.spans) [span]
+            ]
+          : [row.spans];
+      final pieces = <_Piece>[];
+      var size = 0.0, width = 0.0;
+      for (final spans in parts) {
+        final painter = TextPainter(
+            text: TextSpan(children: [
+              for (final (text, style) in spans)
+                TextSpan(
+                    text: text,
+                    style: style.copyWith(fontSize: style.fontSize! * scale)),
+            ]),
+            textDirection: TextDirection.ltr)
+          ..layout();
+        var tall = 0.0;
+        for (final (_, style) in spans) {
+          tall = max(tall, style.fontSize! * scale);
+        }
+        size = max(size, tall);
+        // Raised to the middle of the first one's capitals.
+        final lift = pieces.isEmpty ? 0.0 : (size - tall) * 0.72 / 2;
+        pieces.add((painter, width, lift));
+        width += painter.width;
       }
-      final pad = row.block == null ? 0.0 : 8.0;
-      final fit = min(1.0, RecapLayout.wide / (painter.width + pad * 2));
+      final pad = row.block == null ? 0.0 : _side;
+      final fit = min(1.0, RecapLayout.wide / (width + pad * 2));
       base += (base == 0 ? 0 : row.gap) + size * 0.72 * fit;
-      _rows.add((row, painter, base, fit));
-      _tall = base + size * 0.26 * fit + (row.block == null ? 0 : 5);
+      _rows.add((row, pieces, base, fit, width, size));
+      _tall = base + size * 0.26 * fit + (row.block == null ? 0 : _foot);
     }
   }
 
-  final List<(RecapSkyRow, TextPainter, double, double)> _rows = [];
+  static const double _side = 6, _foot = 3;
+
+  final List<(RecapSkyRow, List<_Piece>, double, double, double, double)>
+      _rows = [];
   double _tall = 0;
 
   String get label => [
-        for (final (row, _, _, _) in _rows)
+        for (final (row, _, _, _, _, _) in _rows)
           row.spans.map((span) => span.$1).join()
       ].join(' ');
 
@@ -62,11 +90,23 @@ class RecapSkyGroup {
 
   double bottom(double height, double floor) => top(height, floor) + _tall;
 
+  /// Where each line's letters fall with the group at [top].
+  List<Rect> boxes(double top) => [
+        for (final (row, _, base, fit, width, size) in _rows)
+          Rect.fromLTRB(
+              (RecapLayout.screen - width * fit) / 2 -
+                  (row.block == null ? 0 : _side),
+              top + base - size * 0.8 * fit,
+              (RecapLayout.screen + width * fit) / 2 +
+                  (row.block == null ? 0 : _side),
+              top + base + size * 0.28 * fit),
+      ];
+
   /// [exit] is seconds since it began to leave.
   void paint(Canvas canvas, double t, double top, double exit, {Color? ink}) {
     final gone = recapSpan(exit, 0, RecapLayout.leave);
     if (gone >= 1) return;
-    for (final (row, painter, base, fit) in _rows) {
+    for (final (row, pieces, base, fit, width, _) in _rows) {
       final shown = Curves.easeOutCubic
           .transform(recapSpan(t, row.at, row.at + 0.35));
       if (shown <= 0) continue;
@@ -75,28 +115,34 @@ class RecapSkyGroup {
           Paint()
             ..color = const Color(0xFFFFFFFF)
                 .withValues(alpha: shown * (1 - gone))
-            ..colorFilter =
-                ink == null ? null : ColorFilter.mode(ink, BlendMode.srcIn));
-      final ascent =
-          painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+            ..colorFilter = ink == null || row.block != null
+                ? null
+                : ColorFilter.mode(ink, BlendMode.srcIn));
       canvas.translate(
           RecapLayout.screen / 2, top + base + 8 * (1 - shown) - 8 * gone);
       canvas.scale(fit);
-      final at = Offset(-painter.width / 2, -ascent);
-      if (row.block case final fill?) {
-        canvas.drawRect(
-            Rect.fromLTRB(at.dx - 8, at.dy - 5, -at.dx + 8,
-                at.dy + painter.height + 5),
-            Paint()..color = fill);
+      for (final (painter, dx, lift) in pieces) {
+        final ascent =
+            painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+        final at = Offset(-width / 2 + dx, -ascent - lift);
+        if (row.block case final fill?) {
+          canvas.drawRect(
+              Rect.fromLTRB(at.dx - _side, at.dy - _foot,
+                  at.dx + painter.width + _side,
+                  at.dy + painter.height + _foot),
+              Paint()..color = fill);
+        }
+        painter.paint(canvas, at);
       }
-      painter.paint(canvas, at);
       canvas.restore();
     }
   }
 
   void dispose() {
-    for (final (_, painter, _, _) in _rows) {
-      painter.dispose();
+    for (final (_, pieces, _, _, _, _) in _rows) {
+      for (final (painter, _, _) in pieces) {
+        painter.dispose();
+      }
     }
   }
 }

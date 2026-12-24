@@ -21,8 +21,11 @@ import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
 /// Community: one screen to a tap, resting at [rest].
 enum RecapVillageBeat {
-  team(7),
-  torch(6.4),
+  /// Its tail walks him on to where the torches stand.
+  team(7, tail: 1.6),
+
+  /// Its tail walks him on to where the park begins.
+  torch(6.6, tail: 1.8),
 
   /// The watering can, kept under the seed's name. Its tail walks him to the
   /// foot of the next chapter's hill.
@@ -35,7 +38,8 @@ enum RecapVillageBeat {
   final double tail;
 }
 
-/// The neighbourhood street at dusk: the stars, the torches and the trees.
+/// One walk along the street at dusk: the stars, the torches, then the park.
+/// Each screen ends on the first frame of the next.
 class RecapVillageView {
   RecapVillageView(this.beat, this.data, this.stage, double textScale) {
     final type = RecapType.of(4);
@@ -53,38 +57,43 @@ class RecapVillageView {
               RecapSkyRow([(RecapStrings.alone, hero)], at: 1.1),
             ],
             [
-              RecapSkyRow([(RecapStrings.hadTeam, lead)], at: 3.1),
-              RecapSkyRow([
-                (RecapStrings.teamOf, hero),
-                ('${data.teamSize}', number),
-                ('.', hero),
-              ], at: 3.3),
+              RecapSkyRow(
+                  [
+                    (
+                      '${RecapStrings.hadTeam} ${RecapStrings.teamOf.trim()}',
+                      lead
+                    )
+                  ],
+                  at: 3.1),
+              RecapSkyRow([('${data.teamSize}', number)], at: 3.3),
             ],
           ],
         RecapVillageBeat.torch => [
             [
-              RecapSkyRow([(RecapStrings.broughtIn, lead)], at: 4.7),
+              RecapSkyRow([(RecapStrings.broughtIn, lead)], at: 4.2),
               RecapSkyRow([
                 ('${data.referrals}', number),
                 (
                   ' ${data.referrals == 1 ? RecapStrings.person : RecapStrings.people}',
                   hero
                 ),
-              ], at: 4.95),
+              ], at: 4.45, middle: true),
               RecapSkyRow([(RecapStrings.walkingToday, lead)],
-                  at: 5.4, gap: RecapLayout.punch),
+                  at: 4.9, gap: RecapLayout.punch),
             ],
           ],
         RecapVillageBeat.seed => [
             [
               RecapSkyRow([(RecapStrings.youPlanted, lead)], at: 6),
+              RecapSkyRow([('${data.treesPlanted}', number)], at: 6.2),
               RecapSkyRow([
-                ('${data.treesPlanted}', number),
                 (
-                  ' ${data.treesPlanted == 1 ? RecapStrings.tree : RecapStrings.treesWord}',
+                  data.treesPlanted == 1
+                      ? RecapStrings.tree
+                      : RecapStrings.treesWord,
                   hero
                 ),
-              ], at: 6.2),
+              ], at: 6.3),
               RecapSkyRow([(RecapStrings.bigShade, lead)],
                   at: 6.8, gap: RecapLayout.punch),
             ],
@@ -109,20 +118,45 @@ class RecapVillageView {
   int get _trees => data.treesPlanted.clamp(0, 5);
 
   static double _starAt(int i) => i == 0 ? 1.4 : 3.4 + (i - 1) * 0.07;
-  static double _sparkAt(int i) => 4.2 + i * 0.1;
 
   static double _ease(double t, double from, double to) =>
       Curves.easeInOut.transform(recapSpan(t, from, to));
 
-  /// Up to an item: it scrolls in, he stops, then walks over.
-  static double _approach(double t) =>
-      80 * recapSpan(t, 0, 0.9) + 167 * _ease(t, 1.2, 2.4);
+  static const double _w = RecapDimens.designWidth;
+
+  /// How far each screen's after-walk goes, and the one before the tap.
+  static const double _teamOn = 170, _torchOn = 220, _toHill = 260;
+  static const double _toTorch = 60, _toCan = 20;
+
+  /// Where the saplings are watered from, past him.
+  static const double _pourAt = 78;
+
+  /// The pouring starts at [_pours] and takes [_each] a sapling.
+  static const double _pours = 1.8;
+  double get _each => min(1.9, 4.2 / max(1, _trees));
+  double get _apart => min(70.0, 100.0 / max(1, _trees - 1));
+
+  /// Where sapling [i] stands as the watering screen opens.
+  double _sapling(int i) => 212 + i * _apart;
+
+  double _treeWalk(double t) {
+    var walked = 0.0;
+    for (var i = 0; i < _trees; i++) {
+      final far = i == 0 ? _sapling(0) - _toCan - (_x + _pourAt) : _apart;
+      walked += far *
+          _ease(t, _pours + i * _each, _pours + (i + 0.3) * _each);
+    }
+    return walked;
+  }
 
   double _walked(double t, double away) => switch (beat) {
-        RecapVillageBeat.team => 150 * _ease(t, 0, 1.6),
-        RecapVillageBeat.torch => _approach(t),
-        RecapVillageBeat.seed =>
-          _approach(t) + 90 * _ease(t, 4.4, 6.4) + 260 * _ease(away, 0.4, 2.6),
+        RecapVillageBeat.team =>
+          150 * _ease(t, 0, 1.6) + _teamOn * _ease(away, 0.3, 1.5),
+        RecapVillageBeat.torch =>
+          _toTorch * _ease(t, 0, 1) + _torchOn * _ease(away, 0.6, 1.9),
+        RecapVillageBeat.seed => _toCan * _ease(t, 0, 0.6) +
+            _treeWalk(t) +
+            _toHill * _ease(away, 0.4, 2.6),
       };
 
   double _previous = 0;
@@ -145,12 +179,15 @@ class RecapVillageView {
           if (crossed(_starAt(i))) keys.buzz();
         }
       case RecapVillageBeat.torch:
-        if (crossed(3.4)) keys.cue(RecapKey.o);
+        if (crossed(1.6)) keys.cue(RecapKey.o);
         for (var i = 0; i < _torches; i++) {
-          if (crossed(_sparkAt(i) + 0.35)) keys.buzz();
+          if (crossed(_touched(i))) keys.buzz();
         }
       case RecapVillageBeat.seed:
-        if (crossed(3) || crossed(4)) keys.cue(RecapKey.o);
+        if (crossed(1.1)) keys.cue(RecapKey.o);
+        for (var i = 0; i < _trees; i++) {
+          if (crossed(_pours + (i + 0.35) * _each)) keys.cue(RecapKey.o);
+        }
     }
     _previous = time;
   }
@@ -158,31 +195,33 @@ class RecapVillageView {
   void paint(Canvas canvas, double t, double height, double leaveAt,
       {required double breath}) {
     final away = max(0.0, t - leaveAt);
-    // How far the street has given way to the hill's foot.
-    final out = beat == RecapVillageBeat.seed ? _ease(away, 0.8, 2.5) : 0.0;
+    final walked = _walked(t, away);
+    final onHill = beat == RecapVillageBeat.seed
+        ? _toHill * _ease(away, 0.4, 2.6)
+        : 0.0;
     stage.paint(canvas, height, ground: false);
-    if (out > 0) RecapHillView.dusk(canvas, height, out);
-    if (out < 1) {
-      canvas.saveLayer(
-          null,
-          Paint()
-            ..color = RecapColors.opaque.withValues(
-                alpha: 1 - _ease(away, 1.2, 2.4)));
-      stage.land(canvas, height);
-      if (beat == RecapVillageBeat.seed) _grown(canvas, t, height, away);
-      canvas.restore();
+    if (beat == RecapVillageBeat.seed) {
+      // The same sky, settling into the hill's.
+      final out = _ease(away, 0.8, 2.5);
+      if (out > 0) RecapHillView.dusk(canvas, height, out);
     }
-    if (out > 0) {
-      RecapHillView.foot(
-          canvas, height, (1 - out) * RecapDimens.designWidth);
-    }
+    _ground(canvas, height, walked, onHill);
 
     if (beat == RecapVillageBeat.team) {
       // The doorway he steps out of.
-      final door = _x - RecapTunnel.offset - _walked(t, away);
+      final door = _x - RecapTunnel.offset - walked;
       if (door > -170) {
         RecapTunnel.back(canvas, stage, door, RecapStage.feet(height));
       }
+      // The torches stand ahead, waiting.
+      final off = _toTorch + _teamOn * (1 - _ease(away, 0.3, 1.5));
+      _holders(canvas, height, off, 0);
+      _lying(canvas, height, _x + 50 + off);
+    }
+    if (beat == RecapVillageBeat.seed) {
+      // Left behind from the torches.
+      _holders(canvas, height, -_torchOn - walked, _torches);
+      _saplings(canvas, t, height, walked);
     }
 
     RecapTunnel.shaded(
@@ -193,13 +232,62 @@ class RecapVillageView {
       case RecapVillageBeat.team:
         _constellation(canvas, t, height, leaveAt);
       case RecapVillageBeat.torch:
-        _torch(canvas, t, height, leaveAt);
-        _sparks(canvas, t, height, leaveAt);
+        final off = _toTorch * (1 - _ease(t, 0, 1)) -
+            _torchOn * _ease(away, 0.6, 1.9);
+        var lit = 0;
+        while (lit < _torches && t >= _touched(lit)) {
+          lit++;
+        }
+        _holders(canvas, height, off, lit);
+        _torch(canvas, t, height, away, off);
+        // The park and what waits in it come into view.
+        final ahead = _torchOn * (1 - _ease(away, 0.6, 1.9));
+        _saplings(canvas, 0, height, -ahead);
+        if (away > 0) _canLying(canvas, height, _x + 56 + ahead);
       case RecapVillageBeat.seed:
         _can(canvas, t, height, away);
     }
     _words(canvas, t, height, leaveAt);
   }
+
+  /// The street, giving way to the park's grass, which carries on up the hill.
+  void _ground(Canvas canvas, double height, double walked, double onHill) {
+    final feet = RecapStage.feet(height);
+    // Where the paving ends.
+    final edge = switch (beat) {
+      RecapVillageBeat.team => _w * 2,
+      RecapVillageBeat.torch =>
+        150 + _torchOn - max(0.0, walked - _toTorch),
+      RecapVillageBeat.seed => 150 - walked,
+    };
+    // The town is left behind, a tree standing where it ends.
+    final town = _w + 110 - 2.1 * onHill;
+    if (town > 0) {
+      canvas.save();
+      canvas.clipRect(Rect.fromLTRB(0, 0, town, height));
+      stage.land(canvas, height);
+      // A wider lawn, so the buildings stand further back.
+      if (edge < _w) {
+        canvas.drawRect(Rect.fromLTRB(max(0, edge), feet - 34, town, height),
+            Paint()..color = const Color(0xFF3A6E55));
+      }
+      canvas.restore();
+      if (onHill > 0) {
+        for (final (dx, tall) in const [(-18.0, 128.0), (16.0, 100.0)]) {
+          _tree(canvas, town + dx, feet - 24, tall);
+        }
+      }
+    }
+    if (edge < _w) {
+      RecapHillView.grass(canvas, height,
+          from: max(0, edge),
+          shift: beat == RecapVillageBeat.seed ? _toHill - onHill : _toHill);
+    }
+  }
+
+  void _tree(Canvas canvas, double x, double foot, double tall) =>
+      stage.vector(canvas, 'round_tree',
+          Rect.fromLTWH(x - tall * 0.395, foot - tall, tall * 0.79, tall));
 
   /// Nothing comes nearer the words than this.
   double _floor(double height) => RecapStage.feet(height) - 236;
@@ -207,7 +295,7 @@ class RecapVillageView {
   /// Room over a group for what hangs above it.
   double get _over => switch (beat) {
         RecapVillageBeat.team => 112,
-        RecapVillageBeat.torch => 60,
+        RecapVillageBeat.torch => 0,
         RecapVillageBeat.seed => 0,
       };
 
@@ -279,137 +367,229 @@ class RecapVillageView {
     }
   }
 
-  /// Three sparks off his flame, each lighting a torch over the words.
-  void _sparks(Canvas canvas, double t, double height, double leaveAt) {
-    final alpha = 1 - recapSpan(t - leaveAt, 0, RecapLayout.leave);
-    if (alpha <= 0) return;
-    final row = _textTop(_groups.last, height) - 32;
-    final flame = Offset(_x + 42, RecapStage.headTop(height) - 16);
+  /// Where holder [i]'s torch tip is once he has reached his place.
+  Offset _tip(int i, double height) => Offset(
+      _torches == 1 ? 220 : 180 + i * 96 / (_torches - 1),
+      RecapStage.feet(height) - 46);
+
+  static const double _holderSide = 44, _handSide = 56;
+
+  /// From the burning art's middle to the heart of its flame.
+  static const double _flame = 0.176;
+
+  /// A torch with its flame cut off, or burning, in a small stand.
+  void _holders(Canvas canvas, double height, double off, int lit) {
+    final feet = RecapStage.feet(height);
+    final image = stage.art.items[RecapItem.torch]!;
     for (var i = 0; i < _torches; i++) {
-      final to = Offset(
-          RecapDimens.designWidth / 2 + (i - (_torches - 1) / 2) * 58, row);
-      final p = recapSpan(t, _sparkAt(i), _sparkAt(i) + 0.35);
-      if (p <= 0) continue;
-      if (p < 1) {
-        final bend = Offset((flame.dx + to.dx) / 2 + 60, to.dy - 10);
-        final at = Offset.lerp(Offset.lerp(flame, bend, p),
-            Offset.lerp(bend, to, p), p)!;
-        canvas.drawRect(Rect.fromCenter(center: at, width: 6, height: 6),
-            Paint()..color = RecapColors.torchAmber);
+      final tip = _tip(i, height) + Offset(off, 0);
+      if (tip.dx < -40 || tip.dx > _w + 40) continue;
+      const side = _holderSide;
+      final centre = tip + const Offset(0, side * 0.04);
+      final box =
+          Rect.fromCenter(center: centre, width: side, height: side);
+      if (i < lit) {
+        final flame = centre - const Offset(0, side * _flame);
+        canvas.drawCircle(
+            flame,
+            28,
+            Paint()
+              ..shader = ui.Gradient.radial(flame, 28, [
+                RecapColors.torchAmber.withValues(alpha: 0.55),
+                RecapColors.torchAmber.withValues(alpha: 0),
+              ]));
+        _item(canvas, RecapItem.torch, centre, side, 1);
+      } else {
+        const cut = 600 / 1296;
+        canvas.drawImageRect(
+            image,
+            Rect.fromLTRB(0, image.height * cut, image.width.toDouble(),
+                image.height.toDouble()),
+            Rect.fromLTRB(box.left, box.top + side * cut, box.right, box.bottom),
+            Paint()
+              ..filterQuality = FilterQuality.none
+              ..isAntiAlias = false);
+        // The dark, unlit tip.
+        canvas.drawRect(Rect.fromLTWH(tip.dx - 9, tip.dy - 6, 18, 7),
+            Paint()..color = const Color(0xFF2B1A12));
+      }
+      final stand = Paint()..color = const Color(0xFF4A3A52);
+      final low = centre.dy + side * 0.3;
+      canvas.drawRect(Rect.fromLTRB(tip.dx - 3, low, tip.dx + 3, feet), stand);
+      canvas.drawRect(
+          Rect.fromLTRB(tip.dx - 9, low, tip.dx + 9, low + 5), stand);
+      canvas.drawRect(
+          Rect.fromLTRB(tip.dx - 11, feet - 5, tip.dx + 11, feet), stand);
+    }
+  }
+
+  /// The burning torch on the path.
+  void _lying(Canvas canvas, double height, double x) {
+    final at = Offset(x, RecapStage.feet(height) - 26);
+    _item(canvas, RecapItem.torch, at, _handSide, 1);
+  }
+
+  Offset _hand(double height) =>
+      Offset(_x + 34, RecapStage.headTop(height) + 44);
+
+  /// The toss: off at [_thrown], round every torch and home at [_caught].
+  static const double _thrown = 2.3, _caught = 3.9;
+
+  /// The flight's way points: up and over, down onto each tip, a small hop
+  /// between, then high and round back to his hand.
+  List<Offset> _route(double height) {
+    final hand = _hand(height);
+    const low = Offset(0, _holderSide * 0.04 + 2);
+    final drop = low + const Offset(0, _handSide * _flame);
+    return [
+      hand,
+      hand + const Offset(30, -70),
+      for (var i = 0; i < _torches; i++) ...[
+        _tip(i, height) + drop - const Offset(0, _holderSide * _flame),
+        if (i + 1 < _torches)
+          (_tip(i, height) + _tip(i + 1, height)) / 2 - const Offset(0, 40),
+      ],
+      Offset(_tip(max(0, _torches - 1), height).dx + 14, hand.dy - 70),
+      Offset((hand.dx + 190) / 2, hand.dy - 100),
+      hand,
+    ];
+  }
+
+  /// When the flame touches torch [i].
+  double _touched(int i) =>
+      _thrown + (_caught - _thrown) * (2 + i * 2) / (2 * _torches + 3);
+
+  /// A smooth curve through [points], [p] of the way, a leg to each.
+  static Offset _along(List<Offset> points, double p) {
+    final legs = points.length - 1;
+    final at = (p * legs).clamp(0.0, legs - 0.0001);
+    final i = at.floor();
+    final u = at - i;
+    final a = points[max(0, i - 1)], b = points[i], c = points[i + 1];
+    final d = points[min(legs, i + 2)];
+    return (b * 2 +
+            (c - a) * u +
+            (a * 2 - b * 5 + c * 4 - d) * (u * u) +
+            (b * 3 - a - c * 3 + d) * (u * u * u)) *
+        0.5;
+  }
+
+  /// Picked off the path, tossed round the others, caught, then into his
+  /// shell.
+  void _torch(Canvas canvas, double t, double height, double away, double off) {
+    final feet = RecapStage.feet(height);
+    final head = RecapStage.headTop(height);
+    if (away >= 0.6) return;
+    final lying =
+        Offset(_x + 50 + _toTorch * (1 - _ease(t, 0, 1)), feet - 26);
+    var at = Offset.lerp(lying, _hand(height), _ease(t, 1.6, 2.1))!;
+    var side = _handSide, turn = 0.0;
+    if (t > _thrown && t < _caught && _torches > 0) {
+      final p = (t - _thrown) / (_caught - _thrown);
+      at = _along(_route(height), p);
+      turn = 0.25 * sin(p * 2 * pi);
+    }
+    if (away > 0) {
+      final p = Curves.easeInCubic.transform(recapSpan(away, 0, 0.6));
+      at = Offset.lerp(
+          at, Offset(_x - 12, head + RecapDimens.shellDepth), p)!;
+      side += (20 - side) * p;
+    }
+    final flame = at - Offset(0, side * _flame);
+    canvas.drawCircle(
+        flame,
+        30,
+        Paint()
+          ..shader = ui.Gradient.radial(flame, 30, [
+            RecapColors.torchAmber.withValues(alpha: 0.5),
+            RecapColors.torchAmber.withValues(alpha: 0),
+          ]));
+    canvas.save();
+    canvas.translate(at.dx, at.dy);
+    canvas.rotate(turn);
+    _item(canvas, RecapItem.torch, Offset.zero, side, 1);
+    canvas.restore();
+  }
+
+  /// A sapling in its bed for each tree, growing where the water fell.
+  void _saplings(Canvas canvas, double t, double height, double walked) {
+    final feet = RecapStage.feet(height);
+    for (var i = 0; i < _trees; i++) {
+      final x = _sapling(i) - walked;
+      if (x < -60 || x > _w + 60) continue;
+      canvas.drawOval(
+          Rect.fromCenter(center: Offset(x, feet + 1), width: 30, height: 9),
+          Paint()..color = const Color(0xFF6B4527));
+      final from = _pours + (i + 0.35) * _each + 0.2;
+      final grown = beat == RecapVillageBeat.seed
+          ? Curves.easeOutCubic.transform(recapSpan(t, from, from + 0.8))
+          : 0.0;
+      if (grown > 0) {
+        final full = i.isEven ? 118.0 : 100.0;
+        _tree(canvas, x, feet + 2, 24 + (full - 24) * grown);
         continue;
       }
-      final lit = recapSpan(t, _sparkAt(i) + 0.35, _sparkAt(i) + 0.6);
-      final glow = to - const Offset(0, 8);
-      canvas.drawCircle(
-          glow,
-          28,
-          Paint()
-            ..shader = ui.Gradient.radial(glow, 28, [
-              RecapColors.torchAmber.withValues(alpha: 0.5 * lit * alpha),
-              RecapColors.torchAmber.withValues(alpha: 0),
-            ]));
-      _item(canvas, RecapItem.torch, to, 34 + 10 * lit, alpha);
+      canvas.drawRect(Rect.fromLTWH(x - 1.5, feet - 20, 3, 20),
+          Paint()..color = const Color(0xFF4E8A34));
+      final leaf = Paint()..color = const Color(0xFF8FD05A);
+      canvas.drawOval(Rect.fromLTWH(x - 11, feet - 24, 11, 7), leaf);
+      canvas.drawOval(Rect.fromLTWH(x, feet - 28, 11, 7), leaf);
     }
   }
 
-  /// One round tree for each he planted, between the buildings.
-  void _grown(Canvas canvas, double t, double height, double away) {
-    final feet = RecapStage.feet(height);
-    const places = [258.0, 326.0, 196.0, 40.0, 140.0];
-    final moved = 0.3 * (_walked(t, away) - _approach(t));
-    for (var i = 0; i < _trees; i++) {
-      final from = 4.6 + i * 0.45;
-      final grown = Curves.easeOutCubic.transform(recapSpan(t, from, from + 0.8));
-      if (grown <= 0) continue;
-      final x = places[i] + 27 - moved;
-      final tall = (i.isEven ? 124.0 : 104.0) * grown;
-      stage.vector(canvas, 'round_tree',
-          Rect.fromLTWH(x - tall * 0.395, feet - 22 - tall, tall * 0.79, tall));
-      // A few leaves shaken loose.
-      final fall = recapSpan(t, from + 0.5, from + 2);
-      if (fall <= 0 || fall >= 1) continue;
-      for (var leaf = 0; leaf < 4; leaf++) {
-        canvas.drawRect(
-            Rect.fromLTWH(
-                x - 30 + leaf * 18 + sin(t * 4 + leaf) * 5,
-                feet - 22 - tall * 0.6 + fall * (60 + leaf * 7),
-                5,
-                4),
-            Paint()
-              ..color = const Color(0xFF6FBF4A).withValues(alpha: 1 - fall));
-      }
-    }
-  }
+  static const double _canSide = 56;
 
-  /// Found on the path, held out in both hands, then poured.
+  void _canLying(Canvas canvas, double height, double x) => _item(
+      canvas,
+      RecapItem.seed,
+      Offset(x, RecapStage.feet(height) - 22),
+      _canSide,
+      1);
+
+  /// Found on the grass, held at his chest, tipped over each sapling.
   void _can(Canvas canvas, double t, double height, double away) {
     if (away >= 0.6) return;
     final feet = RecapStage.feet(height);
-    const side = 84.0;
-    final lying = Offset(_x + 104 + 247 - _approach(t), feet - 30);
-    final held = Offset(_x + 104, feet - 54);
-    final up = _ease(t, 3, 3.8);
-    var at = Offset.lerp(lying, held, up)!;
-    var size = 64 + (side - 64) * up;
-    final tilt = 0.5 * (_ease(t, 4, 4.4) - _ease(t, 6.6, 7));
+    final lying =
+        Offset(_x + 56 - _toCan * _ease(t, 0, 0.6), feet - 22);
+    final held = Offset(_x + 30, feet - 52);
+    var at = Offset.lerp(lying, held, _ease(t, 1, 1.6))!;
+    var side = _canSide;
+    var tilt = 0.0, pour = 0.0;
+    var sapling = 0;
+    for (var i = 0; i < _trees; i++) {
+      final from = _pours + (i + 0.3) * _each, to = _pours + (i + 0.85) * _each;
+      if (t < from || t > to + 0.15) continue;
+      sapling = i;
+      tilt = 0.55 * (_ease(t, from, from + 0.15) - _ease(t, to, to + 0.15));
+      pour = _ease(t, from + 0.1, from + 0.2) * (1 - _ease(t, to - 0.1, to));
+    }
     final gone = Curves.easeInCubic.transform(recapSpan(away, 0, 0.6));
     at = Offset.lerp(at,
-        Offset(_x - 12, RecapStage.headTop(height) + RecapDimens.shellDepth), gone)!;
-    size += (20 - size) * gone;
-
-    // Grass where the water will fall, fixed to the ground.
-    final green = Paint()..color = const Color(0xFF6FBF4A);
-    final shift = _walked(t, away) - _approach(2.4);
-    for (var i = 0; i < 16; i++) {
-      final x = _x + 140 + i * 11 - shift;
-      final tall = 6.0 + (i * 5) % 7;
-      canvas.drawRect(Rect.fromLTWH(x, feet - tall + 2, 2, tall), green);
-      canvas.drawRect(Rect.fromLTWH(x + 3, feet - tall * 0.6, 2, tall * 0.6), green);
-    }
-
-    final arms = recapSpan(t, 3, 3.4) * (1 - recapSpan(away, 0, 0.2));
-    void arm(double from, double down) {
-      if (arms <= 0) return;
-      final a = Offset(_x + from, feet - 52 + down);
-      final b = Offset.lerp(a, at + Offset(-size * 0.36, down), arms)!;
-      for (final (width, colour) in const [
-        (13.0, Color(0xFF2A3214)),
-        (9.0, Color(0xFFB0D63C)),
-      ]) {
-        canvas.drawLine(
-            a,
-            b,
-            Paint()
-              ..strokeWidth = width
-              ..strokeCap = StrokeCap.round
-              ..color = colour);
-      }
-    }
-
-    arm(30, -10);
+        Offset(_x - 12, RecapStage.headTop(height) + RecapDimens.shellDepth),
+        gone)!;
+    side += (20 - side) * gone;
     canvas.save();
     canvas.translate(at.dx, at.dy);
     canvas.rotate(tilt);
-    _item(canvas, RecapItem.seed, Offset.zero, size, 1);
+    _item(canvas, RecapItem.seed, Offset.zero, side, 1);
     canvas.restore();
-    arm(20, 8);
 
-    // A wide, soft shower off the rose.
-    final pour = _ease(t, 4.3, 4.6) * (1 - _ease(t, 6.4, 6.8));
     if (pour <= 0) return;
     final rose = at +
-        Offset(size * (0.34 * cos(tilt) + 0.1 * sin(tilt)),
-            size * (0.34 * sin(tilt) - 0.1 * cos(tilt)));
-    for (var i = 0; i < 46; i++) {
-      final p = (t * 1.4 + i / 46 * 3) % 1;
-      final reach = 8 + (i * 29) % 58;
-      final drop = Offset(rose.dx + reach * p,
-          rose.dy + (feet - rose.dy) * p * p - 4 * p);
+        Offset(side * (0.34 * cos(tilt) + 0.1 * sin(tilt)),
+            side * (0.34 * sin(tilt) - 0.1 * cos(tilt)));
+    // It falls onto the sapling and nowhere else.
+    final onto = Offset(_sapling(sapling) - _walked(t, away), feet - 22);
+    for (var i = 0; i < 30; i++) {
+      final p = (t * 1.8 + i / 30) % 1;
+      final spread = ((i * 7) % 11 - 5) * 1.3 * p;
+      final drop = Offset(ui.lerpDouble(rose.dx, onto.dx, p)! + spread,
+          rose.dy + (onto.dy - rose.dy) * p * p);
       canvas.drawOval(
           Rect.fromCenter(center: drop, width: 3.5, height: 5.5),
           Paint()
-            ..color = const Color(0xFF9FD8FF)
-                .withValues(alpha: 0.85 * pour * (1 - 0.5 * p)));
+            ..color = const Color(0xFF9FD8FF).withValues(alpha: 0.9 * pour));
     }
   }
 
@@ -429,46 +609,49 @@ class RecapVillageView {
             : RecapPose.happy;
     var pose = stand;
     var lean = 0.0, size = 1.0;
+    // On to what comes next, in step with the ground.
+    final on = switch (beat) {
+      RecapVillageBeat.team => away > 0.3 && away < 1.5,
+      RecapVillageBeat.torch => away > 0.6 && away < 1.9,
+      RecapVillageBeat.seed => away > 0.4,
+    };
     switch (beat) {
       case RecapVillageBeat.team:
         size = 0.85 + 0.15 * recapSpan(t, 0.1, 0.9);
         if (t < 1.6) {
           pose = step(t);
-        } else if (t >= 3.5) {
+        } else if (t >= 3.5 && away <= 0) {
           // Looking up at it.
           pose = RecapPose.starstruck;
           lean = -0.08 * _ease(t, 3.5, 3.9);
         }
       case RecapVillageBeat.torch:
-        if (t < 0.9 || (t >= 1.2 && t < 2.4)) {
+        if (t < 1) {
           pose = step(t);
-        } else if (t < 1.2) {
-          pose = RecapPose.thinking;
-        } else if (t < 2.9) {
+        } else if (t < 1.4) {
           pose = RecapPose.curious;
-        } else if (t < 3.4) {
-          pose = RecapPose.worried;
-        } else if (t < 4.8) {
+        } else if (t >= _thrown && t < _caught) {
+          pose = RecapPose.starstruck;
+        } else if (t >= _caught && t < 5) {
           pose = RecapPose.proud;
         }
-        // In to feel the heat, back from it, then down to take it.
-        lean = 0.18 * sin(pi * recapSpan(t, 2.4, 2.9)) -
-            0.14 * sin(pi * recapSpan(t, 2.9, 3.4)) +
-            0.2 * sin(pi * recapSpan(t, 3.4, 4));
+        // Down to take it, then a heave as it goes.
+        lean = 0.2 * sin(pi * recapSpan(t, 1.3, 1.9)) -
+            0.12 * sin(pi * recapSpan(t, _thrown - 0.2, _thrown + 0.2));
       case RecapVillageBeat.seed:
-        if (t < 0.9 || (t >= 1.2 && t < 2.4) || (t >= 4.4 && t < 6.4)) {
-          pose = step(t < 4 ? t : t * 0.6);
-        } else if (t < 1.2) {
-          pose = RecapPose.thinking;
-        } else if (t < 3) {
-          pose = RecapPose.curious;
-        }
-        // On to the hill, ending on the next chapter's first frame.
-        if (away > 0.4) {
-          pose = RecapPose.values[RecapPose.walk0.index +
-              ((away - beat.tail) * 8).floor() % 8];
-        }
-        lean = 0.2 * sin(pi * recapSpan(t, 2.6, 3.4));
+        final walking = t < 0.6 ||
+            [
+              for (var i = 0; i < _trees; i++) i
+            ].any((i) =>
+                t >= _pours + i * _each && t < _pours + (i + 0.3) * _each);
+        if (walking) pose = step(t);
+        lean = 0.2 * sin(pi * recapSpan(t, 0.7, 1.3));
+    }
+    if (on) {
+      // Ends on the next screen's first frame.
+      final end = beat.tail + RecapTimings.textLeave;
+      pose = RecapPose.values[
+          RecapPose.walk0.index + ((away - end) * 10).floor() % 8];
     }
     canvas.save();
     canvas.translate(_x, feet);
@@ -477,37 +660,6 @@ class RecapVillageView {
     canvas.translate(-_x, -feet);
     stage.torty(canvas, height, pose, lift: away > 0 ? 0 : breath);
     canvas.restore();
-  }
-
-  /// Lying on the path, then held high, then into his shell.
-  void _torch(Canvas canvas, double t, double height, double leaveAt) {
-    final feet = RecapStage.feet(height);
-    final head = RecapStage.headTop(height);
-    final away = t - leaveAt;
-    if (away >= beat.tail) return;
-    final lying =
-        Offset(_x + 50 + 247 - min(247.0, _approach(t)), feet - 26);
-    final high = Offset(_x + 34, head + 6);
-    var at = Offset.lerp(lying, high, _ease(t, 3.4, 4.2))!;
-    var side = 56.0;
-    final flicker = 0.9 + 0.1 * sin(stage.world.clock * 13);
-    if (away > 0) {
-      final p = Curves.easeInCubic.transform(recapSpan(away, 0, beat.tail));
-      at = Offset.lerp(
-          at, Offset(_x - 12, head + RecapDimens.shellDepth), p)!;
-      side += (20 - side) * p;
-    } else {
-      final flame = at + const Offset(8, -22);
-      canvas.drawCircle(
-          flame,
-          30 * flicker,
-          Paint()
-            ..shader = ui.Gradient.radial(flame, 30 * flicker, [
-              RecapColors.torchAmber.withValues(alpha: 0.5),
-              RecapColors.torchAmber.withValues(alpha: 0),
-            ]));
-    }
-    _item(canvas, RecapItem.torch, at, side, 1);
   }
 
   void dispose() {

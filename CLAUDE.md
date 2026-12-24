@@ -126,13 +126,28 @@ Apply these to every chapter. They live in the shared widgets:
   in open sky and ends at least 24 above the rooftops, hills or Torty. These
   screens are all set the same way, and ignore the horizon centring rule.
 - Chapters connect physically: the end of one is the first frame of the next.
+- Chapters 5, 6 and the ending are one continuous walk on one ground: street,
+  park, foot of the hill, hilltop, down the far side, open path. The camera
+  only follows Torty. No crossfades between places, nothing sliding or
+  appearing from nowhere.
+- Never draw limbs on Torty. Use his poses.
+- An effect must visibly cause the result: the flame touches, then it lights.
+  The water falls, then it grows.
+- Scatter stars, lanterns and trees randomly with a minimum distance, never by
+  formula.
 - Lights and props stay in their place. Nothing glows or slides along with
   Torty.
 - No crowds, silhouettes or extra characters.
 - Water, smoke and similar effects always start from a clearly visible object,
   away from Torty's body.
-- Both hill screens carry a tiny "Koshiqa, 2026" above the first line (13, 70%).
-  No logo.
+- Both hill screens carry a tiny "Koshiqa, 2026" at the very top, level with
+  the middle of the moon (13, 70%). No logo.
+- The night sky is Figma `Q9pVKhRUXqvkMQLyT7H3KN` node `188:1415`: a plain
+  navy to royal blue gradient, small square stars, the crescent top right and
+  two flat stepped clouds that never pass behind text. Lanterns are the only
+  warm colour, spread over the whole sky, none directly behind letters.
+- On the hill, "30.4" is soft pink `FFB3D1`, the lead cream, and "billion
+  steps." navy on a pink block (padding 6 by 3).
 
 ### Share card
 

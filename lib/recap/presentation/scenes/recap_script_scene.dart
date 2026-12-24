@@ -196,6 +196,9 @@ class RecapScriptScene extends RecapScene {
       _prepare(_textScale == 0 ? 1 : _textScale);
       _village?.advance(time, leaveAt, dt, keys);
       _hill?.advance(time, leaveAt, dt, keys);
+      for (final dialog in _dialogs) {
+        dialog.sound(_previous, time, leaveAt, keys);
+      }
       _previous = time;
       return;
     }
@@ -358,6 +361,11 @@ class RecapScriptScene extends RecapScene {
     }
     if (_hill case final hill?) {
       hill.paint(canvas, t, height, leaveAt, breath: breath);
+      // Only the way down takes its words from the script.
+      for (final dialog in _dialogs) {
+        dialog.paint(canvas, t, height, leaveAt,
+            foot: hill.foot(t, height));
+      }
       return;
     }
 

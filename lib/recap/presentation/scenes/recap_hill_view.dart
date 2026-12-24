@@ -20,98 +20,68 @@ import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_sky_group.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
-/// Koshiqa's two taps: the climb and the lanterns, then the trees at dawn.
-enum RecapHillBeat { steps, trees }
+/// Koshiqa's two taps, the climb and the lanterns and then the trees at dawn,
+/// and the walk down into the ending.
+enum RecapHillBeat { steps, trees, down }
 
 /// One lantern of the many.
 class _Lantern {
-  _Lantern(Random random, this.depth, this.x, this.at)
-      : rest = random.nextDouble(),
-        phase = random.nextDouble() * 2 * pi,
-        size = switch (depth) {
-          0 => 3 + random.nextDouble() * 4,
-          1 => 12 + random.nextDouble() * 10,
-          _ => 46 + random.nextDouble() * 16,
-        };
+  _Lantern(this.depth, this.size, this.rest, this.at, this.phase);
 
   /// 0 far, 1 middle, 2 close.
   final int depth;
 
-  /// Seconds after the valley answers that it begins to rise.
-  final double at;
+  /// [at] is seconds after the valley answers that it begins to rise.
+  final double size, at, phase;
 
-  /// [rest] is how far down the open sky it comes to stay, 0 to 1.
-  final double x, rest, phase, size;
+  /// Where it comes to stay.
+  final Offset rest;
 }
 
 class RecapHillView {
   RecapHillView(this.beat, this.data, this.stage, double textScale) {
-    final random = Random(7);
-    // Either side of him, never one straight up the middle.
-    double side() {
-      final x = 8 + random.nextDouble() * 244;
-      return x < 130 ? x : x + 86;
-    }
-
-    _lanterns = [
-      for (var i = 0; i < 60; i++)
-        _Lantern(random, 0, side(), random.nextDouble() * 2.5),
-      for (var i = 0; i < 22; i++)
-        _Lantern(random, 1, side(), i < 3 ? i * 0.2 : random.nextDouble() * 2),
-      for (final (i, x) in const [24.0, 280.0, 322.0].indexed)
-        _Lantern(random, 2, x, 0.6 + i * 0.5),
-    ];
     _glow = _spot(const Color(0xFFFFC24A), 64, 0.0);
     _soft = _spot(const Color(0xFFFFB45C), 64, 0.35);
 
     final type = RecapType.of(5);
-    final white = RecapColors.opaque;
-    final lead = type.bodyAt(RecapLayout.support).copyWith(color: white);
+    const cream = RecapType.light, pink = Color(0xFFFFB3D1);
+    const white = RecapColors.opaque;
+    final lead = type.bodyAt(RecapLayout.support).copyWith(color: cream);
     final hero = type.subAt(RecapLayout.statement).copyWith(color: white);
-    final from = beat == RecapHillBeat.steps ? _answers : _wave;
-    final name = RecapSkyRow([
-      (
-        RecapStrings.koshiqaYear,
-        type
-            .bodyAt(RecapLayout.label)
-            .copyWith(color: white.withValues(alpha: 0.7))
-      )
-    ], at: from);
-    _group = RecapSkyGroup(
-        beat == RecapHillBeat.steps
-            ? [
-                name,
-                RecapSkyRow([(RecapStrings.together, lead)], at: from),
-                RecapSkyRow([
-                  (
-                    (data.communitySteps / 1e9).toStringAsFixed(1),
-                    type
-                        .displayAt(RecapLayout.number)
-                        .copyWith(color: RecapType.accent)
-                  )
-                ], at: from + 0.25),
-                RecapSkyRow([
-                  (
-                    RecapStrings.billionSteps,
-                    hero.copyWith(color: const Color(0xFF14235C))
-                  )
-                ], at: from + 0.45, block: RecapType.accent),
-              ]
-            : [
-                name,
-                RecapSkyRow([(RecapStrings.planted, lead)], at: from),
-                RecapSkyRow([
-                  (
-                    NumberFormat.decimalPattern('en_IN')
-                        .format(data.communityTrees),
-                    type
-                        .displayAt(RecapLayout.longNumber)
-                        .copyWith(color: white)
-                  )
-                ], at: from + 0.2),
-                RecapSkyRow([(RecapStrings.treesWord, hero)], at: from + 0.4),
-              ],
-        textScale);
+    _name = TextPainter(
+        text: TextSpan(
+            text: RecapStrings.koshiqaYear,
+            style: type
+                .bodyAt(RecapLayout.label)
+                .copyWith(color: white.withValues(alpha: 0.7))),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    // Kept on the trees' screen too, for where the lanterns hang.
+    _first = RecapSkyGroup([
+      RecapSkyRow([(RecapStrings.together, lead)], at: _answers),
+      RecapSkyRow([
+        (
+          (data.communitySteps / 1e9).toStringAsFixed(1),
+          type.displayAt(RecapLayout.number).copyWith(color: pink)
+        )
+      ], at: _answers + 0.25),
+      RecapSkyRow([
+        (
+          RecapStrings.billionSteps,
+          hero.copyWith(color: const Color(0xFF14235C))
+        )
+      ], at: _answers + 0.45, block: pink),
+    ], textScale);
+    _second = RecapSkyGroup([
+      RecapSkyRow([(RecapStrings.planted, lead)], at: _says),
+      RecapSkyRow([
+        (
+          NumberFormat.decimalPattern('en_IN').format(data.communityTrees),
+          type.displayAt(RecapLayout.longNumber).copyWith(color: white)
+        )
+      ], at: _says + 0.2),
+      RecapSkyRow([(RecapStrings.treesWord, hero)], at: _says + 0.4),
+    ], textScale);
 
     final said = RecapStrings.lookUp(data.userName);
     if (beat == RecapHillBeat.steps) {
@@ -125,15 +95,19 @@ class RecapHillView {
           chapter: 5,
           waits: false);
     }
-    label = [if (_dialog != null) said, _group.label].join(' ');
+    label = switch (beat) {
+      RecapHillBeat.steps => '$said ${_first.label}',
+      RecapHillBeat.trees => _second.label,
+      RecapHillBeat.down => '',
+    };
   }
 
   final RecapHillBeat beat;
   final RecapDataEntity data;
   final RecapStage stage;
-  late final List<_Lantern> _lanterns;
   late final ui.Image _glow, _soft;
-  late final RecapSkyGroup _group;
+  late final RecapSkyGroup _first, _second;
+  late final TextPainter _name;
   RecapDialog? _dialog;
   late final String label;
 
@@ -142,8 +116,12 @@ class RecapHillView {
   /// His lantern goes, and then the valley answers.
   static const double _letGo = 5.4, _answers = 6.6;
 
-  static const double _wave = 1.2, _waveFor = 1.8;
+  static const double _wave = 1.2, _waveFor = 1.8, _says = 3;
   static const double tail = 0.2;
+
+  /// How far the camera goes down the other side, and when it starts and ends.
+  static const double _downhill = 420, _goes = 0.2;
+  static const double arrives = 4.8;
 
   static double restFor(RecapHillBeat beat, RecapDataEntity data) =>
       beat == RecapHillBeat.steps ? _answers + 3.4 : 6.8;
@@ -175,21 +153,32 @@ class RecapHillView {
       Curves.easeInOut.transform(recapSpan(t, from, to));
 
   double _previous = 0;
+  double _covered = 0;
 
   void advance(double time, double leaveAt, double dt, RecapKeys keys) {
     _dialog?.sound(_previous, time, leaveAt, keys);
+    final down = beat == RecapHillBeat.down;
     stage.world.advance(dt,
-        sky: beat == RecapHillBeat.trees && time > 3
-            ? RecapSeason.golden
-            : RecapSeason.midnight,
+        sky: down
+            ? RecapSeason.openSky
+            : (beat == RecapHillBeat.trees && time > 3
+                ? RecapSeason.golden
+                : RecapSeason.midnight),
         falling: RecapSeason.openSky,
         targetSpeed: 0,
         blend: 3,
         ground: RecapLandSet.open);
+    stage.world.dawn = down ? 1 : null;
+    if (down) {
+      // The open path moves exactly as far as the camera.
+      final covered = _camera(time);
+      if (time >= _previous) stage.world.scroll += covered - _covered;
+      _covered = covered;
+    }
     bool crossed(double at) => _previous < at && time >= at && at < leaveAt;
     if (beat == RecapHillBeat.steps) {
       if (crossed(_letGo)) keys.cue(RecapKey.up);
-    } else if (crossed(0.4)) {
+    } else if (beat == RecapHillBeat.trees && crossed(0.4)) {
       keys.cue(RecapKey.o);
     }
     _previous = time;
@@ -212,264 +201,463 @@ class RecapHillView {
     return feet + _fall(x - RecapDimens.tortyX - ahead) - _fall(-ahead);
   }
 
-  static const List<Color> _night = [
-    Color(0xFF0B0A2A), Color(0xFF171A52), Color(0xFF28327A) //
-  ];
-
-  static void _gradient(
-      Canvas canvas, double height, List<Color> colours, double alpha) {
-    canvas.drawRect(
-        Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
-        Paint()
-          ..shader = ui.Gradient.linear(
-              Offset.zero,
-              Offset(0, _peak(height) + 90),
-              [for (final c in colours) c.withValues(alpha: alpha)],
-              const [0, 0.55, 1]));
+  /// The same hill as the camera walks down its far side, [p] of the way: it
+  /// levels off at the height of the path. [at] is measured from where the
+  /// climb's screen began.
+  static double _descent(double height, double at, double p) {
+    final d = at - RecapDimens.tortyX;
+    if (d <= 0) return _ground(height, at);
+    final drop =
+        ui.lerpDouble(150, RecapStage.feet(height) - _peak(height), p)!;
+    return _peak(height) + drop * (1 - exp(-(d / 135) * (d / 135)));
   }
+
+  static double _camera(double t) => _downhill * _ease(t, _goes, arrives);
+
+  // The skies, top to horizon.
+
+  static const List<double> _stops = [0, 0.28, 0.54, 0.78, 1];
+  static const List<Color> _night = [
+    Color(0xFF0F1B4D), Color(0xFF121F59), Color(0xFF172868), //
+    Color(0xFF1F347C), Color(0xFF2A4092),
+  ];
+  static const List<Color> _rising = [
+    Color(0xFF3A4C94), Color(0xFF5E67AC), Color(0xFF8F86C0), //
+    Color(0xFFC9A0C4), Color(0xFFF2BFB0),
+  ];
+  static const List<Color> _morning = [
+    Color(0xFF7FC4F5), Color(0xFF9AD2F7), Color(0xFFBEE3FA), //
+    Color(0xFFE4F0F2), Color(0xFFFFE6C8),
+  ];
 
   static List<Color> get _duskSky {
     final sky = RecapColors.dusk.sky;
-    return [sky.first, sky[sky.length ~/ 2], sky.last];
+    final mid = sky[sky.length ~/ 2];
+    return [
+      sky.first,
+      Color.lerp(sky.first, mid, 0.5)!,
+      mid,
+      Color.lerp(mid, sky.last, 0.5)!,
+      sky.last,
+    ];
   }
 
-  /// The sky of the hill's foot, for the chapter before to fade into.
+  static void _gradient(
+      Canvas canvas, double height, List<Color> colours, double alpha) {
+    if (alpha <= 0) return;
+    canvas.drawRect(
+        Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
+        Paint()
+          ..shader = ui.Gradient.linear(Offset.zero, Offset(0, height),
+              [for (final c in colours) c.withValues(alpha: alpha)], _stops));
+  }
+
+  /// The sky of the hill's foot, for the chapter before to settle into.
   static void dusk(Canvas canvas, double height, double alpha) =>
       _gradient(canvas, height, _duskSky, alpha);
 
-  /// The grass and the foot of the hill, [shift] short of where the climb
-  /// begins.
-  static void foot(Canvas canvas, double height, double shift) {
-    canvas.save();
-    canvas.translate(shift, 0);
-    _land(canvas, height, 0, 0);
-    canvas.restore();
-  }
+  /// The grass at the hill's foot from [from] rightwards, the climb [shift]
+  /// short of beginning.
+  static void grass(Canvas canvas, double height,
+          {double from = 0, required double shift}) =>
+      _turf(canvas, height, (x) => _ground(height, x - shift, 0),
+          const Color(0xFF2F5F4C), const Color(0xFF5C9A5E),
+          from: from);
 
-  static void _land(
-      Canvas canvas, double height, double climb, double dawn) {
+  static void _turf(Canvas canvas, double height, double Function(double) y,
+      Color fill, Color edge,
+      {double from = 0}) {
     const w = RecapDimens.designWidth;
-    final top = Path()..moveTo(0, _ground(height, 0, climb));
-    for (var x = 6.0; x <= w + 6; x += 6) {
-      top.lineTo(x, _ground(height, x, climb));
+    if (from >= w) return;
+    final top = Path()..moveTo(from, y(from));
+    for (var x = from + 6; x <= w + 6; x += 6) {
+      top.lineTo(x, y(x));
     }
-    Color shade(int dusk, int night, int day) => Color.lerp(
-        Color.lerp(Color(dusk), Color(night), climb), Color(day), dawn)!;
     canvas.drawPath(
         Path.from(top)
           ..lineTo(w + 6, height)
-          ..lineTo(0, height)
+          ..lineTo(from, height)
           ..close(),
-        Paint()..color = shade(0xFF2F5F4C, 0xFF1C2E75, 0xFF5FA04E));
+        Paint()..color = fill);
     canvas.drawPath(
         top,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 5
-          ..color = shade(0xFF5C9A5E, 0xFF34479C, 0xFF86C266));
+          ..color = edge);
+  }
+
+  static void _land(
+      Canvas canvas, double height, double climb, double dawn) {
+    Color shade(int dusk, int night, int day) => Color.lerp(
+        Color.lerp(Color(dusk), Color(night), climb), Color(day), dawn)!;
+    _turf(
+        canvas,
+        height,
+        (x) => _ground(height, x, climb),
+        shade(0xFF2F5F4C, 0xFF24388A, 0xFF5FA04E),
+        shade(0xFF5C9A5E, 0xFF3F5BB5, 0xFF86C266));
+  }
+
+  /// [count] points in the unit square, none within [apart] of another on a
+  /// screen [tall].
+  static List<Offset> _scatter(Random random, int count, double apart,
+      {double tall = 450, bool Function(Offset)? keep}) {
+    final found = <Offset>[];
+    var near = apart;
+    for (var tries = 1; found.length < count && tries < 6000; tries++) {
+      final at = Offset(random.nextDouble(), random.nextDouble());
+      if (keep != null && !keep(at)) continue;
+      if (found.every((other) =>
+          Offset((at.dx - other.dx) * RecapDimens.designWidth,
+                  (at.dy - other.dy) * tall)
+              .distance >=
+          near)) {
+        found.add(at);
+      }
+      if (tries % 400 == 0) near *= 0.85;
+    }
+    return found;
+  }
+
+  static final List<Offset> _stars = _scatter(Random(3), 45, 30);
+
+  /// Where each tree on his hill grows: across, and how far under the top.
+  static final List<Offset> _trees = [
+    for (final at in _scatter(Random(11), 16, 36, tall: 130, keep: (at) {
+      // Clear of where he stands.
+      final x = at.dx * RecapDimens.designWidth;
+      return (x - RecapDimens.tortyX).abs() > 40 || at.dy > 0.55;
+    }))
+      Offset(at.dx * RecapDimens.designWidth, 10 + at.dy * 90)
+  ]..sort((a, b) => a.dy.compareTo(b.dy));
+
+  /// The low line of greenery behind the hill: across and how big.
+  static final List<(double, double)> _bushes = () {
+    final random = Random(5);
+    return [
+      for (var x = 0.0; x < RecapDimens.designWidth + 12;
+          x += 9 + random.nextDouble() * 8)
+        (x, 7 + random.nextDouble() * 7)
+    ];
+  }();
+
+  static const Rect _moon = Rect.fromLTWH(264, 12, 52, 52);
+
+  List<_Lantern>? _lanterns;
+  double _lanternsFor = 0;
+
+  /// Spread over the whole sky, none behind a letter, placed once for [height].
+  List<_Lantern> _placed(double height, double textTop) {
+    if (_lanterns != null && _lanternsFor == height) return _lanterns!;
+    _lanternsFor = height;
+    final random = Random(7);
+    final words = [
+      ..._first.boxes(textTop),
+      Rect.fromCenter(
+          center: Offset(RecapDimens.designWidth / 2, _moon.center.dy),
+          width: _name.width,
+          height: _name.height),
+      _moon,
+    ];
+    final found = <_Lantern>[];
+    for (final (depth, count, apart) in const [
+      (2, 3, 100.0),
+      (1, 18, 46.0),
+      (0, 45, 28.0),
+    ]) {
+      var near = apart;
+      var placed = 0;
+      for (var tries = 1; placed < count && tries < 8000; tries++) {
+        if (tries % 300 == 0) near *= 0.85;
+        final size = switch (depth) {
+          0 => 3 + random.nextDouble() * 4,
+          1 => 12 + random.nextDouble() * 9,
+          _ => 40 + random.nextDouble() * 14,
+        };
+        final x = 6 + random.nextDouble() * (RecapDimens.designWidth - 12);
+        final low = _ground(height, x) - 8 - size;
+        final at = Offset(x, 8 + random.nextDouble() * (low - 8));
+        final reach = size * (depth == 0 ? 0.9 : 0.7);
+        if (words.any((box) => box.inflate(reach).contains(at))) continue;
+        if (found.any((other) => (other.rest - at).distance < near)) continue;
+        found.add(_Lantern(depth, size, at, random.nextDouble() * 2,
+            random.nextDouble() * 2 * pi));
+        placed++;
+      }
+    }
+    return _lanterns = found;
   }
 
   /// How far the climb has got.
   double _climb(double t) =>
       beat == RecapHillBeat.steps ? _ease(t, _climbAt, _topAt) : 1;
 
-  /// The lowest the words may come.
-  double _floor(double height) => beat == RecapHillBeat.steps
-      ? _peak(height) - RecapDimens.torty.height * _small
-      : _ridge(height, 2, 0) - 26;
+  /// Below the moon and the name, ending above his head.
+  double _textTop(RecapSkyGroup group, double height) => max(
+      72,
+      group.top(
+          height, _peak(height) - RecapDimens.torty.height * _small));
+
+  /// Where the dialog's foot sits over him on the way down.
+  double foot(double t, double height) {
+    final camera = _camera(t);
+    final size = _small + (1 - _small) * camera / _downhill;
+    return _descent(
+            height, camera + RecapDimens.tortyX, camera / _downhill) -
+        RecapDimens.torty.height * size -
+        26;
+  }
 
   void paint(Canvas canvas, double t, double height, double leaveAt,
       {required double breath}) {
     const w = RecapDimens.designWidth;
     const x = RecapDimens.tortyX;
     final whole = Rect.fromLTWH(0, 0, w, height);
+    canvas.save();
+    canvas.clipRect(whole);
+    if (beat == RecapHillBeat.down) {
+      _wayDown(canvas, t, height, breath);
+      canvas.restore();
+      return;
+    }
     final steps = beat == RecapHillBeat.steps;
     final climb = _climb(t);
     final dawn = steps ? 0.0 : _ease(t, _wave, _wave + _waveFor + 0.6);
+    final firstTop = _textTop(_first, height);
+    final group = steps ? _first : _second;
+    final textTop = _textTop(group, height);
+    final firstEnd = firstTop + _first.bottom(height, _peak(height)) -
+        _first.top(height, _peak(height));
     // Lanterns carry on from where the first screen left them.
-    final lit =
-        steps ? t - _answers : restFor(RecapHillBeat.steps, data) - _answers + t;
-    final textTop = _group.top(height, _floor(height));
-    final textEnd = _group.bottom(height, _floor(height));
+    final since = restFor(RecapHillBeat.steps, data) + tail + RecapTimings.textLeave;
+    final lit = steps ? t - _answers : since - _answers + t;
 
-    canvas.save();
-    canvas.clipRect(whole);
-    _sky(canvas, height, climb, dawn);
-    if (!steps) _ridges(canvas, height, t, dawn);
-    _fly(canvas, height, lit, 0, 1 - dawn, textEnd);
-    _fly(canvas, height, lit, 1, 1 - dawn, textEnd);
+    _sky(canvas, height, climb, dawn, firstEnd);
+    if (!steps) _greenery(canvas, height, dawn, 0);
+    // His lantern and all the others go up and away as the trees' screen
+    // begins.
+    final away = steps ? 0.0 : t;
+    _fly(canvas, height, lit, away, _placed(height, firstTop));
     _land(canvas, height, climb, dawn);
     if (!steps) _planted(canvas, height, t, 0);
 
     final feet = Offset(x, _ground(height, x, climb));
-    // The whole sky's light on the hill and on him.
-    final warm = recapSpan(lit, 0.5, 4) * (1 - dawn);
-    if (warm > 0) {
-      final centre = feet - const Offset(0, 30);
-      canvas.drawCircle(
-          centre,
-          90,
-          Paint()
-            ..shader = ui.Gradient.radial(centre, 90, [
-              const Color(0xFFFFB45C).withValues(alpha: 0.22 * warm),
-              const Color(0x00FFB45C),
-            ]));
-    }
     final size = 1 - (1 - _small) * climb;
     final slope = atan(
         (_ground(height, x + 12, climb) - _ground(height, x - 12, climb)) / 24);
     _torty(canvas, height, t, feet, size, slope * 0.4, breath);
-    if (steps) _lantern(canvas, height, t, textEnd);
-    _fly(canvas, height, lit, 2, 1 - dawn, textEnd);
+    if (steps) {
+      _lantern(canvas, height, t, firstEnd);
+    } else if (t < 3) {
+      canvas.save();
+      canvas.translate(0, -height * Curves.easeInCubic.transform(recapSpan(t, 0.3, 3)));
+      _lantern(canvas, height, since + t, firstEnd);
+      canvas.restore();
+    }
     canvas.restore();
 
-    // White on the night, deep navy once the sky is light.
-    _group.paint(canvas, t, textTop, t - leaveAt,
+    // The name sits level with the moon, navy once the sky is light.
+    final named = steps
+        ? recapSpan(t, _answers, _answers + 0.4)
+        : 1.0;
+    final shown = named * (1 - recapSpan(t - leaveAt, 0, RecapLayout.leave));
+    if (shown > 0) {
+      canvas.saveLayer(
+          null,
+          Paint()
+            ..color = RecapColors.opaque.withValues(alpha: shown)
+            ..colorFilter = dawn > 0.5
+                ? const ColorFilter.mode(Color(0xFF14235C), BlendMode.srcIn)
+                : null);
+      _name.paint(canvas,
+          Offset((w - _name.width) / 2, _moon.center.dy - _name.height / 2));
+      canvas.restore();
+    }
+    group.paint(canvas, t, textTop, t - leaveAt,
         ink: dawn > 0.5 ? const Color(0xFF14235C) : null);
     _dialog?.paint(canvas, t, height, leaveAt,
         foot: feet.dy - RecapDimens.torty.height * size - 26);
   }
 
-  void _sky(Canvas canvas, double height, double climb, double dawn) {
-    const violet = [Color(0xFF3A2D7C), Color(0xFF6E4FA8), Color(0xFFA77BC4)];
-    const day = [Color(0xFFAFA6E8), Color(0xFFE8B8D0), Color(0xFFFFC9A0)];
+  /// Down the far side into the morning, the hill levelling into the open path.
+  void _wayDown(Canvas canvas, double t, double height, double breath) {
+    const x = RecapDimens.tortyX;
+    final camera = _camera(t);
+    final p = camera / _downhill;
+    final feet = RecapStage.feet(height);
+    stage.paint(canvas, height, ground: false);
+    _gradient(canvas, height, _morning, 1 - p);
+    _sun(canvas, height, 1, 1 - p);
+    _greenery(canvas, height, 1, camera);
+    _turf(
+        canvas,
+        height,
+        (at) => _descent(height, at + camera, p),
+        const Color(0xFF5FA04E),
+        const Color(0xFF86C266));
+    _planted(canvas, height, double.infinity, camera);
+    // The open path comes in from the right, a tree where the two meet.
+    final edge = RecapDimens.designWidth + 48 - camera;
+    if (edge < RecapDimens.designWidth) {
+      canvas.save();
+      canvas.clipRect(Rect.fromLTRB(
+          max(0, edge), 0, RecapDimens.designWidth, height));
+      stage.land(canvas, height);
+      canvas.restore();
+      stage.vector(canvas, 'round_tree',
+          Rect.fromLTWH(edge - 24, feet - 90, 48, 62));
+    }
+
+    final at = Offset(x, _descent(height, camera + x, p));
+    final slope = atan((_descent(height, camera + x + 12, p) -
+            _descent(height, camera + x - 12, p)) /
+        24);
+    _torty(canvas, height, t, at, _small + (1 - _small) * p, slope * 0.4,
+        breath);
+  }
+
+  void _sky(Canvas canvas, double height, double climb, double dawn,
+      double textEnd) {
     final dusk = _duskSky;
     _gradient(
         canvas,
         height,
         [
-          for (var i = 0; i < 3; i++)
+          for (var i = 0; i < 5; i++)
             dawn <= 0
                 ? Color.lerp(dusk[i], _night[i], climb)!
                 : dawn < 0.5
-                    ? Color.lerp(_night[i], violet[i], dawn * 2)!
-                    : Color.lerp(violet[i], day[i], dawn * 2 - 1)!
+                    ? Color.lerp(_night[i], _rising[i], dawn * 2)!
+                    : Color.lerp(_rising[i], _morning[i], dawn * 2 - 1)!
         ],
         1);
-    final stars = climb * (1 - dawn);
-    for (var i = 0; i < 46; i++) {
-      canvas.drawRect(
-          Rect.fromLTWH((i * 97.0) % 346, (i * 61.0) % (height * 0.6), 2, 2),
-          Paint()
-            ..color = RecapColors.opaque.withValues(
-                alpha: stars *
-                    (0.6 + 0.4 * sin(stage.world.clock * 2 + i))));
-    }
-    // Small and high, clear of the words.
-    stage.vector(
-        canvas, 'night_moon', const Rect.fromLTWH(304, 14, 30, 30), stars);
-    if (dawn > 0.3) {
-      final up = recapSpan(dawn, 0.3, 1);
-      final sun = Offset(300, _peak(height) - 40 - 140 * up);
-      canvas.drawCircle(
-          sun,
-          60,
-          Paint()
-            ..shader = ui.Gradient.radial(sun, 60, const [
-              Color(0xCCFFE6A8),
-              Color(0x00FFE6A8),
-            ]));
-      canvas.drawCircle(sun, 22, Paint()..color = const Color(0xFFFFE08A));
-    }
-  }
-
-  /// The top of the ridge [i] behind his hill, 0 nearest.
-  static double _ridge(double height, int i, double x) =>
-      _peak(height) -
-      const [10.0, 62.0, 112.0][i] +
-      18 * sin(x / const [60.0, 74.0, 52.0][i] + const [1.0, 3.4, 5.0][i]);
-
-  /// Paler with distance, each with its own few trees.
-  void _ridges(Canvas canvas, double height, double t, double dawn) {
-    final shown = _ease(t, 0, 1);
-    const night = [Color(0xFF2A3D85), Color(0xFF3D5199), Color(0xFF5768AC)];
-    const day = [Color(0xFF86B872), Color(0xFFA9CF98), Color(0xFFC9E0BC)];
-    for (var i = 2; i >= 0; i--) {
-      final path = Path()..moveTo(0, height);
-      for (var x = 0.0; x <= RecapDimens.designWidth + 8; x += 8) {
-        path.lineTo(x, _ridge(height, i, x));
+    final night = climb * (1 - dawn);
+    if (night > 0) {
+      final clock = stage.world.clock;
+      for (final (i, star) in _stars.indexed) {
+        final fade = i % 6 == 0 ? 0.6 + 0.4 * sin(clock * 0.9 + i) : 1.0;
+        final side = i % 4 == 0 ? 3.0 : 2.0;
+        canvas.drawRect(
+            Rect.fromLTWH(star.dx * RecapDimens.designWidth,
+                star.dy * height * 0.68, side, side),
+            Paint()
+              ..isAntiAlias = false
+              ..color = (i % 3 == 0 ? const Color(0xFFA9B8F0) : RecapColors.opaque)
+                  .withValues(alpha: night * fade));
       }
-      path
-        ..lineTo(RecapDimens.designWidth + 8, height)
-        ..close();
-      canvas.drawPath(
-          path,
+      stage.vector(canvas, 'night_moon', _moon, night);
+      // Both below the words, so they never pass behind them.
+      final high = max(height * 0.3, textEnd + 18);
+      final drift = 12 * sin(clock * 0.07);
+      _cloud(canvas, Offset(-53 + drift, high), false, night);
+      _cloud(canvas, Offset(254 - drift, high + height * 0.15), true, night);
+    }
+    if (dawn > 0.3) _sun(canvas, height, dawn, 1);
+  }
+
+  /// A flat stepped cloud, its tail to the right unless [mirrored].
+  void _cloud(Canvas canvas, Offset at, bool mirrored, double alpha) {
+    const scale = 0.887, light = Color(0xFF3450A8), deep = Color(0xFF243A8C);
+    for (final (x, y, wide, tall, colour) in const [
+      (36.0, 0.0, 72.0, 8.0, light),
+      (12.0, 8.0, 124.0, 6.0, light),
+      (0.0, 14.0, 148.0, 6.0, light),
+      (132.0, 20.0, 36.0, 4.0, deep),
+      (20.0, 20.0, 112.0, 6.0, deep),
+      (44.0, 26.0, 60.0, 6.0, deep),
+    ]) {
+      final left = mirrored ? 168 - x - wide : x;
+      canvas.drawRect(
+          Rect.fromLTWH(at.dx + left * scale, at.dy + y * scale, wide * scale,
+              tall * scale),
           Paint()
-            ..color = Color.lerp(night[i], day[i], dawn)!
-                .withValues(alpha: shown));
-      _planted(canvas, height, t, i + 1);
+            ..isAntiAlias = false
+            ..color = colour.withValues(alpha: alpha));
     }
   }
 
-  /// (x, how far below the top) on his hill, then on each ridge behind.
-  static const List<List<(double, double)>> _clusters = [
-    [(176, 26), (196, 40), (262, 20), (288, 34), (310, 22), (18, 34)],
-    [
-      (34, 14), (52, 24), (70, 16), (150, 20), (170, 12), (232, 18), //
-      (252, 28), (330, 16), (312, 26), (130, 30)
-    ],
-    [
-      (12, 12), (28, 20), (108, 14), (124, 22), (196, 10), (214, 18), //
-      (292, 14), (306, 22), (228, 24), (92, 24)
-    ],
-    [
-      (58, 10), (72, 16), (86, 8), (160, 12), (176, 18), (262, 10), //
-      (276, 16), (336, 12), (146, 20)
-    ],
-  ];
+  void _sun(Canvas canvas, double height, double dawn, double alpha) {
+    if (alpha <= 0) return;
+    final up = recapSpan(dawn, 0.3, 1);
+    final sun = Offset(300, _peak(height) - 40 - 140 * up);
+    canvas.drawCircle(
+        sun,
+        60,
+        Paint()
+          ..shader = ui.Gradient.radial(sun, 60, [
+            const Color(0xFFFFE6A8).withValues(alpha: 0.8 * alpha * up),
+            const Color(0x00FFE6A8),
+          ]));
+    canvas.drawCircle(sun, 22,
+        Paint()..color = const Color(0xFFFFE08A).withValues(alpha: alpha * up));
+  }
 
-  /// A wave of round trees, outward from him.
-  void _planted(Canvas canvas, double height, double t, int hill) {
-    const wide = [30.0, 21.0, 16.0, 12.0];
-    const alpha = [1.0, 0.88, 0.72, 0.56];
-    for (final (x, down) in _clusters[hill]) {
-      final y = (hill == 0
-              ? _ground(height, x)
-              : _ridge(height, hill - 1, x)) +
-          down;
-      final far = (Offset(x, y) - Offset(RecapDimens.tortyX, _peak(height)))
-              .distance /
-          300;
+  void _greenery(Canvas canvas, double height, double dawn, double camera) {
+    if (dawn <= 0) return;
+    final paint = Paint()
+      ..color = const Color(0xFFA9CF98).withValues(alpha: dawn);
+    for (final (x, size) in _bushes) {
+      canvas.drawCircle(
+          Offset(x - camera, _ground(height, x) - 4), size, paint);
+    }
+  }
+
+  /// The trees on his hill, a wave outward from him.
+  void _planted(Canvas canvas, double height, double t, double camera) {
+    for (final tree in _trees) {
+      final x = tree.dx - camera;
+      final across = 24 + tree.dy / 100 * 14;
+      if (x < -across) continue;
+      final far = (tree.dx - RecapDimens.tortyX).abs() / 260;
       final from = _wave + far.clamp(0.0, 1.0) * (_waveFor - 0.5);
-      final grown = Curves.easeOutCubic.transform(recapSpan(t, from, from + 0.5));
+      final grown =
+          Curves.easeOutCubic.transform(recapSpan(t, from, from + 0.5));
       if (grown <= 0) continue;
-      final across = wide[hill] * grown;
+      // As far under the top here as it was before the hill levelled.
+      final top = camera == 0
+          ? _ground(height, tree.dx)
+          : _descent(height, tree.dx, camera / _downhill);
+      final wide = across * grown;
       stage.vector(
           canvas,
           'round_tree',
-          Rect.fromLTWH(
-              x - across / 2, y - across * 1.27, across, across * 1.27),
-          alpha[hill]);
+          Rect.fromLTWH(x - wide / 2, top + tree.dy - wide * 1.27, wide,
+              wide * 1.27));
     }
   }
 
-  /// Every lantern of one depth, rising to stay under the words.
-  void _fly(Canvas canvas, double height, double lit, int depth, double alpha,
-      double textEnd) {
-    if (lit <= 0 || alpha <= 0) return;
+  /// Every lantern, up from behind the hill and drifting in its place.
+  void _fly(Canvas canvas, double height, double lit, double away,
+      List<_Lantern> lanterns) {
+    if (lit <= 0) return;
     final paint = Paint()..filterQuality = FilterQuality.low;
-    final source = depth == 2 ? _soft : _glow;
-    final src = Rect.fromLTWH(
-        0, 0, source.width.toDouble(), source.height.toDouble());
     final art = stage.art.vector['lantern']!;
     final artSrc =
         Rect.fromLTWH(0, 0, art.width.toDouble(), art.height.toDouble());
     final clock = stage.world.clock;
-    for (final lantern in _lanterns) {
-      if (lantern.depth != depth || lit < lantern.at) continue;
+    for (final (i, lantern) in lanterns.indexed) {
+      if (lit < lantern.at) continue;
       final since = lit - lantern.at;
+      final depth = lantern.depth;
+      final source = depth == 2 ? _soft : _glow;
+      final src = Rect.fromLTWH(
+          0, 0, source.width.toDouble(), source.height.toDouble());
       final side = depth == 1 ? lantern.size * 1.6 : lantern.size * 1.4;
-      final high = textEnd + 16 + side / 2;
-      final low = max(high, _peak(height) - (depth == 2 ? 60 : -30));
-      final rest = high + (low - high) * lantern.rest;
-      final x = lantern.x +
-          sin(clock * (0.5 + depth * 0.2) + lantern.phase) * (3 + depth * 2);
-      final start = depth == 2 ? height + side : _ground(height, x) + 30;
-      final y = rest +
-          (start - rest) * exp(-since / (2.6 - depth * 0.4)) +
-          sin(clock * 0.8 + lantern.phase) * 3;
-      var a = alpha *
-          recapSpan(since, 0, 0.8) *
+      final x = lantern.rest.dx +
+          sin(clock * (0.5 + depth * 0.2) + lantern.phase) * (2 + depth);
+      final start = _ground(height, lantern.rest.dx) + 40;
+      // Up and out of the top once the next screen begins.
+      final delay = (i % 7) * 0.07;
+      final up = Curves.easeInCubic
+              .transform(recapSpan(away, 0.2 + delay, 2.4 + delay)) *
+          (lantern.rest.dy + 80);
+      final y = lantern.rest.dy +
+          (start - lantern.rest.dy) * exp(-since / (1.4 - depth * 0.3)) +
+          sin(clock * 0.8 + lantern.phase) * 2 -
+          up;
+      if (y < -side) continue;
+      var a = recapSpan(since, 0, 0.8) *
           (0.85 + 0.15 * sin(clock * (3 + lantern.phase) + lantern.phase));
       if (depth == 2) a *= 0.7;
       if (a <= 0.01) continue;
@@ -478,13 +666,12 @@ class RecapHillView {
           Rect.fromCenter(center: Offset(x, y), width: side, height: side),
           paint);
       if (depth > 0) {
+        final size = lantern.size * (depth == 2 ? 0.7 : 1);
         canvas.drawImageRect(
             art,
             artSrc,
             Rect.fromCenter(
-                center: Offset(x, y),
-                width: lantern.size * (depth == 2 ? 0.7 : 1),
-                height: lantern.size * (depth == 2 ? 0.7 : 1) * 96 / 88),
+                center: Offset(x, y), width: size, height: size * 96 / 88),
             paint);
       }
     }
@@ -523,25 +710,34 @@ class RecapHillView {
 
   void _torty(Canvas canvas, double height, double t, Offset feet, double size,
       double slope, double breath) {
-    final steps = beat == RecapHillBeat.steps;
     var pose = stage.world.clock % RecapTimings.blinkEvery < RecapTimings.blink
         ? RecapPose.blink
         : RecapPose.happy;
-    var bend = 0.0;
-    if (steps) {
-      if (t < _topAt) {
-        pose = RecapPose.values[RecapPose.walk0.index + (t * 8).floor() % 8];
-      } else if (t > _letGo) {
-        pose = RecapPose.thinking;
-      }
-      bend = sin(pi * recapSpan(t, _topAt, _topAt + 0.9));
-    } else if (t > _wave) {
-      // Looking out at the sunrise.
-      pose = RecapPose.side;
+    var bend = 0.0, lift = breath;
+    switch (beat) {
+      case RecapHillBeat.steps:
+        if (t < _topAt) {
+          pose = RecapPose.values[RecapPose.walk0.index + (t * 8).floor() % 8];
+          lift = 0;
+        } else if (t > _letGo) {
+          pose = RecapPose.thinking;
+        }
+        bend = sin(pi * recapSpan(t, _topAt, _topAt + 0.9));
+      case RecapHillBeat.trees:
+        // Looking out at the sunrise.
+        if (t > _wave) pose = RecapPose.side;
+      case RecapHillBeat.down:
+        if (t < _goes) {
+          pose = RecapPose.side;
+        } else if (t < arrives - 0.15) {
+          pose = RecapPose.values[
+              RecapPose.walk0.index + (_camera(t) ~/ 8) % 8];
+          lift = 0;
+        }
     }
     final base = RecapStage.feet(height);
     canvas.save();
-    canvas.translate(feet.dx, feet.dy - (t < _topAt ? 0 : breath * size));
+    canvas.translate(feet.dx, feet.dy - lift * size);
     canvas.rotate(0.2 * bend + slope);
     canvas.scale(size, size * (1 - 0.14 * bend));
     canvas.translate(-RecapDimens.tortyX, -base);
@@ -550,7 +746,9 @@ class RecapHillView {
   }
 
   void dispose() {
-    _group.dispose();
+    _first.dispose();
+    _second.dispose();
+    _name.dispose();
     _dialog?.dispose();
     _glow.dispose();
     _soft.dispose();

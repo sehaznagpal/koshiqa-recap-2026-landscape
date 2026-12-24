@@ -519,27 +519,31 @@ List<RecapScreenSpec> _totals(
   ];
 }
 
-/// Morning again, then everything goes into the album.
+/// Down the hill into the morning, then everything goes into the album.
 List<RecapScreenSpec> _ending(RecapDataEntity data) {
-  final (goodbye, end) = recapSequence(const [
-    RecapBeat.talk(RecapStrings.sameTime),
-    RecapBeat.talk(RecapStrings.yours),
-  ], from: 5);
+  // He talks as he walks down, then stops on the path for the second.
+  const walked = RecapHillView.arrives + 0.2;
+  const then = walked + RecapTimings.textLeave + RecapTimings.quiet;
+  final end = then +
+      recapTalkLength(RecapStrings.yours) +
+      RecapTimings.settled;
 
   return [
     RecapScreenSpec(
       chapter: 6,
       duration: end,
-      seasons: const [
-        (0, RecapSeason.golden),
-        (2.8, RecapSeason.openSky),
-      ],
-      blend: 2,
-      dawn: const (-1, 0),
       walkIn: false,
       // He walks off on the card's screen.
       walkOff: false,
-      cues: goodbye,
+      hill: RecapHillBeat.down,
+      cues: [
+        const RecapCue(RecapBeat.talk(RecapStrings.sameTime), 0.4, walked),
+        RecapCue(const RecapBeat.talk(RecapStrings.yours), then, end),
+      ],
+      stops: [
+        const RecapStop(walked, walked),
+        RecapStop(end, end),
+      ],
     ),
     const RecapScreenSpec(
       chapter: 6,
@@ -572,7 +576,8 @@ List<RecapScreenSpec> _community(RecapDataEntity data) {
 
 List<RecapScreenSpec> _koshiqa(RecapDataEntity data) {
   return [
-    for (final beat in RecapHillBeat.values)
+    // The way down belongs to the ending.
+    for (final beat in [RecapHillBeat.steps, RecapHillBeat.trees])
       RecapScreenSpec(
         chapter: 5,
         duration: RecapHillView.restFor(beat, data),
