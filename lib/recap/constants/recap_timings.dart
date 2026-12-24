@@ -138,13 +138,14 @@ abstract final class RecapTimings {
   static const double takeItem = 1.2;
   static const double celebrate = 1.8;
 
-  static const double bridgeCross = 4.5;
+  static const double bridgeCross = 4;
 
   /// When a beat's words start, and between one line and the next.
   static const double textStart = 0.4;
   static const double textStagger = 0.9;
   static const double slowCount = 1.4;
-  static const double monthEvery = 1.1;
+  static const double monthEvery = 1.35;
+  static const double monthRoll = 0.4;
 
   /// How long a number stands before it climbs.
   static const double standsFor = 1.2;

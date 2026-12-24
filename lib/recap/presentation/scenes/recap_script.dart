@@ -6,6 +6,7 @@ import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_trophy.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
@@ -51,7 +52,15 @@ class RecapStat {
       this.afterAt = 0,
       this.count = false,
       this.lifts = false,
-      this.centre = 0.24});
+      this.centre = 0.24,
+      this.big,
+      this.bigLater,
+      this.laterLead,
+      this.laterClosing,
+      this.suffix = '',
+      this.from,
+      this.swapAt,
+      this.slot = 94});
   final String lead;
   final String? number, closing, after;
   final double leadAt, numberAt, closingAt, afterAt;
@@ -62,8 +71,28 @@ class RecapStat {
   /// Where the number's middle sits, as a share of the screen's height.
   final double centre;
 
-  String get label =>
-      [lead, number, closing, after].whereType<String>().join(' ');
+  /// A statement set where the number would be.
+  final String? big;
+
+  /// At [swapAt] these take over, and the number climbs from [from].
+  final String? bigLater, laterLead, laterClosing;
+  final double? swapAt;
+  final int? from;
+  final String suffix;
+
+  /// The room left between the lines when there is no number.
+  final double slot;
+
+  String get label => [
+        lead,
+        laterLead,
+        big,
+        bigLater,
+        number,
+        closing,
+        laterClosing,
+        after
+      ].whereType<String>().join(' ');
 }
 
 /// One idea: a block of text, a stat, or Torty talking.
@@ -431,11 +460,13 @@ List<RecapScreenSpec> _totals(
   final then = one + RecapTimings.liftAway;
 
   // The trophy screen.
-  const textAt = RecapTrophy.risen;
-  const afterAt = textAt + 2.5;
-  final board = RecapStrings.streakBoard(data.streakRank);
-  final drop = afterAt + _wordsIn(board) + RecapTimings.settled;
-  final talkAt = drop + RecapTrophy.fall + 0.1;
+  final card = RecapCard.trophy(
+      lead: RecapStrings.streakLead,
+      hero: number.format(data.streakDays),
+      tail: RecapStrings.streakAfter,
+      after: RecapStrings.streakBoard(data.streakRank));
+  final drop = RecapTrophy.opens + card.settles + RecapTimings.settled;
+  final talkAt = drop + RecapCard.fall + 0.1;
   final talkRest = talkAt +
       RecapTimings.dialogOpen +
       RecapTimings.wordEnter +
@@ -514,25 +545,13 @@ List<RecapScreenSpec> _totals(
       chapter: 0,
       duration: talkRest,
       seasons: dated,
-      trophy: RecapTrophy(drop: drop),
+      trophy: RecapTrophy(drop: drop, card: card),
       speeds: const [
         (0, 0),
         (RecapTrophy.walk, RecapTrophy.ground / 1.4),
         (RecapTrophy.arrive, 0),
       ],
       cues: [
-        RecapCue(
-            RecapBeat.stat(RecapStat(RecapStrings.streakLead,
-                number: number.format(data.streakDays),
-                closing: RecapStrings.streakAfter,
-                after: board,
-                leadAt: textAt,
-                numberAt: textAt + 0.5,
-                closingAt: textAt + 1.1,
-                afterAt: afterAt,
-                centre: 0.47)),
-            0,
-            drop),
         RecapCue(
             const RecapBeat.talk(RecapStrings.intoShell), talkAt, talkRest),
       ],
@@ -943,6 +962,9 @@ List<RecapScreenSpec> _contests(RecapJourney journey) {
         duration: journey.steps[i].duration,
         seasons: [(0, journey.lands[journey.steps[i].land].season)],
         cues: journey.steps[i].cues,
+        stops: [
+          RecapStop(journey.steps[i].rest, journey.steps[i].rest),
+        ],
         leg: (journey, i),
         tail: 0,
       ),

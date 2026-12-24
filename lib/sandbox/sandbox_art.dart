@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:google_fonts/google_fonts.dart';
 import 'package:koshiqa/recap/constants/recap_assets.dart';
 import 'package:koshiqa/recap/constants/recap_text_styles.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
@@ -57,11 +56,7 @@ Future<ui.Image> _blank() {
 /// [chapter] counts from 1; null plays everything.
 Future<RecapArt> sandboxLoadArt(int? chapter) async {
   try {
-    RecapTextStyles.title;
-    RecapTextStyles.bodyLarge;
-    RecapTextStyles.bodySmall;
-    RecapTextStyles.dialog;
-    await GoogleFonts.pendingFonts();
+    await RecapTextStyles.preload();
   } catch (_) {}
   await RecapInk.measure();
 

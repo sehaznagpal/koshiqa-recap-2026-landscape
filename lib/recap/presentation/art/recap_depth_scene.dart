@@ -1,9 +1,13 @@
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
+
+/// How far one land has slid over another, and whether this is the one coming.
+typedef RecapSlide = (double, bool);
 
 /// The one scene every chapter stands in: far shapes, mid shapes, haze, the
 /// path, near props and the front edge, all from pre-rendered layers.
@@ -72,17 +76,20 @@ class RecapDepthScene {
       double alpha = 1,
       double mist = 0,
       int windows = 0,
-      bool mistOver = true}) {
+      bool mistOver = true,
+      RecapSlide? slide}) {
     final painted = _painted.contains(land);
     void layer(String name, double speed, Color tint, double drop) {
       final image = _image(land, name);
       if (image == null) return;
       final travel = scroll * speed;
       final bottom = height + drop * _scale;
-      if (!painted || own < 1) {
-        _band(canvas, image, view, bottom, travel, alpha, tint);
-      }
-      if (painted) _band(canvas, image, view, bottom, travel, alpha * own);
+      _slid(canvas, view, slide, speed, () {
+        if (!painted || own < 1) {
+          _band(canvas, image, view, bottom, travel, alpha, tint);
+        }
+        if (painted) _band(canvas, image, view, bottom, travel, alpha * own);
+      });
     }
 
     layer('far', RecapDepthDimens.farSpeed, _shape(theme, RecapDepthTints.far),
@@ -93,8 +100,13 @@ class RecapDepthScene {
     layer('backprops', RecapDepthDimens.propSpeed, propShade(theme), 0);
     final lights = _image(land, 'lights');
     if (lights != null) {
-      _band(canvas, lights, view, height, scroll * RecapDepthDimens.propSpeed,
-          alpha);
+      _slid(
+          canvas,
+          view,
+          slide,
+          RecapDepthDimens.propSpeed,
+          () => _band(canvas, lights, view, height,
+              scroll * RecapDepthDimens.propSpeed, alpha));
     }
     if (mistOver) {
       this.mist(canvas, view, height, scroll, land, theme,
@@ -102,10 +114,38 @@ class RecapDepthScene {
     }
   }
 
+  /// Draws a layer only on its own side of the seam as one land slides in
+  /// over another, nearer layers leading the far ones.
+  void _slid(Canvas canvas, Rect view, RecapSlide? slide, double speed,
+      VoidCallback draw) {
+    if (slide == null) {
+      draw();
+      return;
+    }
+    const soft = 80.0;
+    final (progress, incoming) = slide;
+    final eased = progress * progress * (3 - 2 * progress);
+    final led = pow(eased, 1.6 - speed).toDouble();
+    final edge = view.right + soft - led * (view.width + soft * 2);
+    canvas.saveLayer(view, Paint());
+    draw();
+    canvas.drawRect(
+        view,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = ui.Gradient.linear(
+              Offset(edge - soft / 2, 0),
+              Offset(edge + soft / 2, 0),
+              incoming
+                  ? const [RecapColors.clear, RecapColors.opaque]
+                  : const [RecapColors.opaque, RecapColors.clear]));
+    canvas.restore();
+  }
+
   /// The mist over the foot of everything behind the path.
   void mist(Canvas canvas, Rect view, double height, double scroll,
       RecapLandSet land, RecapTheme theme,
-      {double alpha = 1, double winter = 0}) {
+      {double alpha = 1, double winter = 0, RecapSlide? slide}) {
     final image = _image(land, 'haze');
     if (image == null) return;
     final tint = Color.lerp(
@@ -119,7 +159,13 @@ class RecapDepthScene {
     final own = land == RecapLandSet.open
         ? theme.sky.first == RecapColors.openSky.sky.first
         : painted;
-    _band(canvas, image, view, bottom, travel, alpha, own ? null : tint);
+    _slid(
+        canvas,
+        view,
+        slide,
+        RecapDepthDimens.hazeSpeed,
+        () => _band(
+            canvas, image, view, bottom, travel, alpha, own ? null : tint));
     if (winter > 0) {
       _band(canvas, image, view, bottom - 36, travel + 90, winter * 0.6, tint);
     }

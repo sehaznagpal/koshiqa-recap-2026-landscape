@@ -1,18 +1,19 @@
 import 'dart:math';
-import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
-import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 
 /// The streak trophy: noticed, walked to, picked up, looked at, lifted, and at
 /// [drop] put away in his shell. Times are seconds into its screen.
 class RecapTrophy {
-  const RecapTrophy({required this.drop});
+  const RecapTrophy({required this.drop, required this.card});
+
+  final RecapCard card;
 
   /// When the tap sends it into the shell.
   final double drop;
@@ -24,11 +25,10 @@ class RecapTrophy {
   static const double look = 3;
   static const double glad = 3.8;
   static const double rise = 4.2;
-  static const double risen = 5.2;
-  static const double fall = 0.6;
+  static const double opens = 4.3;
+  static const double fall = RecapCard.fall;
 
   static const double size = 64;
-  static const double _big = 130;
 
   /// Where it lies, at the right edge of the path.
   static const double lies = 312;
@@ -66,7 +66,7 @@ class RecapTrophy {
 
   /// How soft the world behind is, 0 to 1.
   double blur(double t) =>
-      Curves.easeInOut.transform(recapSpan(t, rise, risen)) -
+      Curves.easeInOut.transform(recapSpan(t, rise, rise + 0.7)) -
       Curves.easeInOut.transform(recapSpan(t, drop, drop + fall));
 
   static void _image(Canvas canvas, RecapStage stage, Offset centre,
@@ -83,47 +83,30 @@ class RecapTrophy {
     _image(canvas, stage, Offset(x, feet - size / 2 + 2), size);
   }
 
-  void paint(Canvas canvas, RecapStage stage, double height, double t) {
+  /// The trophy until its card takes over, then the card.
+  void paint(Canvas canvas, RecapStage stage, RecapItemCard view, double height,
+      double t) {
     final feet = RecapStage.feet(height);
     final head = RecapStage.headTop(height);
     const middle = RecapDimens.designWidth / 2;
+    final overhead = Offset(middle, head - 22);
     if (t < grab) {
       paintLying(canvas, stage, height, lies - ground * _walked(t));
       return;
     }
-    if (t >= drop + fall) return;
-    double ease(double from, double to) =>
-        Curves.easeInOutCubic.transform(recapSpan(t, from, to));
-    final hands = Offset(middle + 28, feet - 58);
-    var centre = Offset.lerp(
-        Offset(middle + 50, feet - size / 2 + 2), hands, ease(grab, look))!;
-    centre = Offset.lerp(centre, Offset(middle, head - 22), ease(glad, rise))!;
-    final up = ease(rise, risen);
-    final high = Offset(middle, height * 0.19 + sin(t * 2.5) * 4 * up);
-    centre = Offset.lerp(centre, high, up)!;
-    var side = size + (_big - size) * up;
-
-    final away = Curves.easeInCubic.transform(recapSpan(t, drop, drop + fall));
-    if (away > 0) {
-      final shell = Offset(middle - 12, head + RecapDimens.shellDepth);
-      centre = Offset.lerp(centre, shell, away)!;
-      side += (20 - side) * away;
+    if (t < opens) {
+      double ease(double from, double to) =>
+          Curves.easeInOutCubic.transform(recapSpan(t, from, to));
+      var centre = Offset.lerp(Offset(middle + 50, feet - size / 2 + 2),
+          Offset(middle + 28, feet - 58), ease(grab, look))!;
+      centre = Offset.lerp(centre, overhead, ease(glad, rise))!;
+      _image(canvas, stage, centre, size);
+      return;
     }
-
-    final glow = up * (1 - away);
-    if (glow > 0) {
-      final reach = 120.0 + 8 * sin(t * 2);
-      final gold = RecapColors.trophyGold;
-      canvas.drawCircle(
-          centre,
-          reach,
-          Paint()
-            ..shader = ui.Gradient.radial(centre, reach, [
-              gold.withValues(alpha: 0.6 * glow),
-              gold.withValues(alpha: 0.25 * glow),
-              gold.withValues(alpha: 0),
-            ], const [0, 0.5, 1]));
-    }
-    _image(canvas, stage, centre, side);
+    view.paint(canvas, height,
+        s: t - opens,
+        fallen: t - drop,
+        from: overhead,
+        shell: Offset(middle - 12, head + RecapDimens.shellDepth));
   }
 }

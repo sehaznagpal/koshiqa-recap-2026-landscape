@@ -33,26 +33,24 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   // The walk across the contest lands.
   static String welcome(String place) => 'Welcome to $place';
   static String firstEver(String month) => '$month. Your first contest ever.';
-  static String sureWhyNot(int days) => '$days days? Sure, why not.';
-  static const String hitOn = 'You hit 10K\u00A0on';
+  static String daysAsk(int days) => '$days days?';
+  static const String sureWhyNot = 'Sure, why not.';
+  static const String firstContest = 'Your first contest ever.';
   static String firstTry(int days) =>
-      'of those $days days. Quite the first try.';
+      'of $days days at 10K. Quite the first try.';
   static const String newRoad = 'New season, new road.';
   static const String chaiReady = 'The chai was ready.';
   static const String youWerent = "You weren't.";
   static const String rainAndAll = 'Rain and all, you hit 10K\u00A0on';
   static String ofDays(int days) => 'of $days days.';
   static const String neverAway = 'You never stay away for long.';
-  static const String missedOne = 'You missed one.';
-  static const String cameBack = 'Then came right back.';
+  static const String cameBack = 'You missed one. Then came right back.';
   static const String tookHome = 'You crossed all that and took home';
-  static const String medalsAfter =
-      'medals, and moved from the 10K\u00A0Club to the 12K\u00A0Club.';
+  static const String medalsAfter = 'And moved up to the 12K\u00A0Club.';
   static const String regularLead = 'On regular days, you hit 10K';
   static const String ofTheTime = 'of the time.';
   static const String giveContest = 'But give you a contest?';
-  static String contestAfter(int regular) =>
-      'of contest days. Regular days: $regular%.';
+  static const String ofContestDays = 'of contest days.';
   static const String percent = '%';
   static String ranked(String state) => state.isEmpty
       ? 'You ranked'

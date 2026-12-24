@@ -12,21 +12,33 @@ import 'package:koshiqa/recap/presentation/motion/recap_odometer.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 
-/// The one stat text block: top line, number and closing line, all centred,
-/// with a clear gap above and below what is seen of the number.
+/// The one stat text block: top line, number (or a big statement in its
+/// place) and closing line, all centred, with a clear gap above and below.
 class RecapStatView {
   RecapStatView(this.cue, this.stage, double textScale)
       : stat = cue.beat.stat! {
     RecapWords words(String text, TextStyle style) => RecapWords(text, style,
         maxWidth: _width, textScale: textScale, maxLines: 2);
     _lead = words(stat.lead, RecapTextStyles.statTop);
+    if (stat.laterLead case final text?) {
+      _laterLead = words(text, RecapTextStyles.statTop);
+    }
+    if (stat.big case final text?) {
+      _big = words(text, RecapTextStyles.statement);
+    }
+    if (stat.bigLater case final text?) {
+      _bigLater = words(text, RecapTextStyles.statement);
+    }
     final number = stat.number;
     if (number != null) {
       _number = RecapOdometer(number, RecapTextStyles.statNumber,
-          maxWidth: 270, depth: _depth, skew: _skew);
+          maxWidth: 270, suffix: stat.suffix, depth: _depth, skew: _skew);
     }
     if (stat.closing case final text?) {
       _closing = words(text, RecapTextStyles.statClosing);
+    }
+    if (stat.laterClosing case final text?) {
+      _laterClosing = words(text, RecapTextStyles.statClosing);
     }
     if (stat.after case final text?) {
       _after = words(text, RecapTextStyles.statClosing);
@@ -37,7 +49,7 @@ class RecapStatView {
   final RecapStat stat;
   final RecapStage stage;
   late final RecapWords _lead;
-  RecapWords? _closing, _after;
+  RecapWords? _laterLead, _big, _bigLater, _closing, _laterClosing, _after;
   RecapOdometer? _number;
 
   static const double _width = 310;
@@ -61,37 +73,70 @@ class RecapStatView {
     const centre = RecapDimens.designWidth / 2;
     final rise = stat.lifts ? -leave * 40 : 0.0;
     final middle = height * stat.centre + rise;
+    final swap = stat.swapAt;
+    final swapped = swap != null && t >= swap;
 
-    void line(RecapWords? words, double at, double top) => words?.paint(
-        canvas, t,
-        left: centre,
-        top: top,
-        at: at,
-        color: theme.ink,
-        opacity: 1 - leave);
+    void line(RecapWords? words, double at, double top, [double alpha = 1]) =>
+        words?.paint(canvas, t,
+            left: centre,
+            top: top,
+            at: at,
+            color: theme.ink,
+            opacity: alpha * (1 - leave));
+
+    /// The first words give way to the later ones at the swap.
+    void either(
+        RecapWords? first, RecapWords? later, double at, double Function(RecapWords) top) {
+      if (swapped && later != null) {
+        line(later, swap, top(later));
+      } else if (first != null) {
+        final fading = later == null || swap == null
+            ? 1.0
+            : 1 - recapSpan(t, swap - 0.2, swap);
+        line(first, at, top(first), fading);
+      }
+    }
 
     final number = _number;
-    if (number == null) {
+    // What is seen of the number, its depth included.
+    var inkTop = 0.0, seen = stat.slot;
+    if (number != null) {
+      inkTop = RecapInk.digit.$1 * number.height;
+      final foot = (number.formatted.contains(',')
+                  ? max(RecapInk.digit.$2, RecapInk.comma.$2)
+                  : RecapInk.digit.$2) *
+              number.height +
+          _depth.first.dy;
+      seen = foot - inkTop;
+    } else if (_big == null && stat.closing == null) {
       line(_lead, stat.leadAt, middle - _lead.height / 2);
       return;
     }
-    // What is seen of the number, its depth included.
-    final inkTop = RecapInk.digit.$1 * number.height;
-    final inkFoot = (number.formatted.contains(',')
-                ? max(RecapInk.digit.$2, RecapInk.comma.$2)
-                : RecapInk.digit.$2) *
-            number.height +
-        _depth.first.dy;
-    final seen = inkFoot - inkTop;
     final above = middle - seen / 2, below = middle + seen / 2;
 
-    line(_lead, stat.leadAt, above - _gap - _lead.height);
+    either(_lead, _laterLead, stat.leadAt, (w) => above - _gap - w.height);
+    either(_big, _bigLater, stat.numberAt, (w) => middle - w.height / 2);
+
     final enter = recapEnter(t, stat.numberAt, RecapTimings.headerEnter);
-    if (enter > 0) {
+    if (number != null && enter > 0) {
       final target = double.tryParse(number.formatted.replaceAll(',', ''));
+      double? value;
+      if (stat.from case final from? when target != null && swap != null) {
+        final climbed = Curves.easeInOut.transform(
+            recapSpan(t, swap, swap + RecapTimings.statCount));
+        value = (from + (target - from) * climbed).floorToDouble();
+      } else if (stat.count && target != null) {
+        value = (target *
+                Curves.easeOutCubic.transform(recapSpan(t, stat.numberAt,
+                    stat.numberAt + RecapTimings.statCount)))
+            .floorToDouble();
+      }
+      // The slant leans the letters right of where they are set, the depth a
+      // little further: take both back so what is seen sits in the middle.
+      final mid = (RecapInk.digit.$1 + RecapInk.digit.$2) / 2;
+      final lean = -_skew * (1 - mid) * number.height + _depth.first.dx / 2;
       number.paint(canvas,
-          // The slant leans the letters to the right of where they are set.
-          centre: centre + _skew * number.height * 0.5,
+          centre: centre - lean,
           top: above - inkTop + (1 - enter) * 24,
           theme: RecapTheme(
             sky: theme.sky,
@@ -103,22 +148,25 @@ class RecapStatView {
             headerDepth: theme.lip,
             headerShine: theme.ink,
           ),
-          value: stat.count && target != null
-              ? (target *
-                      Curves.easeOutCubic.transform(recapSpan(t, stat.numberAt,
-                          stat.numberAt + RecapTimings.statCount)))
-                  .floorToDouble()
-              : null,
+          value: value,
           opacity: enter * (1 - leave));
     }
-    line(_closing, stat.closingAt, below + _gap);
+    either(_closing, _laterClosing, stat.closingAt, (_) => below + _gap);
     line(_after, stat.afterAt, below + _gap + (_closing?.height ?? 0) + 8);
   }
 
   void dispose() {
-    _lead.dispose();
-    _closing?.dispose();
-    _after?.dispose();
+    for (final words in [
+      _lead,
+      _laterLead,
+      _big,
+      _bigLater,
+      _closing,
+      _laterClosing,
+      _after
+    ]) {
+      words?.dispose();
+    }
     _number?.dispose();
   }
 }

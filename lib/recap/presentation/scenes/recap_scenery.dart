@@ -1,21 +1,17 @@
 import 'dart:math';
 
 import 'package:flutter/painting.dart';
-import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
-import 'package:koshiqa/recap/constants/recap_strings.dart';
-import 'package:koshiqa/recap/constants/recap_text_styles.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
-import 'package:koshiqa/recap/presentation/motion/recap_text_image.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
 /// (art, size, camera distance past arrival, left edge on screen there).
 typedef _Prop = (String, Size, double, double);
 
-const double _home = RecapDimens.tortyLeft + 48;
+const double _home = RecapDimens.designWidth / 2;
 const double _mid = 0.6, _far = 0.2;
 
 const Map<RecapSeason, List<_Prop>> _landmarks = {
@@ -45,7 +41,6 @@ class RecapScenery {
   final RecapStage stage;
 
   final Paint _flat = Paint()..isAntiAlias = false;
-  final Map<String, RecapTextImage> _signs = {};
 
   double get _clock => stage.world.clock;
 
@@ -70,9 +65,9 @@ class RecapScenery {
   void kites(Canvas canvas, double alpha) {
     if (alpha <= 0) return;
     const kites = [
-      (34.0, 96.0, RecapColors.kiteRed),
-      (298.0, 140.0, RecapColors.kiteBlue),
-      (250.0, 60.0, RecapColors.kiteGold),
+      // Below the words, at the sides.
+      (30.0, 356.0, RecapColors.kiteRed),
+      (318.0, 388.0, RecapColors.kiteBlue),
     ];
     for (final (i, (x, y, colour)) in kites.indexed) {
       final dx = x + sin(_clock * 0.9 + i * 2) * 10;
@@ -169,18 +164,6 @@ class RecapScenery {
     canvas.restore();
   }
 
-  /// The welcome signs, standing behind the path.
-  void signs(Canvas canvas, double feet, double camera) {
-    for (final land in journey.lands) {
-      final x = land.arrival + 120 - camera + _home;
-      _tinted(
-          canvas,
-          land.season,
-          () => _sign(canvas, x, feet - RecapDimens.pathAboveFeet,
-              land.contest.name));
-    }
-  }
-
   /// A tiger's tail, flicking from behind the trunk.
   void _tail(Canvas canvas, double x, double y) {
     // Drawn in behind the trunk well before he could reach it.
@@ -248,8 +231,7 @@ class RecapScenery {
     }
   }
 
-  /// The land's own ground, cut into stepped cliffs where it meets the river,
-  /// with its welcome sign by the path.
+  /// The land's own ground, cut into stepped cliffs where it meets the river.
   void ground(Canvas canvas, Rect view, double feet, double camera,
       RecapLand land, double height) {
     double screen(double x) => x - camera + _home;
@@ -284,26 +266,7 @@ class RecapScenery {
     canvas.restore();
   }
 
-  void _sign(Canvas canvas, double x, double ground, String place) {
-    final text = _signs[place] ??=
-        RecapTextImage(RecapStrings.welcome(place), RecapTextStyles.tag);
-    final scale = min(1.0, 150 / text.width);
-    final width = text.width * scale + 20;
-    if (x > stageWidth * 3 || x + width < -stageWidth * 2) return;
-    _box(canvas, x + 12, ground - 40, 6, 40, RecapColors.post);
-    _box(canvas, x + width - 18, ground - 40, 6, 40, RecapColors.post);
-    _box(canvas, x, ground - 68, width, 34, RecapColors.post);
-    _box(canvas, x + 4, ground - 64, width - 8, 26, RecapColors.lanternCream);
-    canvas.save();
-    canvas.translate(x + 10, ground - 51 - text.height * scale / 2);
-    canvas.scale(scale);
-    text.paint(canvas, Offset.zero, RecapColors.post);
-    canvas.restore();
-  }
-
-  static const double stageWidth = RecapDimens.designWidth;
-
-  static double _sag(double u) => 8 * sin(u * pi);
+  static double _sag(double u) => 6 * sin(u * pi);
 
   /// How far below the path the deck is at [u] of the way over.
   static double drop(double u) => _sag(u) + 4 * sin(u * pi);
@@ -323,7 +286,7 @@ class RecapScenery {
       var y = feet + _sag(x / length);
       final behind = torty - x;
       if (crossing && behind > -16) {
-        y += 6 * exp(-behind.abs() / 34) * cos(behind / 11);
+        y += 4 * exp(-behind.abs() / 34) * cos(behind / 11);
       }
       return y;
     }
@@ -373,10 +336,4 @@ class RecapScenery {
     }
   }
 
-  void dispose() {
-    for (final sign in _signs.values) {
-      sign.dispose();
-    }
-    _signs.clear();
-  }
 }

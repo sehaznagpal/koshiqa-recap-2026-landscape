@@ -29,6 +29,37 @@ abstract final class RecapTextStyles {
   static TextStyle get presents => GoogleFonts.spaceGrotesk(
       fontSize: 20, fontWeight: FontWeight.w300, color: RecapColors.opaque);
 
+  /// Item cards and welcome boards.
+  static TextStyle card(double size, FontWeight weight) =>
+      GoogleFonts.spaceGrotesk(
+          fontSize: size,
+          height: size > 30 ? 1.05 : 1.3,
+          fontWeight: weight,
+          color: RecapColors.opaque);
+
+  /// Asks for every face and weight, then waits, so nothing is ever drawn in
+  /// a fallback.
+  static Future<void> preload() async {
+    title;
+    dialog;
+    bodyLarge;
+    bodySmall;
+    statement;
+    caption;
+    statTop;
+    statClosing;
+    presents;
+    for (final weight in const [
+      FontWeight.w300,
+      FontWeight.w400,
+      FontWeight.w500,
+      FontWeight.w700,
+    ]) {
+      card(16, weight);
+    }
+    await GoogleFonts.pendingFonts();
+  }
+
   static TextStyle get bodyLarge => GoogleFonts.spaceGrotesk(
       fontSize: 22,
       height: 1.35,

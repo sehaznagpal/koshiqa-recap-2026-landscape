@@ -2,7 +2,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:koshiqa/recap/constants/recap_assets.dart';
 import 'package:koshiqa/recap/constants/recap_text_styles.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_ink.dart';
@@ -171,13 +170,7 @@ class RecapArt {
   /// Offline first launch falls back to the system font.
   static Future<void> _loadFonts() async {
     try {
-      RecapTextStyles.title;
-      RecapTextStyles.bodyLarge;
-      RecapTextStyles.bodySmall;
-      RecapTextStyles.dialog;
-      RecapTextStyles.statement;
-      RecapTextStyles.caption;
-      await GoogleFonts.pendingFonts();
+      await RecapTextStyles.preload();
     } catch (_) {}
     await RecapInk.measure();
   }

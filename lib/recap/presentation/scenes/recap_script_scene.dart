@@ -18,6 +18,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_crowd_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_ending_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_view.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
@@ -75,6 +76,8 @@ class RecapScriptScene extends RecapScene {
     null => null,
   };
   List<RecapStatView> _stats = const [];
+  late final RecapItemCard? _card =
+      spec.trophy == null ? null : RecapItemCard(spec.trophy!.card, stage);
   double _textScale = 0;
   double _previous = 0;
 
@@ -84,15 +87,6 @@ class RecapScriptScene extends RecapScene {
     if (spec.stops case final stops?) return stops;
     if (spec.ending == RecapEnding.card) {
       return [RecapStop(ending!.actionsAt, null)];
-    }
-    if (spec.leg case (final journey, final index)) {
-      final step = journey.steps[index];
-      if (step.cues.isEmpty) return [RecapStop(step.rest, step.textUntil)];
-      final talk = step.cues.first;
-      return [
-        RecapStop(min(step.rest, talk.at), talk.at),
-        RecapStop(talk.at + talk.beat.enter, talk.until),
-      ];
     }
     final moment = spec.moment;
     final beats = [
@@ -114,20 +108,11 @@ class RecapScriptScene extends RecapScene {
     ];
   }
 
-  double get _entrance => switch (spec.leg) {
-        (final journey, final index) => RecapTimings.moveBetween +
-            (journey.steps[index].long
-                ? RecapTimings.entranceLong
-                : RecapTimings.entranceText),
-        null => RecapTimings.entranceMax,
-      };
-
   @override
   late final RecapTimeline timeline = RecapTimeline(
         intro: spec.duration,
         hold: 0,
         stops: _stops,
-        entrance: _entrance,
         unhurried: spec.stops != null,
         outro: spec.ending == RecapEnding.card
             ? 0
@@ -145,6 +130,7 @@ class RecapScriptScene extends RecapScene {
           if (cue.beat.stat case final stat?) stat.label,
           for (final line in cue.beat.lines) '${line.text}${line.suffix}',
         ],
+        if (spec.trophy case final trophy?) trophy.card.label,
         if (spec.moment case final moment?) ...[
           moment.name,
           moment.stat,
@@ -163,8 +149,11 @@ class RecapScriptScene extends RecapScene {
     final off = _off(time, leaveAt);
     if (off != null) return off * RecapTimings.walkOffSpeed;
     if (!_begins || time >= RecapTimings.walkIn) return 0;
-    return -(RecapDimens.tortyLeft + RecapDimens.torty.width) *
-        (1 - time / RecapTimings.walkIn);
+    // The walk across the lands has him in the middle of the screen.
+    final from = spec.leg == null
+        ? RecapDimens.tortyLeft + RecapDimens.torty.width
+        : (RecapDimens.designWidth + RecapDimens.torty.width) / 2;
+    return -from * (1 - time / RecapTimings.walkIn);
   }
 
   /// Moves the world, the console keys and the haptics along with the screen.
@@ -276,20 +265,18 @@ class RecapScriptScene extends RecapScene {
     }
 
     if (_journey case final journey?) {
-      // Handed over in the middle of the screen, he eases back to his place.
-      final glide = handed && spec.leg!.$2 == 0
-          ? RecapTrophy.centred *
-              (1 - Curves.easeInOut.transform(recapSpan(t, 0, 1.8)))
-          : 0.0;
+      // Handed over from the opening chapter, he is already in his place.
+      final here = handed && spec.leg!.$2 == 0;
       journey.paint(canvas, t, height, leaveAt,
-          shift: handed && spec.leg!.$2 == 0 ? 0 : _shift(t, leaveAt),
-          glide: glide,
+          shift: here ? 0 : _shift(t, leaveAt),
           textScale: frame.textScale,
           resting: frame.resting,
-          breath: frame.resting ? _breath : 0);
-      for (final dialog in _dialogs) {
-        dialog.paint(canvas, t, height, leaveAt);
-      }
+          breath: frame.resting ? _breath : 0,
+          words: () {
+            for (final stat in _stats) {
+              stat.paint(canvas, t, height, leaveAt);
+            }
+          });
       return;
     }
 
@@ -408,7 +395,7 @@ class RecapScriptScene extends RecapScene {
     if (p <= 0) {
       stage.weather(canvas, height);
     } else {
-      onward!.paintWeather(canvas, height, frame.textScale, cleared: p);
+      onward!.paintWeather(canvas, height, cleared: p);
     }
     if (soft > 0.01) canvas.restore();
     canvas.restore();
@@ -440,10 +427,7 @@ class RecapScriptScene extends RecapScene {
               : (frame.resting ? _breath : 0));
       canvas.restore();
     }
-    trophy.paint(canvas, stage, height, t);
-    for (final stat in _stats) {
-      stat.paint(canvas, t, height, frame.leaveAt);
-    }
+    trophy.paint(canvas, stage, _card!, height, t);
     for (final dialog in _dialogs) {
       dialog.paint(canvas, t, height, frame.leaveAt,
           aside: RecapTrophy.centred);
@@ -561,6 +545,7 @@ class RecapScriptScene extends RecapScene {
     }
     _stats = const [];
     _onward?.dispose();
+    _card?.dispose();
     _item?.dispose();
     _journey?.dispose();
     _item = null;
