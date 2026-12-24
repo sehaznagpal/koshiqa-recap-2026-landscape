@@ -25,6 +25,11 @@ Apply these to every chapter. They live in the shared widgets:
 - One story = one tap. Related lines play by themselves.
 - Picked-up items get the item card. Normal stats never do.
 
+### Stickers
+
+- Always exported with a transparent background, keeping the white outline.
+  All four corners of `assets/recap/recap_<item>.png` must be fully transparent.
+
 ### Torty's dialog
 
 One shared widget, `recap_dialog.dart`. Never draw his words any other way.
