@@ -9,10 +9,12 @@ import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
+import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
+import 'package:koshiqa/recap/presentation/motion/recap_text_image.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_four_texts.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
@@ -23,10 +25,10 @@ import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 /// Your pattern: one screen to a tap, each resting at [rest] and going on for
 /// [tail] after it.
 enum RecapBeatOfDay {
-  evening(7.7, 0.2),
+  evening(9.2, 0.2),
   bolt(8.6, 0.8),
   // The shoe's card, then the bandage.
-  shoe(RecapPatternView.bandageAt + 6, 1.2);
+  shoe(RecapPatternView.bandageAt + 13, 1.2);
 
   const RecapBeatOfDay(this.rest, this.tail);
   final double rest, tail;
@@ -75,17 +77,17 @@ class RecapPatternView {
             number.format(data.bigHourSteps), _shoot + 0.4);
         label = _bolt!.label;
       case RecapBeatOfDay.shoe:
-        final stat = RecapStat(
-            RecapStrings.streakBroke(data.brokenStreaks),
+        final stat = RecapStat('',
+            layout: RecapStatLayout.thought,
             big: RecapStrings.patched(data.comebacks),
             closing: RecapStrings.goodAsNew,
-            leadAt: _blurAt + 0.3,
-            numberAt: bandageAt + 2.4,
-            closingAt: bandageAt + 4.4);
+            numberAt: _popsAt + 4.4,
+            closingAt: _popsAt + 6);
         _text = RecapStatView(
             RecapCue(RecapBeat.stat(stat), 0, beat.rest), stage, textScale,
             chapter: 2);
-        label = '${stat.label} ${_card!.card.label}';
+        label = '${RecapStrings.streakBroke(data.brokenStreaks)} '
+            '${stat.label} ${_card!.card.label}';
     }
   }
 
@@ -125,6 +127,22 @@ class RecapPatternView {
   static const double _blurAt = _hugs + 1;
 
   static const double _drop = 0.6;
+
+  /// When the first window pops up.
+  static const double _popsAt = _blurAt + 0.2;
+
+  /// Where each window lands, from the middle of the pile.
+  static const List<Offset> _pile = [
+    Offset(-44, 56),
+    Offset(46, 28),
+    Offset(-22, -12),
+    Offset(58, -52),
+    Offset(-40, -74),
+    Offset(24, -100),
+  ];
+
+  late final RecapTextImage _broken = RecapTextImage(
+      RecapStrings.streakBroken, RecapType.of(2).bodyAt(RecapLayout.label));
 
   List<_Find> get _finds => switch (beat) {
         RecapBeatOfDay.evening => const [],
@@ -209,7 +227,8 @@ class RecapPatternView {
     if (evening == null) {
       stage.paint(canvas, height, sunk: sunk, behind: behind);
     } else {
-      stage.paint(canvas, height, sunk: sunk, ground: false);
+      // The hour is the sun here.
+      stage.paint(canvas, height, sunk: sunk, sun: false, ground: false);
       evening.paintSky(canvas, t, height, leaveAt);
       stage.land(canvas, height, behind: behind);
     }
@@ -228,7 +247,7 @@ class RecapPatternView {
     }
     _torty(canvas, t, height, leaveAt, breath);
     _items(canvas, t, height, leaveAt);
-    if (beat == RecapBeatOfDay.shoe) _heartbeat(canvas, t, height, 1 - gone);
+    if (beat == RecapBeatOfDay.shoe) _popups(canvas, t, height, 1 - gone);
     _text?.paint(canvas, t, height, leaveAt);
     _evening?.paint(canvas, t, height, leaveAt);
     _bolt?.paint(canvas, t, height, leaveAt);
@@ -463,63 +482,56 @@ class RecapPatternView {
     }
   }
 
-  /// A line across the screen that breaks, is patched and beats again.
-  void _heartbeat(Canvas canvas, double t, double height, double alpha) {
-    const start = _blurAt;
-    if (t < start || alpha <= 0) return;
-    const w = RecapDimens.designWidth;
-    final y = RecapStage.headTop(height) - 130;
-    const gap = 22.0;
-    final breaks = data.brokenStreaks.clamp(0, 6);
-    double middle(int i) => w * (i + 0.5) / max(1, breaks);
-    // The pulse travels once when drawn and again when mended.
-    final mended = bandageAt + 3.6;
-    double level(double x) {
-      final each = w / max(1, breaks);
-      final into = (x % each) / each;
-      var rise = 0.0;
-      if (into > 0.14 && into < 0.2) rise = (into - 0.14) / 0.06 * 18;
-      if (into >= 0.2 && into < 0.28) rise = 18 - (into - 0.2) / 0.08 * 30;
-      if (into >= 0.28 && into < 0.34) rise = -12 + (into - 0.28) / 0.06 * 12;
-      var swell = 1.0;
-      if (t > mended && t < mended + 1.2) {
-        final at = (t - mended) / 1.2 * w;
-        swell += max(0, 1 - (x - at).abs() / 50);
+  /// A loose pile of windows above him, each then bandaged.
+  void _popups(Canvas canvas, double t, double height, double alpha) {
+    final shown = alpha * (1 - recapSpan(t, _popsAt + 3.8, _popsAt + 4.2));
+    if (t < _popsAt || shown <= 0) return;
+    const size = Size(132, 70);
+    final middle = Offset(130, RecapStage.headTop(height) - 150);
+    const edge = Color(0xFF2B1205);
+    Paint fill(Color colour) => Paint()..color = colour.withValues(alpha: shown);
+    final count = data.brokenStreaks.clamp(0, _pile.length);
+    for (var i = 0; i < count; i++) {
+      final s = t - _popsAt - i * 0.35;
+      if (s < 0) continue;
+      final pop =
+          0.6 + 0.4 * Curves.easeOutCubic.transform(recapSpan(s, 0, 0.15));
+      final at = middle + _pile[i];
+      canvas.save();
+      canvas.translate(at.dx, at.dy);
+      canvas.scale(pop);
+      final window = Rect.fromCenter(
+          center: Offset.zero, width: size.width, height: size.height);
+      canvas.drawRect(window.inflate(3), fill(edge));
+      canvas.drawRect(window, fill(const Color(0xFFFFF4DF)));
+      final bar = Rect.fromLTWH(window.left, window.top, size.width, 22);
+      canvas.drawRect(bar, fill(const Color(0xFFA3123A)));
+      _broken.paint(
+          canvas,
+          Offset(window.left + 8, bar.center.dy - _broken.height / 2),
+          const Color(0xFFFFF4DF),
+          shown);
+      canvas.drawRect(
+          Rect.fromLTWH(window.right - 17, window.top + 6, 10, 10),
+          fill(const Color(0xFFFFF4DF)));
+      // A pixel cross in the body.
+      for (var k = -2; k <= 2; k++) {
+        for (final x in {k * 6.0, -k * 6.0}) {
+          canvas.drawRect(Rect.fromLTWH(x - 3, 9 + k * 6, 6, 6),
+              fill(const Color(0xFFD9363E)));
+        }
       }
-      return y - rise * swell;
-    }
-
-    final drawn = Curves.easeInOut.transform(recapSpan(t, start, start + 1.3));
-    final snap = recapSpan(t, start + 1.5, start + 1.8);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5
-      ..strokeJoin = StrokeJoin.round
-      ..color = const Color(0xFFE5484D).withValues(alpha: alpha);
-    Path? line;
-    for (var x = 0.0; x <= w * drawn; x += 2) {
-      var broken = false;
-      for (var i = 0; i < breaks; i++) {
-        if (snap > 0 && (x - middle(i)).abs() < gap / 2 * snap) broken = true;
+      canvas.restore();
+      final on = recapSpan(t, _popsAt + 2.4 + i * 0.2, _popsAt + 2.6 + i * 0.2);
+      if (on > 0) {
+        final art = stage.art.items[RecapItem.bandage]!;
+        stage.image(
+            canvas,
+            art,
+            Rect.fromCenter(
+                center: at + Offset(0, -18 * (1 - on)), width: 84, height: 84),
+            on * shown);
       }
-      if (broken) {
-        if (line != null) canvas.drawPath(line, paint);
-        line = null;
-      } else if (line == null) {
-        line = Path()..moveTo(x, level(x));
-      } else {
-        line.lineTo(x, level(x));
-      }
-    }
-    if (line != null) canvas.drawPath(line, paint);
-
-    for (var i = 0; i < breaks; i++) {
-      final p = recapSpan(
-          t, start + 2.1 + i * 0.25, start + 2.45 + i * 0.25);
-      if (p <= 0) continue;
-      final fall = (1 - Curves.easeOutBack.transform(p)) * -46;
-      _image(canvas, RecapItem.bandage, Offset(middle(i), level(middle(i)) + fall),
-          34, i.isEven ? -0.2 : 0.2);
     }
   }
 
@@ -528,5 +540,6 @@ class RecapPatternView {
     _evening?.dispose();
     _bolt?.dispose();
     _card?.dispose();
+    if (beat == RecapBeatOfDay.shoe) _broken.dispose();
   }
 }

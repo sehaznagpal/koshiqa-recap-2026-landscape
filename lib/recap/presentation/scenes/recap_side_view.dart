@@ -68,7 +68,8 @@ class RecapSideView {
     }
     if (step < items.length) {
       _card = RecapItemCard(_cardFor(items[step], data), stage,
-          ink: _boxed(items[step]) ? null : _inkAt((step + 1).toDouble()));
+          ink: _boxed(items[step]) ? null : _inkAt((step + 1).toDouble()),
+          left: step.isEven);
     }
   }
 
@@ -194,6 +195,7 @@ class RecapSideView {
     if (time >= _previous) stage.world.scroll += covered - _covered;
     _covered = covered;
     bool crossed(double at) => _previous < at && time >= at && at < leaveAt;
+    _dialog?.sound(_previous, time, leaveAt, keys);
     if (step < items.length) {
       final land = _landAt(step, items[step]);
       if (crossed(_from(step) + _look)) keys.cue(RecapKey.up);

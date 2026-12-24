@@ -8,8 +8,7 @@ import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
-import 'package:koshiqa/recap/presentation/motion/recap_ink.dart';
-import 'package:koshiqa/recap/presentation/motion/recap_balance.dart';
+import 'package:koshiqa/recap/presentation/motion/recap_ink_line.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_box.dart';
 
@@ -120,27 +119,93 @@ class RecapCard {
   static const double fall = 0.6;
 }
 
-typedef _Look = (Color, Color);
+/// The box, the lead's ink, the hero's ink, and the punchline's strip and ink.
+typedef _Look = (Color, Color, Color, Color, Color);
+
+const _Look _blue = (
+  Color(0xFF1668E3),
+  Color(0xFFFFF2C6),
+  Color(0xFFFFFFFF),
+  Color(0xFFFFF2C6),
+  Color(0xFF0B1440)
+);
 
 const Map<RecapCardKind, _Look> _looks = {
-  RecapCardKind.rocket: (Color(0xFF14214F), Color(0xFFFFFFFF)),
-  RecapCardKind.whistle: (Color(0x00000000), Color(0xFFFFFFFF)),
-  RecapCardKind.gloves: (Color(0xFFD9363E), Color(0xFFFFFFFF)),
-  RecapCardKind.bullseye: (Color(0x00000000), Color(0xFFFFFFFF)),
-  RecapCardKind.clock: (Color(0x00000000), Color(0xFFFFFFFF)),
-  RecapCardKind.backpack: (Color(0xFF1668E3), Color(0xFFFFFFFF)),
-  RecapCardKind.sapling: (Color(0xFFD3EBC0), Color(0xFF1E3A16)),
-  RecapCardKind.shoe: (Color(0xFFF7923A), Color(0xFF2B1205)),
-  RecapCardKind.yoyo: (Color(0xFF1668E3), Color(0xFFFFFFFF)),
-  RecapCardKind.crown: (Color(0xFFF7C63F), Color(0xFF2B1A05)),
-  RecapCardKind.trophy: (Color(0xFF4E2A8C), Color(0xFFFFFFFF)),
+  RecapCardKind.rocket: (
+    Color(0xFF14214F),
+    Color(0xFFCDD6FF),
+    Color(0xFFFFD562),
+    Color(0xFFFFD562),
+    Color(0xFF14214F)
+  ),
+  RecapCardKind.gloves: (
+    Color(0xFFD9363E),
+    Color(0xFF1A0506),
+    Color(0xFFFFFFFF),
+    Color(0xFF1A0506),
+    Color(0xFFFFD562)
+  ),
+  RecapCardKind.backpack: _blue,
+  RecapCardKind.yoyo: _blue,
+  RecapCardKind.sapling: (
+    Color(0xFFD3EBC0),
+    Color(0xFF1E3A16),
+    Color(0xFF8A3A10),
+    Color(0xFF1E3A16),
+    Color(0xFFF4FFE8)
+  ),
+  RecapCardKind.shoe: (
+    Color(0xFFF7923A),
+    Color(0xFF2B1205),
+    Color(0xFF14235C),
+    Color(0xFF2B1205),
+    Color(0xFFFFF4DF)
+  ),
+  RecapCardKind.crown: (
+    Color(0xFFF7C63F),
+    Color(0xFF4A2E05),
+    Color(0xFFA3123A),
+    Color(0xFF2B1A05),
+    Color(0xFFFFE27A)
+  ),
+  RecapCardKind.trophy: (
+    Color(0xFF4E2A8C),
+    Color(0xFFD9C8FF),
+    Color(0xFFFFD562),
+    Color(0xFFFFD562),
+    Color(0xFF2B1A05)
+  ),
 };
+
+/// Cards with no box take their inks from what reads on the sky.
+const _Look _onNight = (
+  Color(0x00000000),
+  Color(0xFFFFFFFF),
+  Color(0xFFFFE27A),
+  Color(0xFFFFFFFF),
+  Color(0xFF2A1458)
+);
+const _Look _onDay = (
+  Color(0x00000000),
+  Color(0xFF2A1458),
+  Color(0xFFA3123A),
+  Color(0xFF2A1458),
+  Color(0xFFFFFFFF)
+);
+
+enum _Role { lead, hero, punch }
 
 /// The card that rises out of a picked-up item. Every card has the same width
 /// and top, and is as tall as what is in it: the item over the top edge, the
 /// top line, the hero, the closing line and, below them, any graphic.
 class RecapItemCard {
-  RecapItemCard(this.card, this.stage, {this.ink});
+  RecapItemCard(this.card, this.stage, {this.ink, bool? left})
+      : left = left ??
+            (card.kind == RecapCardKind.rocket ||
+                card.kind == RecapCardKind.crown);
+
+  /// Whether its words are set from the left; cards take turns.
+  final bool left;
 
   /// Set for a card with no box, straight on the sky.
   final Color? ink;
@@ -161,12 +226,19 @@ class RecapItemCard {
   final RecapCard card;
   final RecapStage stage;
   final Map<String, TextPainter> _text = {};
+  final Map<String, List<RecapInkLine>> _cache = {};
+
+  _Look get _look =>
+      _looks[card.kind] ??
+      ((ink ?? RecapColors.opaque).computeLuminance() > 0.4
+          ? _onNight
+          : _onDay);
 
   static const double width = RecapDimens.designWidth * 0.84;
   static const double _art = 112;
   static const double _pad = 28;
   static const double _inner = width - _pad * 2;
-  static const double _gap = 14;
+  static const double _gap = RecapLayout.gap;
   static const double _below = 28;
   static const double _mid = width / 2;
   static const double _top = RecapDimens.skyTop + _art / 2;
@@ -185,53 +257,123 @@ class RecapItemCard {
         _ => 3,
       });
 
-  /// The card's three roles, told apart by the size asked for.
-  TextStyle _face(double size) => size >= 36
-      ? _type.display(size: size)
-      : size >= 20
-          ? _type.upper
-              ? _type.sub
-              : _type.sub.copyWith(fontSize: 24, letterSpacing: -0.5)
-          : size >= 16
-              ? _type.body
-              : _type.body.copyWith(fontSize: size);
+  TextStyle _face(_Role role, double size) => switch (role) {
+        _Role.lead => _type
+            .bodyAt(RecapLayout.kicker)
+            .copyWith(letterSpacing: RecapLayout.kicker * 0.1),
+        _Role.hero => _type.displayAt(size),
+        _Role.punch => _type.bodyAt(RecapLayout.support),
+      };
 
-  TextPainter _painter(String value, double size, FontWeight weight) =>
-      _text['$value|$size'] ??= recapBalanced(
-          value,
-          _face(size).copyWith(color: ink ?? _looks[card.kind]!.$2),
-          _inner);
+  List<RecapInkLine> _lines(String value, _Role role, double size) =>
+      _cache['$value|$role|$size'] ??= RecapInkLine.wrap(
+          role == _Role.lead ? value.toUpperCase() : value, _face(role, size),
+          maxWidth: role == _Role.punch ? _inner - 20 : _inner);
 
-  /// Sets [value] with its capitals starting at [capTop], [t] seconds into
-  /// arriving, and returns the lowest point of its letters. Nothing is drawn without a
-  /// canvas.
-  double _say(Canvas? canvas, String value, double capTop, double t,
-      {double size = 16, FontWeight weight = FontWeight.w400}) {
-    if (_type.upper && size == 20) value = value.toUpperCase();
-    final painter = _painter(value, size, weight);
-    final lines = painter.computeLineMetrics();
-    final y = capTop - (lines.first.baseline - RecapInk.capShare * size);
-    final end = painter
-        .getPositionForOffset(Offset(0, lines.last.baseline - 2))
-        .offset;
-    final last = painter.getLineBoundary(TextPosition(offset: end));
-    final lowest = y +
-        lines.last.baseline +
-        RecapInk.drop(value.substring(last.start, last.end), size);
+  TextPainter _painter(String value) => _text[value] ??= TextPainter(
+      text: TextSpan(
+          text: value,
+          style: _type
+              .bodyAt(RecapLayout.label)
+              .copyWith(color: RecapColors.opaque)),
+      textDirection: TextDirection.ltr)
+    ..layout();
+
+  /// Fades and rises what [draw] puts in [area], [t] seconds into arriving.
+  void _arrive(Canvas canvas, Rect area, double t, VoidCallback draw) {
     final enter = Curves.easeOutCubic.transform(recapSpan(t, 0, 0.45));
-    if (canvas == null || enter <= 0) return lowest;
-    final at = Offset(_mid - painter.width / 2, y + (1 - enter) * 12);
-    canvas.saveLayer((at & painter.size).inflate(12),
+    if (enter <= 0) return;
+    canvas.saveLayer(area.inflate(16),
         Paint()..color = RecapColors.opaque.withValues(alpha: enter));
-    painter.paint(canvas, at);
+    canvas.translate(0, (1 - enter) * 12);
+    draw();
     canvas.restore();
-    return lowest;
+  }
+
+  /// Sets [value] with its ink starting at [top] and returns where it ends.
+  /// The punchline stands on a strip. Nothing is drawn without a canvas.
+  double _say(Canvas? canvas, String value, double top, double t,
+      {_Role role = _Role.lead, double size = RecapLayout.statement}) {
+    final lines = _lines(value, role, size);
+    final strip = role == _Role.punch;
+    final tall =
+        lines.fold(-_gap, (double h, l) => h + l.ascent + l.descent + _gap) +
+            (strip ? 16 : 0);
+    if (canvas != null) {
+      final widest = lines.fold(0.0, (w, l) => max(w, l.width));
+      final wide = widest + (strip ? 20 : 0);
+      final x = left ? _pad : _mid - wide / 2;
+      _arrive(canvas, Rect.fromLTWH(x, top, wide, tall), t, () {
+        if (strip) {
+          canvas.drawRect(
+              Rect.fromLTWH(x, top, wide, tall), Paint()..color = _look.$4);
+        }
+        var y = top + (strip ? 8 : 0);
+        for (final line in lines) {
+          final at = strip
+              ? x + 10 + (left ? 0 : (widest - line.width) / 2)
+              : (left ? x : _mid - line.width / 2);
+          line.paint(
+              canvas,
+              at,
+              y + line.ascent,
+              switch (role) {
+                _Role.lead => _look.$2,
+                _Role.hero => _look.$3,
+                _Role.punch => _look.$5,
+              });
+          y += line.ascent + line.descent + _gap;
+        }
+      });
+    }
+    return top + tall;
+  }
+
+  /// The big number at [shown] of [full], with a hard shadow under it.
+  double _hero(
+      Canvas? canvas, String shown, String full, double top, double t) {
+    final line = _lines(full, _Role.hero, RecapLayout.number).first;
+    final bottom = top + line.ascent + line.descent;
+    if (canvas == null) return bottom;
+    final x = left ? _pad : _mid - line.width / 2;
+    _arrive(canvas, Rect.fromLTWH(x, top, line.width, bottom - top), t, () {
+      for (final (offset, colour) in [
+        (const Offset(3, 3), const Color(0x40000000)),
+        (Offset.zero, _look.$3),
+      ]) {
+        final painter = TextPainter(
+            text: TextSpan(
+                text: shown, style: line.style.copyWith(color: colour)),
+            textDirection: TextDirection.ltr)
+          ..layout();
+        painter.paint(
+            canvas,
+            Offset(
+                    left ? _pad : _mid - painter.width / 2,
+                    top +
+                        line.ascent -
+                        painter.computeDistanceToActualBaseline(
+                            TextBaseline.alphabetic)) +
+                offset);
+        painter.dispose();
+      }
+    });
+    return bottom;
+  }
+
+  /// The rest of the sentence, then the punchline well below it.
+  double _tail(Canvas? canvas, String value, double y, double t) {
+    final stop = value.indexOf('. ');
+    if (stop >= 0) {
+      y = _say(canvas, value.substring(0, stop + 1), y + _gap, t);
+      value = value.substring(stop + 2);
+      t -= 0.2;
+    }
+    return _say(canvas, value, y + RecapLayout.punch, t, role: _Role.punch);
   }
 
   double _lead(Canvas? canvas, double s) =>
-      _say(canvas, card.lead, _art / 2 + 12, s - 0.5,
-          size: 20, weight: FontWeight.w500) +
-      _gap;
+      _say(canvas, card.lead, _art / 2 + 12, s - 0.5) + _gap;
 
   void _item(Canvas canvas, Offset centre, double side) => stage.image(
       canvas,
@@ -298,11 +440,11 @@ class RecapItemCard {
     return height;
   }
 
-  /// The top line, a number at [value] and the closing line from [at].
+  /// The top line, a number at [value] and the closing lines from [at].
   double _counted(Canvas? canvas, double s, int value, double at) {
     var y = _lead(canvas, s);
-    y = _say(canvas, '$value', y, s - 0.5, size: 64, weight: FontWeight.w700);
-    return _say(canvas, card.tail, y + _gap, s - at);
+    y = _hero(canvas, '$value', '${card.total}', y, s - 0.5);
+    return _tail(canvas, card.tail, y, s - at);
   }
 
   /// Four rings of sound, the number up with each.
@@ -406,12 +548,12 @@ class RecapItemCard {
   /// The pack opens and what he tried settles in rows.
   double _backpack(Canvas? canvas, double s) {
     var y = _lead(canvas, s);
-    y = _say(canvas, card.hero, y, s - 0.8,
-        size: 36, weight: FontWeight.w700);
-    y = _say(canvas, card.tail, y + _gap, s - 1.6);
+    y = _say(canvas, card.hero, y, s - 0.8, role: _Role.hero);
+    y = _say(canvas, card.tail, y + RecapLayout.punch, s - 1.6,
+        role: _Role.punch);
     const tall = 24.0, space = 6.0;
     final labels = [
-      for (final place in card.places) _painter(place, 13, FontWeight.w500),
+      for (final place in card.places) _painter(place),
     ];
     final rows = <List<int>>[[]];
     var across = 0.0;
@@ -460,8 +602,8 @@ class RecapItemCard {
     var y = _lead(canvas, s);
     final count = recapSpan(s, 1, 3);
     final days = (card.total * count).round();
-    y = _say(canvas, '$days', y, s - 0.8, size: 64, weight: FontWeight.w700);
-    y = _say(canvas, card.tail, y + _gap, s - 3.1);
+    y = _hero(canvas, '$days', '${card.total}', y, s - 0.8);
+    y = _tail(canvas, card.tail, y, s - 3.1);
     const columns = 13, cell = _inner / columns;
     final rows = (card.total / columns).ceil();
     final top = y + _below;
@@ -550,8 +692,8 @@ class RecapItemCard {
     var y = _lead(canvas, s);
     final fly = Curves.easeInOut.transform(recapSpan(s, 1, 2.8));
     final lit = (card.count * fly).round();
-    y = _say(canvas, '$lit', y, s - 1, size: 64, weight: FontWeight.w700);
-    y = _say(canvas, card.tail, y + _gap, s - 2.9);
+    y = _hero(canvas, '$lit', '${card.count}', y, s - 1);
+    y = _tail(canvas, card.tail, y, s - 2.9);
     const columns = 10, across = width * 0.6, gap = across / columns;
     final rows = (card.total / columns).ceil();
     final top = y + _below;
@@ -586,12 +728,11 @@ class RecapItemCard {
   /// labels sit above their dots and the middle one below, clear of the line.
   double _yoyo(Canvas? canvas, double s) {
     var y = _lead(canvas, s);
-    y = _say(canvas, card.hero, y, s - 2.7,
-        size: 36, weight: FontWeight.w700);
+    y = _say(canvas, card.hero, y, s - 2.7, role: _Role.hero);
     const dot = 7.0, apart = 10.0, edge = 20.0, tall = 13 * 1.3, dip = 26.0;
     final labels = [
       for (final place in card.places.take(3))
-        _painter(place, 13, FontWeight.w500),
+        _painter(place),
     ];
     final row = y + _below + tall + apart + dot;
     final foot = row + dip + dot + apart + tall;
@@ -655,16 +796,18 @@ class RecapItemCard {
     const side = 80.0;
     final lead = _lead(canvas, s) - _gap;
     final top = lead + _gap + side * (_crownFoot - 0.04);
+    final number = _lines(card.hero, _Role.hero, RecapLayout.number).first;
     final crown = Offset(
-        _mid,
+        left ? _pad + number.width / 2 : _mid,
         -40 +
             (top - side * (_crownFoot - 0.5) + 40) *
                 Curves.bounceOut.transform(recapSpan(s, 1.3, 2.2)));
-    final closing = _painter(card.after, 16, FontWeight.w400);
-    final height = top +
-        64 * RecapInk.capShare +
-        _gap +
-        closing.height +
+    final height = _say(
+            null,
+            card.after,
+            top + number.ascent + number.descent + RecapLayout.punch,
+            0,
+            role: _Role.punch) +
         _pad;
     final rays = recapSpan(s, 2, 2.6);
     if (canvas != null && rays > 0) {
@@ -691,9 +834,9 @@ class RecapItemCard {
       // Drawn again over its own light.
       _lead(canvas, s);
     }
-    final number = _say(canvas, card.hero, top, s - 0.9,
-        size: 64, weight: FontWeight.w700);
-    _say(canvas, card.after, number + _gap, s - 2.9);
+    final foot = _hero(canvas, card.hero, card.hero, top, s - 0.9);
+    _say(canvas, card.after, foot + RecapLayout.punch, s - 2.9,
+        role: _Role.punch);
     if (canvas != null && s > 1.3) _item(canvas, crown, side);
     return height;
   }
@@ -716,10 +859,12 @@ class RecapItemCard {
             ..strokeCap = StrokeCap.round
             ..color = const Color(0xFFFFC93C));
     }
-    _say(canvas, card.hero, centre.dy - 64 * RecapInk.capShare / 2, s - 0.9,
-        size: 64, weight: FontWeight.w700);
+    final number = _lines(card.hero, _Role.hero, RecapLayout.number).first;
+    _hero(canvas, card.hero, card.hero,
+        centre.dy - (number.ascent + number.descent) / 2, s - 0.9);
     final tail = _say(canvas, card.tail, centre.dy + outer + _gap, s - 2.1);
-    final after = _say(canvas, card.after, tail + _gap, s - 3.1);
+    final after = _say(canvas, card.after, tail + RecapLayout.punch, s - 3.1,
+        role: _Role.punch);
     if (canvas != null) _item(canvas, const Offset(_mid, 0), _art);
     return after + _pad;
   }
@@ -729,5 +874,11 @@ class RecapItemCard {
       painter.dispose();
     }
     _text.clear();
+    for (final lines in _cache.values) {
+      for (final line in lines) {
+        line.dispose();
+      }
+    }
+    _cache.clear();
   }
 }

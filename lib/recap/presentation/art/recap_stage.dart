@@ -91,6 +91,7 @@ class RecapStage {
       bool ground = true,
       bool decor = true,
       double? sunk,
+      bool sun = true,
       VoidCallback? behind}) {
     final theme = world.theme;
     _sky.shader = ui.Gradient.linear(
@@ -143,11 +144,13 @@ class RecapStage {
       }
       final low = feetY - 20 - RecapDimens.sun.height * 0.7;
       final down = sunk ?? Curves.easeInOut.transform(world.sink);
-      vector(
-          canvas,
-          'golden_sun',
-          Offset(262, 54 + (low - 54) * down) & RecapDimens.sun,
-          golden);
+      if (sun) {
+        vector(
+            canvas,
+            'golden_sun',
+            Offset(262, 54 + (low - 54) * down) & RecapDimens.sun,
+            golden);
+      }
     }
 
     _nightSky(canvas);

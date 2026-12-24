@@ -36,24 +36,41 @@ class RecapInkLine {
 
   /// [text] in as few, even lines as fit [maxWidth].
   static List<RecapInkLine> wrap(String text, TextStyle style,
-      {double maxWidth = RecapLayout.wide}) {
-    final painter = recapBalanced(text, style, maxWidth);
-    final lines = <String>[];
-    var start = 0;
-    while (start < text.length) {
-      final range = painter.getLineBoundary(TextPosition(offset: start));
-      if (range.end <= start) break;
-      lines.add(text.substring(start, range.end).trim());
-      start = range.end;
-      while (start < text.length && text[start] == ' ') {
-        start++;
+          {double maxWidth = RecapLayout.wide}) =>
+      [
+        for (final line in split(text, style, maxWidth))
+          RecapInkLine(line, style, maxWidth: maxWidth)
+      ];
+
+  /// Splits on normal spaces only, so a no-break space keeps its words
+  /// together, and every word of [text] is in one of the lines.
+  static List<String> split(String text, TextStyle style, double maxWidth) {
+    final balanced = recapBalanced(text, style, maxWidth);
+    final target = min(balanced.width, maxWidth) + 0.5;
+    balanced.dispose();
+    final painter = TextPainter(textDirection: TextDirection.ltr);
+    bool fits(String line) {
+      painter
+        ..text = TextSpan(text: line, style: style)
+        ..layout();
+      return painter.width <= target;
+    }
+
+    final lines = <List<String>>[[]];
+    for (final word in text.split(' ').where((w) => w.isNotEmpty)) {
+      if (lines.last.isNotEmpty && !fits('${lines.last.join(' ')} $word')) {
+        lines.add([]);
       }
+      lines.last.add(word);
     }
     painter.dispose();
-    return [
-      for (final line in lines)
-        RecapInkLine(line, style, maxWidth: maxWidth)
-    ];
+    // Never one word alone on the last line.
+    if (lines.length > 1 &&
+        lines.last.length == 1 &&
+        lines[lines.length - 2].length > 2) {
+      lines.last.insert(0, lines[lines.length - 2].removeLast());
+    }
+    return [for (final line in lines) line.join(' ')];
   }
 
   TextPainter _measure(TextStyle style) => TextPainter(

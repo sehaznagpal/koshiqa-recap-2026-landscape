@@ -97,6 +97,9 @@ class RecapKeys extends ChangeNotifier {
   /// A light tap in the hand.
   void buzz() => _haptic();
 
+  /// Torty's typing.
+  void typed() => onButtonSound?.call(RecapButtonSound.tick);
+
   /// Presses a key for something Torty does: silent, with no haptic.
   void cue(RecapKey key) {
     _presses[key] = _Press(_clock, _clock + RecapTimings.keyHold);

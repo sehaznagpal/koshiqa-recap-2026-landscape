@@ -36,3 +36,5 @@ click("press", 0.040, 190, 0.009, 0.8, 0.9, 0.55)
 click("release", 0.022, 330, 0.004, 0.3, 1.0, 0.25)
 click("press_o", 0.044, 145, 0.011, 0.9, 0.8, 0.55)
 click("release_o", 0.024, 260, 0.0045, 0.35, 1.0, 0.25)
+# Torty's typing, far quieter than the buttons.
+click("tick", 0.012, 520, 0.0025, 0.6, 0.6, 0.1)

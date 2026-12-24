@@ -126,24 +126,6 @@ class RecapWords {
   /// The index of the first word on [line].
   int firstOf(int line) => _words.indexWhere((word) => word.line == line);
 
-  /// Each word fades in at its own time in [times], already in its place.
-  /// [left] and [top] are the paragraph's corner.
-  void paintTyped(Canvas canvas, double time, List<double> times,
-      {required double left,
-      required double top,
-      required Color color,
-      double opacity = 1}) {
-    for (var i = 0; i < _words.length; i++) {
-      final word = _words[i];
-      word.image.paint(
-          canvas,
-          Offset(left + word.x, top + word.line * lineHeight),
-          color,
-          recapSpan(time, times[i], times[i] + RecapTimings.wordFade) *
-              opacity);
-    }
-  }
-
   /// [left] is the centre when centred. With [whole] the text fades in at
   /// once, without moving. With [masked] each word rises from behind the foot
   /// of its own line.

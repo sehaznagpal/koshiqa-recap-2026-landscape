@@ -268,6 +268,7 @@ class RecapJourney {
     const nod = 2.4, cleared = 4.8;
     final cue = _cue(
         RecapStat(RecapStrings.joinedIn(_month(contest.month)),
+            layout: RecapStatLayout.highlight,
             big: RecapStrings.firstContest,
             closing: RecapStrings.noPressure(contest.days),
             leadAt: 0.3,
@@ -312,7 +313,7 @@ class RecapJourney {
 
     if (!land.contest.joined) {
       final ready = there + 0.3;
-      const closing = 1.8;
+      const closing = 3.6;
       final rest = ready +
           closing +
           _wordsIn(RecapStrings.blameRain) +
@@ -331,9 +332,11 @@ class RecapJourney {
           cues: [
             _cue(
                 RecapStat(RecapStrings.began(_month(month), land.contest.name),
+                    layout: RecapStatLayout.thought,
                     big: RecapStrings.without,
                     closing: RecapStrings.blameRain,
-                    numberAt: 0.7,
+                    leadAt: 0.1,
+                    numberAt: 1.7,
                     closingAt: closing),
                 ready,
                 rest),
@@ -375,11 +378,11 @@ class RecapJourney {
         cues: [
           _cue(
               RecapStat(RecapStrings.rainAndAll,
+                  layout: RecapStatLayout.lockup,
                   number: '${land.contest.hitDays}',
-                  closing: RecapStrings.ofDays(land.contest.days),
-                  numberAt: 0.6,
-                  closingAt: 1.4,
-                  count: true),
+                  unit: RecapStrings.ofDays(land.contest.days),
+                  mirror: to.isOdd,
+                  numberAt: 0.6),
               at,
               rest),
         ]);
@@ -430,7 +433,7 @@ class RecapJourney {
         RecapGait.walk, Curves.easeInOut);
     const hung = 1.4, closing = 2.8;
     final rest =
-        closing + _wordsIn(RecapStrings.medalsAfter) + RecapTimings.settled;
+        closing + _wordsIn(RecapStrings.medalsAfter) + 0.4 + RecapTimings.settled;
     final places = [
       for (final l in lands)
         if (l.contest.joined) l.contest.name,
@@ -440,8 +443,10 @@ class RecapJourney {
     _close(land, start, rest, cues: [
       _cue(
           RecapStat(RecapStrings.cameHome,
+              layout: RecapStatLayout.highlight,
               big: RecapStrings.medals(data.medals),
               closing: RecapStrings.medalsAfter,
+              pill: RecapStrings.club,
               leadAt: 0.4,
               numberAt: 0.9,
               medals: places,
@@ -463,6 +468,7 @@ class RecapJourney {
     _close(land, start, rest, cues: [
       _cue(
           RecapStat(RecapStrings.regularLead,
+              layout: RecapStatLayout.count,
               number: '${data.contestHitRate}',
               suffix: RecapStrings.percent,
               closing: RecapStrings.ofTheTime,

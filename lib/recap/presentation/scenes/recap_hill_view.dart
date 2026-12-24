@@ -68,22 +68,22 @@ class RecapHillView {
     final billions = (data.communitySteps / 1e9).toStringAsFixed(1);
     final stat = beat == RecapHillBeat.steps
         ? RecapStat(RecapStrings.together,
+            layout: RecapStatLayout.scene,
             number: billions,
             closing: RecapStrings.billionSteps,
             leadAt: _answers,
             numberAt: _answers + 0.2,
             closingAt: _answers + 3.8,
-            count: true,
             countFor: 4)
         : RecapStat(RecapStrings.planted,
+            layout: RecapStatLayout.lockup,
+            grows: true,
             number:
                 NumberFormat.decimalPattern('en_IN').format(data.communityTrees),
-            closing: RecapStrings.treesWord,
+            unit: RecapStrings.treesWord,
             leadAt: _wave,
             numberAt: _wave + 0.1,
-            closingAt: _wave + 2.6,
-            count: true,
-            countFor: _waveFor);
+            );
     _text = RecapStatView(
         RecapCue(RecapBeat.stat(stat), 0, restOf(beat)), stage, textScale,
         chapter: 5);
@@ -159,6 +159,7 @@ class RecapHillView {
   double _previous = 0;
 
   void advance(double time, double leaveAt, double dt, RecapKeys keys) {
+    _dialog?.sound(_previous, time, leaveAt, keys);
     final way = beat == RecapHillBeat.steps && time < 3;
     stage.world.advance(dt,
         sky: beat == RecapHillBeat.trees && time > 3
@@ -216,6 +217,8 @@ class RecapHillView {
     _sky(canvas, height, away, dawn);
     final lit = night - _answers;
     _fly(canvas, height, lit, 0, (1 - dawn), t, steps);
+
+    _text.paintBehind(canvas, t, height, leaveAt, ink: RecapColors.opaque);
 
     // The hill comes up as the camera draws back.
     canvas.save();

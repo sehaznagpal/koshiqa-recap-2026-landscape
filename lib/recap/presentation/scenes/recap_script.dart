@@ -43,91 +43,104 @@ class RecapLine {
       };
 }
 
-/// What a stat block says, with each line's time after the block begins.
+/// How a stat is set. See recap_layouts.dart.
+enum RecapStatLayout { thought, highlight, lockup, scene, count }
+
+/// What a stat block says, with each part's time after the block begins.
 class RecapStat {
   const RecapStat(this.lead,
-      {this.number,
-      this.closing,
-      this.after,
-      this.leadAt = 0,
-      this.numberAt = 0,
-      this.closingAt = 0,
-      this.afterAt = 0,
-      this.count = false,
-      this.lifts = false,
+      {required this.layout,
+      this.number,
       this.big,
-      this.bigLater,
+      this.unit,
+      this.closing,
+      this.pill,
+      this.swaps = const [],
       this.laterLead,
       this.laterClosing,
       this.suffix = '',
       this.from,
       this.swapAt,
+      this.ticks = const [],
+      this.countFor,
       this.medals = const [],
       this.medalsAt = 0,
-      this.ink,
-      this.hero,
-      this.ticks = const [],
-      this.countFor});
+      this.leadAt = 0,
+      this.numberAt = 0,
+      this.closingAt = 0,
+      this.mirror = false,
+      this.small = false,
+      this.grows = false,
+      this.ink});
+  final RecapStatLayout layout;
   final String lead;
-  final String? number, closing, after;
-  final double leadAt, numberAt, closingAt, afterAt;
 
-  /// The number counts up; the block rises as it leaves.
-  final bool count, lifts;
+  /// The number, or the phrase set where it would be.
+  final String? number, big;
 
-  /// The number steps up from [from] at each of these times.
-  final List<double> ticks;
+  /// The words that finish the number's sentence, and the punchline.
+  final String? unit, closing;
 
-  /// How long it counts for, if not the usual.
-  final double? countFor;
+  /// A small detail in a tilted pill.
+  final String? pill;
 
-  /// Set where the sky behind is not the world's.
-  final Color? ink, hero;
-
-  /// Places whose medals hang between the hero and the closing line.
-  final List<String> medals;
-  final double medalsAt;
-
-  /// A statement set where the number would be.
-  final String? big;
+  /// Words taking one slot in turn before [closing].
+  final List<String> swaps;
 
   /// At [swapAt] these take over, and the number climbs from [from].
-  final String? bigLater, laterLead, laterClosing;
+  final String? laterLead, laterClosing;
   final double? swapAt;
   final int? from;
   final String suffix;
 
+  /// The number steps up from [from] at each of these times.
+  final List<double> ticks;
+
+  /// How long the number counts up for.
+  final double? countFor;
+
+  /// Places whose medals hang between the key phrase and the punchline.
+  final List<String> medals;
+  final double medalsAt;
+
+  final double leadAt, numberAt, closingAt;
+
+  /// A lockup starting on the right, a quiet hero set small, and a number
+  /// that grows from its baseline.
+  final bool mirror, small, grows;
+
+  /// Set where the sky behind is not the world's.
+  final Color? ink;
 
   String get label => [
         lead,
         laterLead,
         big,
-        bigLater,
-        number,
+        number == null ? null : '$number$suffix',
+        unit,
         closing,
-        laterClosing,
-        after
-      ].whereType<String>().join(' ');
+        pill,
+        laterClosing
+      ].whereType<String>().where((part) => part.isNotEmpty).join(' ');
 }
 
-/// When each word of [talk] is said, from when he starts.
+/// When each letter of [talk] is typed, from when he starts.
 List<double> recapTalkTimes(String talk) {
-  final words = talk.split(' ');
   final times = [0.0];
-  for (var i = 1; i < words.length; i++) {
-    final paused = RegExp(r'[.?,]$').hasMatch(words[i - 1]);
+  for (var i = 1; i < talk.length; i++) {
+    final paused = '.?,'.contains(talk[i - 1]);
     times.add(times.last +
-        RecapTimings.talkWord +
+        RecapTimings.talkLetter +
         (paused ? RecapTimings.talkPause : 0));
   }
   return times;
 }
 
-/// From the box opening to its last word being in.
+/// From the box opening to its last letter being in.
 double recapTalkLength(String talk) =>
     RecapTimings.dialogOpen +
     recapTalkTimes(talk).last +
-    RecapTimings.wordFade;
+    RecapTimings.talkLetter;
 
 /// One idea: a block of text, a stat, or Torty talking.
 class RecapBeat {
@@ -417,8 +430,9 @@ List<RecapScreenSpec> _totals(
       seasons: winter,
       speeds: const [
         (0, 0),
-        (0.6, RecapTimings.walkSpeed),
-        (1, 0),
+        // His one step lands as "one step" comes in.
+        (0.25, RecapTimings.walkSpeed),
+        (0.65, 0),
         (RecapStepsText.rollAt, RecapTimings.walkSpeed),
         (RecapStepsText.rollAt + 1.4, 0),
       ],
@@ -431,29 +445,33 @@ List<RecapScreenSpec> _totals(
     _stat([
       (
         RecapStat(RecapStrings.daysLead,
-            number: number.format(data.activeDays),
-            closing: RecapStrings.daysAside,
+            layout: RecapStatLayout.highlight,
+            big: RecapStrings.days(number.format(data.activeDays)),
+            swaps: RecapStrings.daysSwaps,
+            closing: RecapStrings.daysAll,
             numberAt: 0.6,
-            closingAt: 1.4),
+            closingAt: 1.8),
         0,
         null,
       ),
-    ], RecapStrings.daysAside, 1.4, seasons: winter),
+    ], RecapStrings.daysAll, 3.6, seasons: winter),
     // 4. Biggest day: the one change of season, with the trophy ahead
     if (best != null)
       _stat([
         (
-          RecapStat(
-              RecapStrings.bestDate(DateFormat('d MMMM').format(best.date)),
+          RecapStat(RecapStrings.bestAsk,
+              layout: RecapStatLayout.lockup,
+              pill: DateFormat('d MMMM').format(best.date),
               number: number.format(best.steps),
+              unit: RecapStrings.bestUnit,
               closing: RecapStrings.bestAside,
               leadAt: 0.3,
               numberAt: 1.4,
-              closingAt: 2.4),
+              closingAt: 3.2),
           0,
           null,
         ),
-      ], RecapStrings.bestAside, 2.4,
+      ], RecapStrings.bestAside, 3.2,
           seasons: dated,
           blend: RecapTimings.seasonTurn,
           walking: false,

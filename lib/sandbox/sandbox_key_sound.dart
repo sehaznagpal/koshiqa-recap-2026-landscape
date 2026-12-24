@@ -10,6 +10,7 @@ class SandboxKeySound {
     RecapButtonSound.release: 'recap/recap_release.wav',
     RecapButtonSound.pressO: 'recap/recap_press_o.wav',
     RecapButtonSound.releaseO: 'recap/recap_release_o.wav',
+    RecapButtonSound.tick: 'recap/recap_tick.wav',
   };
 
   /// A few players for each, so quick repeated taps are not cut off.

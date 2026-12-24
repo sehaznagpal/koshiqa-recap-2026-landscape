@@ -15,13 +15,14 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String stepsMore = 'more steps.';
 
   static const String daysLead = 'You showed up on';
-  static const String daysAside = 'days. Rain, weddings, Mondays and all.';
+  static String days(String n) => '$n days.';
+  static const List<String> daysSwaps = ['Rain,', 'weddings,', 'Mondays'];
+  static const String daysAll = 'Rain, weddings, Mondays and all.';
 
   // A no-break space (\u00A0) keeps a date, place or "10K" on its line.
   static const String bestAsk = 'Your biggest day?';
-  static String bestDate(String date) =>
-      '$bestAsk ${date.replaceAll(' ', '\u00A0')}.';
-  static const String bestAside = 'steps. What were you running from?';
+  static const String bestUnit = 'steps.';
+  static const String bestAside = 'What were you running from?';
 
   static const String streakLead = 'You kept your streak alive for';
   static const String streakAfter = 'days in a row.';
@@ -46,7 +47,8 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
         2 => 'Two medals.',
         _ => '$n medals.',
       };
-  static const String medalsAfter = 'And moved up to the 12K\u00A0Club.';
+  static const String medalsAfter = 'And moved up to the';
+  static const String club = '12K\u00A0Club.';
   static String welcome(String place) => 'Welcome to $place';
   static const String newRoad = 'New season, new road.';
   static const String rainAndAll = 'Rain and all, you hit 10K\u00A0on';
@@ -182,11 +184,13 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   // Community.
   static const String started = 'You started Hyderabad';
   static const String alone = 'Alone.';
-  static const String hadTeam =
-      'By Madhya\u00A0Pradesh, you were a team of';
+  static const String hadTeam = 'By Madhya\u00A0Pradesh, you were';
+  static String team(int n) => 'a team of $n.';
   static const String broughtIn = 'You brought in';
+  static const String people = 'people.';
   static const String walkingToday =
-      "people. They're walking today because of you.";
+      "They're walking today because of you.";
+  static const String streakBroken = 'Streak broken';
   static const String youPlanted = 'You planted';
   static const String bigShade = 'trees. Small seeds, big shade.';
 

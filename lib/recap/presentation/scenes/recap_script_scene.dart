@@ -249,6 +249,11 @@ class RecapScriptScene extends RecapScene {
           (_previous < trophy.drop && time >= trophy.drop)) {
         keys.cue(RecapKey.o);
       }
+      // 214 goes into the metal.
+      if (crossed(RecapTrophy.opens + RecapTrophyPlate.press)) keys.buzz();
+    }
+    for (final dialog in _dialogs) {
+      dialog.sound(_previous, time, leaveAt, keys);
     }
     _previous = time;
   }

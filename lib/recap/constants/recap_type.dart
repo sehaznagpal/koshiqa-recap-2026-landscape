@@ -159,5 +159,6 @@ abstract final class RecapLayout {
   static const double number = 70, longNumber = 56;
   static const double statement = 32, support = 18, label = 13;
   static const double gap = 12, punch = 32;
+  static const double kicker = 15, punchline = 22;
   static const double rise = 0.5, leave = 0.3, stagger = 0.12;
 }

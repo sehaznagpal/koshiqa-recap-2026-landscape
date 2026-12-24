@@ -21,7 +21,7 @@ import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 /// Community: one screen to a tap, resting at [rest].
 enum RecapVillageBeat {
   team(13.4),
-  torch(9.8),
+  torch(10.2),
   seed(10.6);
 
   const RecapVillageBeat(this.rest);
@@ -38,11 +38,16 @@ class RecapVillageView {
       RecapVillageBeat.team => [
           (
             const RecapStat(RecapStrings.started,
-                big: RecapStrings.alone, leadAt: 3, numberAt: 3.5),
+                layout: RecapStatLayout.thought,
+                big: RecapStrings.alone,
+                small: true,
+                leadAt: 3,
+                numberAt: 4.6),
             _windowAt(0) + 2.3
           ),
           (
             RecapStat(RecapStrings.hadTeam,
+                layout: RecapStatLayout.highlight,
                 number: '${data.teamSize}',
                 leadAt: 8.4,
                 numberAt: 8.8,
@@ -54,7 +59,9 @@ class RecapVillageView {
       RecapVillageBeat.torch => [
           (
             RecapStat(RecapStrings.broughtIn,
+                layout: RecapStatLayout.count,
                 number: '${data.referrals}',
+                unit: RecapStrings.people,
                 closing: RecapStrings.walkingToday,
                 leadAt: 4.6,
                 numberAt: 4.9,

@@ -6,14 +6,24 @@ Apply these to every chapter. They live in the shared widgets:
 
 ### Text
 
-- Type lives only in `lib/recap/constants/recap_type.dart`: six chapters, three
-  roles (Subheading, Display, Body). No text styles inside screens.
-- One Display per screen, never above 72; numbers shrink to fit, never wrap.
-- Text block centred, starting 60px down, 32px side margins. Body max 3 lines,
-  no word alone on the last line.
-- Display motion per chapter is in `recap_headline.dart`. No typewriter (except
-  Torty's dialog), bounce or spin.
-- No boxes or outlines behind text; switch dark/light to suit the sky.
+- Fonts come only from the `RecapType` roles and sizes from `RecapLayout`, both
+  in `lib/recap/constants/recap_type.dart`. No layout may depend on a font.
+- Stat screens pick a `layout` on `RecapStat`, drawn by
+  `scenes/recap_layouts.dart`: one thought, highlight, lockup, in scene, count.
+- Text must never lose words. Check every line of the string is drawn when
+  wrapping (split with `RecapInkLine.split`, never `getLineBoundary`).
+- A finished line must make sense with everything still on screen beside it.
+- Lead, hero and punchline always differ by size, colour and treatment. Never
+  one ink for a whole screen; contrast at least 4.5:1.
+- No two stat screens in a row share a layout.
+- Never show the same idea twice, such as a sun beside a number acting as the
+  sun.
+- Gaps measured from the ink: 12 within a sentence, 32 before the punchline.
+- Text block centred between the top of the screen and the horizon, above any
+  welcome board. No word alone on the last line. Numbers never wrap.
+- No typewriter (except Torty's dialog), bounce or spin. Hold 1s after the last
+  line.
+- Solid blocks, strips and pills behind text are part of the layouts.
 - No clouds, sun, kites or board behind text.
 - Whenever Torty stops, his centre is at 24% of the screen width, fully
   visible, in every scene and behind every card (`RecapDimens.tortyX`). Fit
@@ -33,13 +43,14 @@ One shared widget, `recap_dialog.dart`. Never draw his words any other way.
 
 - Fixed width, 16px padding; text, tag, arrow and tail are laid out from the
   box, never from the screen.
-- Types word by word: 180ms a word, a 350ms pause after `.` `?` or `,`, each
-  word a quick fade with no bounce. Line breaks come from the full sentence.
-- Starts one line tall and grows upwards a line at a time (150ms). The bottom
-  edge and tail stay just above his head; the TORTY tag rides the top edge.
+- Types letter by letter: 40ms a letter, a 350ms pause after `.` `?` or `,`,
+  a slim blinking cursor until it ends, a soft tick on every second letter.
+  Line breaks come from the full sentence.
+- Opens at the full size of the message and never grows. The bottom edge and
+  tail stay just above his head; the TORTY tag rides the top edge.
 - Opens and closes with a small quick scale from the tail.
 - He keeps his expression: no mouth movement or new poses.
-- The arrow, and the console arrow keys, only after the last word, and the
+- The arrow, and the console arrow keys, only after the last letter, and the
   arrow only when a tap is needed. Otherwise hold the finished text 2.5s.
 
 ### Item card
@@ -51,3 +62,5 @@ One shared widget, `recap_dialog.dart`. Never draw his words any other way.
   light inner border and a dark outer line, around the card's own fill.
 - Order: item art breaking out of the top edge, centred; top line; hero; closing
   line; then any graphic, 28px below the text, as support.
+- Words are centred on one card and left aligned on the next. The closing line
+  is treated differently from the lead (a solid strip).
