@@ -527,6 +527,122 @@ class _Highlight extends RecapTextLayout {
         _contrast(crimson, sky) >= 4.5 ? crimson : navy, 4, up);
   }
 
+  /// The medals, swinging in from their ribbons.
+  void _medals(
+      Canvas canvas, double t, double top, double exit, Color colour) {
+    for (var i = 0; i < _labels.length; i++) {
+      final s = t - stat.medalsAt - i * 0.35;
+      if (s < 0) continue;
+      final x = RecapTextLayout._left + 50 + i * 120.0;
+      final alpha =
+          recapSpan(s, 0, 0.25) * (1 - recapSpan(exit, 0, RecapLayout.leave));
+      canvas.save();
+      canvas.translate(x, top);
+      canvas.rotate((i.isEven ? 1 : -1) * 0.9 * exp(-s * 2.2) * cos(s * 7));
+      stage.image(
+          canvas,
+          stage.art.items[RecapItem.medal]!,
+          const Rect.fromLTWH(-_medalWide / 2, 0, _medalWide, _medalTall),
+          alpha);
+      canvas.restore();
+      final label = _labels[i];
+      label.paint(canvas,
+          Offset(x - label.width / 2, top + _medalTall + 6), colour, alpha);
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final label in _labels) {
+      label.dispose();
+    }
+    super.dispose();
+  }
+}
+
+/// C. A big tight stack, lines taking sides, the number outlined then filled.
+class _Lockup extends RecapTextLayout {
+  _Lockup(super.stat, super.stage, super.chapter, super.textScale) : super._() {
+    _number = RecapInkLine(stat.number!, _numberStyle(stat.number!));
+    _outline = RecapTextImage(
+        stat.number!,
+        _number.style.copyWith(
+            foreground: Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.8
+              ..color = RecapColors.opaque),
+        pad: true);
+  }
+
+  late final RecapInkLine _number;
+  late final RecapTextImage _outline;
+
+  @override
+  void paint(
+      Canvas canvas, double t, double height, double exit, RecapInks ink) {
+    if (stat.tight) return _tight(canvas, t, height, exit, ink);
+    const gap = RecapTextLayout._gap;
+    final lead = _lines(stat.lead, _statement);
+    final unit = stat.unit == null
+        ? const <RecapInkLine>[]
+        : _lines(stat.unit!, stat.closing == null ? _punchline : _statement);
+    final punch = stat.closing == null
+        ? const <RecapInkLine>[]
+        : _lines(stat.closing!, _punchline, RecapTextLayout._wide - 24);
+    // Without a punchline of its own, the unit stands on the block.
+    final blockUnit = punch.isEmpty;
+    final numberTall = _number.ascent + _number.descent;
+    final total = RecapTextLayout._tall(lead) +
+        (stat.pill == null ? 0 : gap + RecapTextLayout._pillTall) +
+        gap +
+        numberTall +
+        (unit.isEmpty
+            ? 0
+            : gap +
+                (blockUnit
+                    ? RecapTextLayout._stripTall(unit)
+                    : RecapTextLayout._tall(unit))) +
+        (punch.isEmpty
+            ? 0
+            : RecapTextLayout._punch + RecapTextLayout._stripTall(punch));
+    var y = _topFor(height, total);
+    var side = stat.mirror ? 1 : -1;
+
+    for (var i = 0; i < lead.length; i++) {
+      _draw(canvas, [lead[i]], t, y, ink.lead, exit,
+          at: stat.leadAt + i * 0.15, align: side);
+      y += lead[i].ascent + lead[i].descent + gap;
+      side = -side;
+    }
+    if (stat.pill case final pill?) {
+      _pill(canvas, pill, t, y, ink.second, exit,
+          at: stat.leadAt + 0.4, align: side);
+      y += RecapTextLayout._pillTall + gap;
+    }
+
+    _paintNumber(canvas, t, y, exit, ink.hero);
+    y += numberTall;
+
+    if (unit.isNotEmpty) {
+      y += gap;
+      if (blockUnit) {
+        _strip(canvas, unit, t, y, ink.second, exit,
+            at: stat.numberAt + 0.5, align: side);
+        y += RecapTextLayout._stripTall(unit);
+      } else {
+        _draw(canvas, unit, t, y, ink.lead, exit,
+            at: stat.numberAt + 0.5, align: side);
+        y += RecapTextLayout._tall(unit);
+      }
+    }
+    if (punch.isNotEmpty) {
+      _strip(canvas, punch, t, y + RecapTextLayout._punch, ink.lead, exit,
+          at: stat.closingAt);
+    }
+  }
+
+  /// One close group on a shared left edge, centred on screen, with a sticker
+  /// on the question's corner and the last line opening out of its brackets.
   void _tight(
       Canvas canvas, double t, double height, double exit, RecapInks ink) {
     const beside = 10.0, pillTall = 30.0, tilt = 0.1;

@@ -323,7 +323,7 @@ class RecapJourney {
 
     if (!land.contest.joined) {
       final ready = there + 0.3;
-      const comfort = 1.7, closing = 3;
+      const comfort = 1.7, closing = 3.0;
       final rest = ready +
           closing +
           _wordsIn(RecapStrings.blameRain) +
