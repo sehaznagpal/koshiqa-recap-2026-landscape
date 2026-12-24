@@ -6,9 +6,11 @@ import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_text_styles.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
+import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_ink.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_odometer.dart';
+import 'package:koshiqa/recap/presentation/motion/recap_text_image.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 
@@ -48,6 +50,10 @@ class RecapStatView {
     if (stat.after case final text?) {
       _after = words(text, RecapTextStyles.statClosing);
     }
+    _labels = [
+      for (final place in stat.medals)
+        RecapTextImage(place, RecapTextStyles.card(13, FontWeight.w500)),
+    ];
   }
 
   final RecapCue cue;
@@ -56,6 +62,7 @@ class RecapStatView {
   late final RecapWords _lead;
   RecapWords? _laterLead, _big, _bigLater, _closing, _laterClosing, _after;
   RecapOdometer? _number;
+  late final List<RecapTextImage> _labels;
 
   static const double _width = 310;
   static const double _gap = 14;
@@ -63,8 +70,6 @@ class RecapStatView {
   /// Where the digits of every stat begin, and how tall they stand.
   static double get digits =>
       (RecapInk.digit.$2 - RecapInk.digit.$1) * RecapInk.numberHeight;
-  static double digitTop(double height, [double centre = 0.24]) =>
-      height * centre - digits / 2;
   static const double _skew = -0.178;
   static const List<Offset> _depth = [
     Offset(2, 8),
@@ -72,6 +77,9 @@ class RecapStatView {
     Offset(0, 4),
     Offset(0, 2),
   ];
+
+  /// Where every top line's capitals begin.
+  static const double _topAt = 80;
 
   void paint(Canvas canvas, double time, double height, double leaveAt) {
     if (time < cue.at || cue.at >= leaveAt) return;
@@ -86,40 +94,50 @@ class RecapStatView {
     final swap = stat.swapAt;
     final swapped = swap != null && t >= swap;
 
-    void line(RecapWords? words, double at, double top, [double alpha = 1]) =>
-        words?.paint(canvas, t,
-            left: centre,
-            top: top,
-            at: at,
-            color: theme.ink,
-            opacity: alpha * (1 - leave));
+    void line(RecapWords? words, double at, double top) => words?.paint(
+        canvas, t,
+        left: centre,
+        top: top,
+        at: at,
+        color: theme.ink,
+        opacity: 1 - leave);
 
     /// The first words give way to the later ones at the swap.
-    void either(
-        RecapWords? first, RecapWords? later, double at, double Function(RecapWords) top) {
+    void either(RecapWords? first, RecapWords? later, double at, double top) {
       if (swapped && later != null) {
-        line(later, swap, top(later));
+        line(later, swap, top);
       } else if (first != null) {
         final fading = later == null || swap == null
             ? 1.0
             : 1 - recapSpan(t, swap - 0.2, swap);
-        line(first, at, top(first), fading);
+        first.paint(canvas, t,
+            left: centre,
+            top: top,
+            at: at,
+            color: theme.ink,
+            opacity: fading * (1 - leave));
       }
     }
 
-    final number = _number;
-    final above = digitTop(height, stat.centre) + rise;
-    // With no number, the closing line may leave room for something drawn.
-    final below = above +
-        (number == null && _closing != null ? stat.slot : digits);
-    // The top line's last baseline sits the gap above the digits.
-    double leadTop(RecapWords w) =>
-        above - _gap - (w.height - w.lineHeight * (1 - RecapInk.top.$2));
-    double closingTop(RecapWords w) =>
-        below + _gap - w.lineHeight * RecapInk.closing.$1;
-
+    // Every gap is between what is seen, not between line boxes.
+    final leadTop = _topAt + rise - RecapInk.top.$1 * _lead.lineHeight;
     either(_lead, _laterLead, stat.leadAt, leadTop);
-    either(_big, _bigLater, stat.numberAt, (w) => above - w.lineHeight * 0.17);
+    final heroTop = leadTop +
+        _lead.height -
+        _lead.lineHeight * (1 - RecapInk.top.$2) +
+        _gap;
+
+    var below = heroTop;
+    final big = _big, number = _number;
+    if (number != null) {
+      below = heroTop + digits;
+    } else if (big != null) {
+      final top = heroTop - RecapInk.statement.$1 * big.lineHeight;
+      either(big, _bigLater, stat.numberAt, top);
+      below = top +
+          big.height -
+          big.lineHeight * (1 - RecapInk.statement.$2);
+    }
 
     final enter = recapEnter(t, stat.numberAt, RecapTimings.headerEnter);
     if (number != null && enter > 0) {
@@ -135,13 +153,12 @@ class RecapStatView {
                     stat.numberAt + RecapTimings.statCount)))
             .floorToDouble();
       }
-      // The slant leans the letters right of where they are set, the depth a
-      // little further: take both back so what is seen sits in the middle.
+      // The slant leans the letters right of where they are set.
       final mid = (RecapInk.digit.$1 + RecapInk.digit.$2) / 2;
       final lean = -_skew * (1 - mid) * number.height;
       number.paint(canvas,
           centre: centre - lean,
-          top: above -
+          top: heroTop -
               RecapInk.digit.$1 * number.height +
               (1 - enter) * 24,
           theme: RecapTheme(
@@ -157,8 +174,45 @@ class RecapStatView {
           value: value,
           opacity: enter * (1 - leave));
     }
-    either(_closing, _laterClosing, stat.closingAt, closingTop);
-    line(_after, stat.afterAt, below + _gap + (_closing?.height ?? 0) + 8);
+
+    if (stat.medals.isNotEmpty) {
+      _paintMedals(canvas, t, below + _gap, leave, theme);
+      below += _gap + _medalTall + 8 + 17;
+    }
+    final closing = _closing;
+    if (closing != null) {
+      final top = below + _gap - RecapInk.closing.$1 * closing.lineHeight;
+      either(closing, _laterClosing, stat.closingAt, top);
+      line(_after, stat.afterAt, top + closing.height + 6);
+    }
+  }
+
+  static const double _medalWide = 72;
+  static const double _medalTall = _medalWide * 54 / 40;
+
+  /// The medals, swinging in from their ribbons as a centred pair.
+  void _paintMedals(Canvas canvas, double t, double top, double leave,
+      RecapTheme theme) {
+    const apart = 128.0;
+    for (var i = 0; i < stat.medals.length; i++) {
+      final s = t - stat.medalsAt - i * 0.35;
+      if (s < 0) continue;
+      final x = RecapDimens.designWidth / 2 +
+          (i - (stat.medals.length - 1) / 2) * apart;
+      final alpha = recapSpan(s, 0, 0.25) * (1 - leave);
+      canvas.save();
+      canvas.translate(x, top);
+      canvas.rotate((i.isEven ? 1 : -1) * 0.9 * exp(-s * 2.2) * cos(s * 7));
+      stage.image(
+          canvas,
+          stage.art.items[RecapItem.medal]!,
+          const Rect.fromLTWH(-_medalWide / 2, 0, _medalWide, _medalTall),
+          alpha);
+      canvas.restore();
+      final label = _labels[i];
+      label.paint(canvas,
+          Offset(x - label.width / 2, top + _medalTall + 8), theme.ink, alpha);
+    }
   }
 
   void dispose() {
@@ -174,5 +228,8 @@ class RecapStatView {
       words?.dispose();
     }
     _number?.dispose();
+    for (final label in _labels) {
+      label.dispose();
+    }
   }
 }

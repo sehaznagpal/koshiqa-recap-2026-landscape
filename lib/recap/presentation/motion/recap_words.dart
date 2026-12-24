@@ -54,19 +54,58 @@ class RecapWords {
     final gap = space.width - dot.width;
     space.dispose();
     dot.dispose();
+    final images = [
+      for (final part in text.split(' '))
+        RecapTextImage(part, style, textScale: textScale),
+    ];
+    lineHeight = images.first.height;
+    var breaks = _breaks(images, gap, maxWidth);
+    if (centred && breaks.length > 1) {
+      // As narrow as the same number of lines allows, so they come out even.
+      var low = images.fold(0.0, (w, i) => i.width > w ? i.width : w);
+      var high = maxWidth;
+      while (high - low > 1) {
+        final middle = (low + high) / 2;
+        if (_breaks(images, gap, middle).length > breaks.length) {
+          low = middle;
+        } else {
+          high = middle;
+        }
+      }
+      breaks = _breaks(images, gap, high);
+      // Never one word alone on the last line.
+      final last = breaks.length - 1;
+      if (images.length - breaks[last] == 1 &&
+          breaks[last] - breaks[last - 1] > 1) {
+        breaks[last]--;
+      }
+    }
+    for (var line = 0; line < breaks.length; line++) {
+      final end =
+          line + 1 < breaks.length ? breaks[line + 1] : images.length;
+      var x = 0.0;
+      for (var i = breaks[line]; i < end; i++) {
+        final left = i == breaks[line] ? 0.0 : x + gap;
+        _words.add(_Word(images[i], line, left));
+        x = left + images[i].width;
+      }
+      _lines.add(x);
+    }
+  }
+
+  /// The first word of each line when wrapped to [maxWidth].
+  static List<int> _breaks(
+      List<RecapTextImage> images, double gap, double maxWidth) {
+    final starts = [0];
     var x = 0.0;
-    for (final part in text.split(' ')) {
-      final image = RecapTextImage(part, style, textScale: textScale);
-      if (x > 0 && x + gap + image.width > maxWidth) {
-        _lines.add(x);
+    for (var i = 0; i < images.length; i++) {
+      if (x > 0 && x + gap + images[i].width > maxWidth) {
+        starts.add(i);
         x = 0;
       }
-      final left = x == 0 ? 0.0 : x + gap;
-      _words.add(_Word(image, _lines.length, left));
-      x = left + image.width;
-      lineHeight = image.height;
+      x = (x == 0 ? 0.0 : x + gap) + images[i].width;
     }
-    _lines.add(x);
+    return starts;
   }
 
   final bool centred;

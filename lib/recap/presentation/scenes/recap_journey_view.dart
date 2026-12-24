@@ -49,9 +49,8 @@ class RecapJourneyView {
   static const double _w = RecapDimens.designWidth;
   static const double _home = _w / 2;
 
-  /// Where the calendar and the medals stand.
+  /// Where the calendar stands.
   static const double _monthsAt = 0.2;
-  static const double _medalsAt = 0.29;
   double _previous = 0;
   final Map<String, RecapTextImage> _labels = {};
   late final List<RecapItemCard> _cards = [
@@ -60,7 +59,6 @@ class RecapJourneyView {
 
   String get label => [
         ..._step.months,
-        ..._step.medals,
         for (final pickup in journey.pickups)
           if (pickup.start >= _step.start &&
               pickup.start < _step.start + _step.duration)
@@ -105,11 +103,14 @@ class RecapJourneyView {
     }
     stage.world.advance(dt,
         sky: season,
-        falling: falling,
+        // Nothing drifts down over Hyderabad.
+        falling: falling == RecapSeason.spring ? RecapSeason.openSky : falling,
         targetSpeed: !resting && _moving(at) ? RecapTimings.walkSpeed : 0,
-        ground: RecapLandSet.hyd,
+        ground: _set(season),
         blend: blend);
     stage.world.dawn = null;
+    // The next chapter carries on along this same road.
+    stage.world.scroll = journey.camera(at);
     if (time < _previous) _previous = time;
     for (final pickup in journey.pickups) {
       final now = at - pickup.start, before = now - (time - _previous);
@@ -122,7 +123,13 @@ class RecapJourneyView {
   }
 
   /// The camera stops once the screen is over.
-  double get _end => _step.duration + RecapTimings.textLeave;
+  double get _end => _step.duration + RecapTimings.textLeave + _step.tail;
+
+  static RecapLandSet _set(RecapSeason season) => switch (season) {
+        RecapSeason.monsoon => RecapLandSet.assam,
+        RecapSeason.autumn => RecapLandSet.mp,
+        _ => RecapLandSet.hyd,
+      };
 
   /// The pickup in hand, with the seconds since he noticed it.
   (int, double)? _finding(double at) {
@@ -188,12 +195,6 @@ class RecapJourneyView {
         (sliding + 1, (progress, true)),
       ],
     ];
-    RecapLandSet set(RecapSeason season) => switch (season) {
-          RecapSeason.monsoon => RecapLandSet.assam,
-          RecapSeason.autumn => RecapLandSet.mp,
-          _ => RecapLandSet.hyd,
-        };
-
     final soft = walker ? _blur(at) : 0.0;
     if (soft > 0.01) {
       canvas.saveLayer(
@@ -205,14 +206,14 @@ class RecapJourneyView {
     if (sky) _paintSky(canvas, height, theme, share, camera);
     for (final (i, slide) in lands) {
       final season = journey.lands[i].season;
-      stage.depth.back(canvas, view, height, camera, set(season), theme,
+      stage.depth.back(canvas, view, height, camera, _set(season), theme,
           mistOver: false, slide: slide);
     }
-    _scenery.far(canvas, view, feet, camera, share);
     _scenery.middle(canvas, view, feet, camera, share);
+    _scenery.assam(canvas, feet, camera, share(RecapSeason.monsoon));
     for (final (i, slide) in lands) {
       final season = journey.lands[i].season;
-      stage.depth.mist(canvas, view, height, camera, set(season), theme,
+      stage.depth.mist(canvas, view, height, camera, _set(season), theme,
           slide: slide);
     }
     _scenery.river(canvas, view, height);
@@ -238,15 +239,17 @@ class RecapJourneyView {
     final drop = onBridge == 0
         ? 0.0
         : RecapScenery.drop(_onDeck(camera));
-    final hold = RecapHoldPoint(
-        _home + shift, RecapStage.headTop(height) + drop, feet + drop);
+    final aside = journey.aside(at);
+    final hold = RecapHoldPoint(_home + shift + aside,
+        RecapStage.headTop(height) + drop, feet + drop);
     // A skipping step or two of excitement over the water.
     final hop = onBridge > 0 && _moving(at) ? 4 * sin(at * 9).abs() : 0.0;
-    _paintTorty(canvas, height, at, hold, shift, drop - breath - hop, resting);
+    _paintTorty(
+        canvas, height, at, hold, shift + aside, shift, drop - breath - hop,
+        resting);
     _paintItems(canvas, at, camera, hold, screen, height);
     if (t < leaveAt + RecapTimings.textLeave) {
       _paintMonths(canvas, t, height, leaveAt, theme);
-      _paintMedals(canvas, t, height, leaveAt, theme);
     }
     words?.call();
     for (final (i, pickup) in journey.pickups.indexed) {
@@ -345,7 +348,7 @@ class RecapJourneyView {
     for (final land in journey.lands) {
       final stop = land.board;
       if (stop == null) continue;
-      final x = 8 + stop - camera;
+      final x = _w - 120 + stop - camera;
       if (x > _w || x < -120) continue;
       const width = 112.0, tall = 84.0;
       final top = feet - 120;
@@ -406,47 +409,6 @@ class RecapJourneyView {
     canvas.restore();
   }
 
-  /// Two large medals swinging in side by side, centred as a pair.
-  void _paintMedals(Canvas canvas, double t, double height, double leaveAt,
-      RecapTheme theme) {
-    final places = _step.medals;
-    if (places.isEmpty) return;
-    final leave = recapLeave(t - min(_step.rest, leaveAt));
-    if (leave >= 1) return;
-    final paint = Paint()..isAntiAlias = false;
-    final pivot = height * _medalsAt - 84;
-    for (var i = 0; i < places.length; i++) {
-      final s = t - _step.medalsAt - i * 0.35;
-      if (s < 0) continue;
-      final x = _w / 2 + (places.length == 1 ? 0 : (i == 0 ? -76.0 : 76.0));
-      final alpha = recapSpan(s, 0, 0.25) * (1 - leave);
-      void box(double dx, double dy, double w, double h, Color colour) =>
-          canvas.drawRect(Rect.fromLTWH(dx, dy, w, h),
-              paint..color = colour.withValues(alpha: alpha));
-      canvas.save();
-      canvas.translate(x, pivot);
-      canvas.rotate((i == 0 ? 1 : -1) * 0.9 * exp(-s * 2.2) * cos(s * 7));
-      // Ribbon.
-      for (var k = 0; k < 9; k++) {
-        box(-28.0 + k * 2.5, k * 8.0, 14, 8, RecapColors.kiteRed);
-        box(14.0 - k * 2.5, k * 8.0, 14, 8, RecapColors.kiteBlue);
-      }
-      // A round gold face, built in steps.
-      const rows = [20.0, 32.0, 40.0, 44.0, 44.0, 40.0, 32.0, 20.0];
-      for (var row = 0; row < rows.length; row++) {
-        box(-rows[row], 66.0 + row * 11, rows[row] * 2, 11,
-            RecapColors.plank);
-        box(-rows[row] + 7, 66.0 + row * 11, rows[row] * 2 - 14, 11,
-            RecapColors.kiteGold);
-      }
-      box(-12, 98, 24, 24, RecapColors.lanternCream);
-      canvas.restore();
-      final label = _label(places[i], 16, FontWeight.w700);
-      label.paint(canvas, Offset(x - label.width / 2, pivot + 164), theme.ink,
-          alpha);
-    }
-  }
-
   RecapPose _pose(double at, double shift) {
     RecapPose walking(double distance, double stride) => RecapPose
         .values[RecapPose.walk0.index + (distance.abs() ~/ stride) % 8];
@@ -458,7 +420,8 @@ class RecapJourneyView {
     }
     final gait = journey.gait(at);
     if (gait == RecapGait.walk) {
-      return walking(journey.camera(at), RecapDimens.stride);
+      return walking(
+          journey.camera(at) + journey.aside(at), RecapDimens.stride);
     }
     if (gait == RecapGait.run) {
       return walking(journey.camera(at), RecapDimens.sprintStride);
@@ -485,7 +448,7 @@ class RecapJourneyView {
   }
 
   void _paintTorty(Canvas canvas, double height, double at, RecapHoldPoint hold,
-      double shift, double drop, bool resting) {
+      double offset, double shift, double drop, bool resting) {
     final found = _finding(at);
     final bend =
         found == null ? 0.0 : journey.pickups[found.$1].bending(found.$2);
@@ -496,8 +459,8 @@ class RecapJourneyView {
       pose = RecapPose.happy;
     }
     final squash = resting ? 0.0 : _squash(at, shift);
-    // Shoulders up, a tilt of the head, and down again.
-    final shrug = act != null && act.shrug
+    // The head dips once and comes up.
+    final nod = act != null && act.nod
         ? sin(pi * recapSpan(at, act.from, act.to))
         : 0.0;
     // Thrilled enough to bounce.
@@ -505,30 +468,12 @@ class RecapJourneyView {
         pose == RecapPose.cheer ? 4 * sin(stage.world.clock * 7).abs() : 0.0;
     canvas.save();
     canvas.translate(hold.x, hold.feet);
-    canvas.rotate(0.22 * bend + 0.07 * shrug);
-    canvas.scale(1 + 0.06 * bend + 0.04 * squash + 0.05 * shrug,
-        1 - 0.2 * bend - 0.07 * squash - 0.08 * shrug);
+    canvas.rotate(0.22 * bend + 0.12 * nod);
+    canvas.scale(1 + 0.06 * bend + 0.04 * squash,
+        1 - 0.2 * bend - 0.07 * squash - 0.05 * nod);
     canvas.translate(-hold.x, -hold.feet);
-    stage.torty(canvas, height, pose, lift: -drop + thrilled, shift: shift);
+    stage.torty(canvas, height, pose, lift: -drop + thrilled, shift: offset);
     canvas.restore();
-    if (act != null && act.leaf) _paintLeaf(canvas, hold);
-  }
-
-  /// The leaf he holds over his head.
-  void _paintLeaf(Canvas canvas, RecapHoldPoint hold) {
-    final paint = Paint()..isAntiAlias = false;
-    void box(double x, double y, double w, double h, Color colour) =>
-        canvas.drawRect(
-            Rect.fromLTWH((hold.x + x).roundToDouble(),
-                (hold.head + y).roundToDouble(), w, h),
-            paint..color = colour);
-    box(34, 0, 4, 66, RecapColors.teaDark);
-    const half = [16.0, 32.0, 44.0, 48.0, 40.0];
-    for (var row = 0; row < half.length; row++) {
-      box(-half[row] + 4, -22.0 + row * 5, half[row] * 2, 5,
-          row < 2 ? RecapColors.teaLight : RecapColors.teaDark);
-    }
-    box(-40, -9, 80, 2, RecapColors.wetLip);
   }
 
   /// Items lie on the path well before he reaches them.

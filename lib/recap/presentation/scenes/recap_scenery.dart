@@ -12,16 +12,12 @@ import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 typedef _Prop = (String, Size, double, double);
 
 const double _home = RecapDimens.designWidth / 2;
-const double _mid = 0.6, _far = 0.2;
+const double _mid = 0.6;
 
 const Map<RecapSeason, List<_Prop>> _landmarks = {
-  // Hyderabad's landmarks are part of its depth layers.
+  // Hyderabad's and Assam's are part of their own scenes.
   RecapSeason.spring: [],
-  RecapSeason.monsoon: [
-    ('land_stilthouse', Size(170, 160), 0, 160),
-    ('land_teagarden', Size(288, 104), 420, 40),
-    ('land_stilthouse', Size(102, 96), 760, 220),
-  ],
+  RecapSeason.monsoon: [],
   RecapSeason.autumn: [
     ('land_fort', Size(300, 180), 0, 60),
     ('land_saltree', Size(112, 208), 0, 250),
@@ -83,39 +79,82 @@ class RecapScenery {
     }
   }
 
-  /// The far silhouettes.
-  void far(Canvas canvas, Rect view, double feet, double camera,
-      double Function(RecapSeason) share) {
-    final assam = share(RecapSeason.monsoon);
-    if (assam > 0) {
-      final first = journey.lands
-          .where((l) => l.season == RecapSeason.monsoon)
-          .firstOrNull;
-      if (first != null) {
-        _rhino(
-            canvas, 250 + (first.arrival - camera) * _far, feet - 112, assam);
-      }
+  /// Rang Ghar far back, a ferry out on the river and a rhino grazing by the
+  /// path, set out for the scene he stands in.
+  void assam(Canvas canvas, double feet, double camera, double alpha) {
+    if (alpha <= 0) return;
+    for (final land in journey.lands) {
+      if (land.season != RecapSeason.monsoon) continue;
+      final stop = land.board ?? land.arrival;
+      double at(double x, double speed) => x + (stop - camera) * speed;
+      _rangGhar(canvas, at(236, RecapDepthDimens.farSpeed), feet - 134, alpha);
+      _ferry(canvas, at(128, RecapDepthDimens.midSpeed) + sin(_clock * 0.4) * 8,
+          feet - 86 + (sin(_clock * 2) > 0 ? 2 : 0), alpha);
+      _rhino(canvas, at(146, RecapDepthDimens.propSpeed), feet - 62, alpha);
     }
   }
 
-  /// Small and far off, its head dipping to graze.
-  void _rhino(Canvas canvas, double x, double y, double alpha) {
-    final dip = sin(_clock * 1.6) > 0 ? 4.0 : 0.0;
+  /// The royal pavilion: two tiers of arches under a roof like an upturned
+  /// boat, only a silhouette in the mist.
+  void _rangGhar(
+      Canvas canvas, double x, double foot, double alpha) {
+    const shade = RecapColors.farShape;
     void part(double dx, double dy, double w, double h) =>
-        _box(canvas, x + dx, y + dy, w, h, RecapColors.rhino, alpha);
-    part(0, 0, 32, 16);
-    part(4, 16, 6, 8);
-    part(22, 16, 6, 8);
-    part(30, 4 + dip, 14, 10);
-    part(42, dip, 4, 6);
-    part(-4, 2, 4, 6);
+        _box(canvas, x + dx, foot + dy, w, h, shade, alpha);
+    part(0, -6, 72, 6);
+    for (var i = 0; i <= 6; i++) {
+      part(4.0 + i * 10, -18, 4, 12);
+    }
+    part(2, -22, 68, 4);
+    for (var i = 0; i <= 4; i++) {
+      part(14.0 + i * 10, -32, 4, 10);
+    }
+    // The roof, its two ends turned up.
+    part(10, -36, 52, 4);
+    part(6, -38, 8, 2);
+    part(58, -38, 8, 2);
+    part(18, -40, 36, 4);
+    part(26, -44, 20, 4);
+    part(34, -50, 4, 6);
+  }
+
+  void _ferry(Canvas canvas, double x, double y, double alpha) {
+    void part(double dx, double dy, double w, double h, Color colour) =>
+        _box(canvas, x + dx, y + dy, w, h, colour, alpha);
+    part(0, -4, 8, 4, RecapColors.plankLight);
+    part(72, -4, 8, 4, RecapColors.plankLight);
+    part(4, 0, 72, 6, RecapColors.plank);
+    part(10, 6, 60, 4, RecapColors.plankShade);
+    part(22, -18, 36, 4, RecapColors.bambooDark);
+    part(20, -14, 40, 2, RecapColors.bamboo);
+    part(24, -12, 4, 12, RecapColors.post);
+    part(52, -12, 4, 12, RecapColors.post);
+    part(62, -16, 4, 16, RecapColors.post);
+  }
+
+  /// One horned rhino in the grass, its head dipping to graze.
+  void _rhino(Canvas canvas, double x, double y, double alpha) {
+    final dip = sin(_clock * 1.4) > 0 ? 4.0 : 0.0;
+    void part(double dx, double dy, double w, double h,
+            [Color colour = RecapColors.rhino]) =>
+        _box(canvas, x + dx, y + dy, w, h, colour, alpha);
+    part(4, 0, 40, 24);
+    part(0, 4, 4, 16);
+    part(8, -4, 30, 4);
+    part(8, 24, 8, 8);
+    part(32, 24, 8, 8);
+    part(44, 6 + dip, 14, 18);
+    part(56, 14 + dip, 10, 12);
+    part(64, 8 + dip, 4, 8, RecapColors.lanternCream);
+    part(46, dip, 4, 6);
+    part(52, 10 + dip, 2, 2, RecapColors.tigerStripe);
   }
 
   /// The middle layer: each land's rolling ground and what stands on it.
   void middle(Canvas canvas, Rect view, double feet, double camera,
       double Function(RecapSeason) share) {
     final travel = camera * _mid;
-    final assam = share(RecapSeason.monsoon);
+    final wet = share(RecapSeason.monsoon);
     for (final land in journey.lands) {
       for (final (art, size, past, left) in _landmarks[land.season]!) {
         final x = left + (land.arrival + past - camera) * _mid;
@@ -131,37 +170,17 @@ class RecapScenery {
         stage.tinted(canvas, art, rect,
             Color.lerp(sky.sky[2], sky.ink, RecapDepthTints.mid + 0.08)!);
       }
-      if (land.season == RecapSeason.monsoon) {
-        final x = (land.arrival - camera) * _mid;
-        final ground = feet - RecapDimens.pathAboveFeet;
-        _tinted(canvas, land.season, () {
-          _stall(canvas, x + 44, ground);
-          _basket(canvas, x + 132, ground);
-          _basket(canvas, x + 330, ground);
-          _basket(canvas, x + 354, ground);
-        });
-      }
     }
-    if (assam > 0) {
+    if (wet > 0) {
       for (var i = 0; i < 3; i++) {
         _repeat(
             view,
             travel - _clock * (6 + i * 2) + i * 130,
             420,
             (x, _) => _box(canvas, x, feet - 120 + i * 30, 190, 8,
-                RecapColors.opaque, 0.18 * assam));
+                RecapColors.opaque, 0.18 * wet));
       }
     }
-  }
-
-  /// Draws an object as part of the background, most of the way to the sky.
-  void _tinted(Canvas canvas, RecapSeason season, VoidCallback draw) {
-    canvas.saveLayer(null, Paint());
-    draw();
-    canvas.drawColor(
-        season.theme.sky[2].withValues(alpha: 1 - RecapDepthTints.props),
-        BlendMode.srcATop);
-    canvas.restore();
   }
 
   /// A tiger's tail, flicking from behind the trunk.
@@ -174,38 +193,6 @@ class RecapScenery {
       final lift = i * i * 0.45 * (0.7 + 0.3 * flick);
       _box(canvas, x + i * 6 * out, y - lift, 8, 8,
           i % 3 == 2 ? RecapColors.tigerStripe : RecapColors.tiger, out);
-    }
-  }
-
-  /// A tea stall with a steaming kettle.
-  void _stall(Canvas canvas, double x, double ground) {
-    _box(canvas, x, ground - 44, 6, 44, RecapColors.post);
-    _box(canvas, x + 58, ground - 44, 6, 44, RecapColors.post);
-    for (var i = 0; i < 9; i++) {
-      _box(canvas, x - 4 + i * 8, ground - 56, 8, 12,
-          i.isEven ? RecapColors.kiteRed : RecapColors.lanternCream);
-    }
-    _box(canvas, x, ground - 24, 64, 24, RecapColors.plankShade);
-    _box(canvas, x - 4, ground - 28, 72, 6, RecapColors.plankLight);
-    _box(canvas, x + 20, ground - 40, 18, 12, RecapColors.kettle);
-    _box(canvas, x + 38, ground - 38, 8, 4, RecapColors.kettle);
-    _box(canvas, x + 24, ground - 44, 10, 4, RecapColors.kettle);
-    for (var i = 0; i < 4; i++) {
-      final rise = (_clock * 0.6 + i / 4) % 1;
-      _box(canvas, x + 44 + sin(rise * 6) * 4, ground - 42 - rise * 28, 4, 4,
-          RecapColors.opaque, 0.8 * (1 - rise));
-    }
-  }
-
-  /// A woven basket heaped with leaves.
-  void _basket(Canvas canvas, double x, double ground) {
-    _box(canvas, x + 4, ground - 28, 16, 8, RecapColors.teaLight);
-    _box(canvas, x, ground - 22, 24, 8, RecapColors.teaDark);
-    for (var row = 0; row < 4; row++) {
-      for (var i = row; i < 6 - (row ~/ 2); i++) {
-        _box(canvas, x + i * 4, ground - 16 + row * 4, 4, 4,
-            (i + row).isEven ? RecapColors.plankLight : RecapColors.plank);
-      }
     }
   }
 

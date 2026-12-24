@@ -24,8 +24,7 @@ class RecapStep {
       this.months = const [],
       this.monthsAt = 0,
       this.monthsUntil = 0,
-      this.medals = const [],
-      this.medalsAt = 0});
+      this.tail = 0});
 
   final int land;
 
@@ -42,9 +41,8 @@ class RecapStep {
   final List<String> months;
   final double monthsAt, monthsUntil;
 
-  /// The places whose medals swing in.
-  final List<String> medals;
-  final double medalsAt;
+  /// How long he walks on after it, into the next chapter.
+  final double tail;
 }
 
 /// One contest's stretch of the world.
@@ -95,8 +93,31 @@ class RecapJourney {
 
   static const double bridgeLength = 312, overlap = 40;
 
-  /// Before and after a bridge, on the same walk.
-  static const double _approach = 60;
+  /// The road before and after a bridge: enough that neither it nor the next
+  /// land shows while he stands.
+  static const double _approach = 230, _exit = 220;
+
+  /// How far left of the middle he stands to share a scene with a board.
+  static const double _left = -100;
+
+  /// (from, to, offset before, offset after) as he moves across the screen.
+  final List<(double, double, double, double)> _glides = [];
+
+  /// How far he is from the middle of the screen.
+  double aside(double time) {
+    var at = 0.0;
+    for (final (from, to, x0, x1) in _glides) {
+      if (time < from) break;
+      final p = Curves.easeInOut.transform(recapSpan(time, from, to));
+      at = x0 + (x1 - x0) * p;
+    }
+    return at;
+  }
+
+  void _glide(double from, double seconds, double to) {
+    final now = _glides.isEmpty ? 0.0 : _glides.last.$4;
+    if (now != to) _glides.add((from, from + seconds, now, to));
+  }
   static const double _walk = 50;
 
   double _time = 0, _x = 0;
@@ -154,9 +175,7 @@ class RecapJourney {
       List<RecapCue> cues = const [],
       List<String> months = const [],
       double monthsAt = 0,
-      double monthsUntil = 0,
-      List<String> medals = const [],
-      double medalsAt = 0}) {
+      double monthsUntil = 0}) {
     final duration = rest + after;
     _stand(start + duration + RecapTimings.textLeave);
     steps.add(RecapStep(
@@ -167,9 +186,7 @@ class RecapJourney {
         cues: cues,
         months: months,
         monthsAt: monthsAt,
-        monthsUntil: monthsUntil,
-        medals: medals,
-        medalsAt: medalsAt));
+        monthsUntil: monthsUntil));
   }
 
   static RecapCue _cue(RecapStat stat, double at, double until) =>
@@ -184,7 +201,8 @@ class RecapJourney {
       List<RecapCue> cues = const [],
       List<String> months = const [],
       double monthsAt = 0,
-      double monthsUntil = 0}) {
+      double monthsUntil = 0,
+      bool standing = false}) {
     final from = _time;
     final rest = from -
         start +
@@ -193,14 +211,20 @@ class RecapJourney {
         RecapTimings.settled;
     pickups.add(RecapPickup(card,
         start: from,
-        x: _x + RecapPickup.distance + RecapPickup.reach,
+        // Across a standing scene it lies between him and the board.
+        x: _x + (standing ? 7 : RecapPickup.distance + RecapPickup.reach),
         drop: start + rest,
         noticed: noticed,
         reacts: reacts,
         lifts: lifts));
     _stand(from + RecapPickup.walk);
-    _go(RecapPickup.arrive - RecapPickup.walk, RecapPickup.distance,
-        RecapGait.walk, Curves.easeInOut);
+    const walking = RecapPickup.arrive - RecapPickup.walk;
+    if (standing) {
+      _glide(_time, walking, 130 - 173);
+      _go(walking, 0, RecapGait.walk);
+    } else {
+      _go(walking, RecapPickup.distance, RecapGait.walk, Curves.easeInOut);
+    }
     _close(land, start, rest,
         after: RecapCard.fall,
         cues: cues,
@@ -246,30 +270,29 @@ class RecapJourney {
   }
 
   RecapCard _rocket(RecapDataEntity data) => RecapCard.rocket(
-      lead: RecapStrings.firstContest,
+      lead: RecapStrings.hitOn,
       tail: RecapStrings.firstTry(data.firstContestLength),
       count: data.firstContestDays,
       total: data.firstContestLength);
 
-  /// The first land: the question, the shrug of an answer, then the rocket.
+  /// The first land: what he joined, a nod, then the rocket.
   void _open(RecapDataEntity data, RecapContestEntity contest) {
     _go(1.6, _walk * 1.6, RecapGait.walk, Curves.easeInOut);
-    const asked = 1.4, answered = 3.0, cleared = 4.6;
+    const nod = 2.4, cleared = 4.8;
     final cue = _cue(
-        RecapStat(RecapStrings.firstEver(_month(contest.month)),
-            big: RecapStrings.daysAsk(contest.days),
-            bigLater: RecapStrings.sureWhyNot,
+        RecapStat(RecapStrings.joinedIn(_month(contest.month)),
+            big: RecapStrings.firstContest,
+            closing: RecapStrings.noPressure(contest.days),
             leadAt: 0.3,
-            numberAt: asked,
-            swapAt: answered),
+            numberAt: 0.9,
+            closingAt: 1.9),
         0,
         cleared);
     if (!contest.joined) {
       _close(0, 0, cleared + RecapTimings.settled, cues: [cue]);
       return;
     }
-    acts.add(const RecapAct(answered, answered + 0.9, RecapPose.proud,
-        shrug: true));
+    acts.add(const RecapAct(nod, nod + 0.7, RecapPose.proud, nod: true));
     _stand(cleared + 0.3);
     _find(0, 0, _rocket(data),
         noticed: RecapPose.starstruck,
@@ -287,38 +310,48 @@ class RecapJourney {
     bridges.add(bridge);
     leaving.to = bridge + overlap;
     land.from = bridge + bridgeLength - overlap;
-    halfway.add(_time + RecapTimings.bridgeCross / 2);
-    _go(RecapTimings.bridgeCross, _approach * 2 + bridgeLength, RecapGait.walk);
-    // A few more steps, to stand beside the board.
-    _go(0.9, _walk * 0.7, RecapGait.walk, Curves.easeOut);
+    const across = _approach + bridgeLength + _exit;
+    halfway.add(_time +
+        RecapTimings.bridgeCross *
+            (_approach + bridgeLength / 2) /
+            across);
+    // Back to the middle as he sets off.
+    _glide(_time, 1.5, 0);
+    _go(RecapTimings.bridgeCross, across, RecapGait.walk);
     land.board = _x;
     final there = _time - start;
+    // And to the left of the board as he arrives.
+    _glide(_time - 1.2, 1.2, _left);
     final month = land.contest.month;
     final months = [
       for (var back = 2; back >= 0; back--) _month((month - back - 1) % 12 + 1),
     ];
 
     if (!land.contest.joined) {
-      final ready = there + 0.4;
-      final not = ready + _wordsIn(RecapStrings.chaiReady) + 0.6;
-      final rest =
-          not + _wordsIn(RecapStrings.youWerent) + RecapTimings.settled;
-      final look = start + not;
-      // Still under his leaf, with one small sad look to us.
+      final ready = there + 0.3;
+      const closing = 1.8;
+      final rest = ready +
+          closing +
+          _wordsIn(RecapStrings.blameRain) +
+          RecapTimings.settled;
+      final look = start + ready + 0.7;
+      // One small sad look to us.
       acts
-        ..add(RecapAct(_time, look, RecapPose.side, leaf: true))
-        ..add(RecapAct(look, look + 1.4, RecapPose.worried, leaf: true))
-        ..add(RecapAct(look + 1.4, start + rest + RecapTimings.textLeave,
-            RecapPose.side,
-            leaf: true));
+        ..add(RecapAct(_time, look, RecapPose.side))
+        ..add(RecapAct(look, look + 1.6, RecapPose.worried))
+        ..add(RecapAct(
+            look + 1.6, start + rest + RecapTimings.textLeave, RecapPose.side));
       _close(to, start, rest,
           months: months,
           monthsAt: 0.3,
           monthsUntil: there,
           cues: [
             _cue(
-                RecapStat(RecapStrings.chaiReady,
-                    big: RecapStrings.youWerent, numberAt: not - ready),
+                RecapStat(RecapStrings.began(_month(month), land.contest.name),
+                    big: RecapStrings.without,
+                    closing: RecapStrings.blameRain,
+                    numberAt: 0.7,
+                    closingAt: closing),
                 ready,
                 rest),
           ]);
@@ -327,12 +360,16 @@ class RecapJourney {
 
     if (first || missed) {
       _stand(_time + 1.6);
+      final before = lands[to - 1].contest;
       _find(
           to,
           start,
           first
               ? _rocket(data)
-              : RecapCard.yoyo(hero: RecapStrings.cameBack, places: [
+              : RecapCard.yoyo(
+                  lead: RecapStrings.missed(before.name),
+                  hero: RecapStrings.cameBack,
+                  places: [
                   for (final l in lands.sublist(max(0, to - 2), to + 1))
                     l.contest.name,
                 ]),
@@ -341,7 +378,8 @@ class RecapJourney {
           lifts: first ? RecapPose.cheer : RecapPose.laugh,
           months: months,
           monthsAt: 0.3,
-          monthsUntil: there);
+          monthsUntil: there,
+          standing: true);
       return;
     }
 
@@ -383,28 +421,50 @@ class RecapJourney {
           reacts: RecapPose.proud,
           lifts: RecapPose.proud);
     }
+    _leave();
+  }
+
+  /// He walks on, along the same road, into the next chapter.
+  void _leave() {
+    const on = 1.4;
+    final last = steps.removeLast();
+    _go(on, _walk * on, RecapGait.walk);
+    steps.add(RecapStep(
+        land: last.land,
+        start: last.start,
+        rest: last.rest,
+        duration: last.duration,
+        cues: last.cues,
+        months: last.months,
+        monthsAt: last.monthsAt,
+        monthsUntil: last.monthsUntil,
+        tail: on));
   }
 
   void _medals(RecapDataEntity data, int land) {
     final start = _time;
+    _glide(start, RecapTimings.moveBetween, 0);
     _go(RecapTimings.moveBetween, _walk * RecapTimings.moveBetween,
         RecapGait.walk, Curves.easeInOut);
-    const at = 1.2, closing = 2.8;
+    const hung = 1.4, closing = 2.8;
     final rest =
         closing + _wordsIn(RecapStrings.medalsAfter) + RecapTimings.settled;
     final places = [
       for (final l in lands)
         if (l.contest.joined) l.contest.name,
-    ].take(2).toList();
+    ].take(min(2, data.medals)).toList();
     acts.add(RecapAct(
-        start + at, start + rest + RecapTimings.textLeave, RecapPose.proud));
-    _close(land, start, rest, medals: places, medalsAt: at, cues: [
+        start + hung, start + rest + RecapTimings.textLeave, RecapPose.proud));
+    _close(land, start, rest, cues: [
       _cue(
-          const RecapStat(RecapStrings.tookHome,
+          RecapStat(RecapStrings.cameHome,
+              big: RecapStrings.medals(data.medals),
               closing: RecapStrings.medalsAfter,
-              leadAt: RecapTimings.textStart,
-              closingAt: closing,
-              slot: 194),
+              leadAt: 0.4,
+              numberAt: 0.9,
+              medals: places,
+              medalsAt: hung,
+              closingAt: closing),
           0,
           rest),
     ]);

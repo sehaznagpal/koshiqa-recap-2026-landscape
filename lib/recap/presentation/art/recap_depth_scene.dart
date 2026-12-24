@@ -31,6 +31,7 @@ class RecapDepthScene {
     RecapLandSet.open,
     RecapLandSet.hyd,
     RecapLandSet.hood,
+    RecapLandSet.assam,
     RecapLandSet.snow,
     RecapLandSet.bloom,
   };

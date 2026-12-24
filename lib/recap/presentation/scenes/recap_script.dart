@@ -52,7 +52,6 @@ class RecapStat {
       this.afterAt = 0,
       this.count = false,
       this.lifts = false,
-      this.centre = 0.24,
       this.big,
       this.bigLater,
       this.laterLead,
@@ -60,7 +59,8 @@ class RecapStat {
       this.suffix = '',
       this.from,
       this.swapAt,
-      this.slot = 94});
+      this.medals = const [],
+      this.medalsAt = 0});
   final String lead;
   final String? number, closing, after;
   final double leadAt, numberAt, closingAt, afterAt;
@@ -68,8 +68,9 @@ class RecapStat {
   /// The number counts up; the block rises as it leaves.
   final bool count, lifts;
 
-  /// Where the number's middle sits, as a share of the screen's height.
-  final double centre;
+  /// Places whose medals hang between the hero and the closing line.
+  final List<String> medals;
+  final double medalsAt;
 
   /// A statement set where the number would be.
   final String? big;
@@ -80,8 +81,6 @@ class RecapStat {
   final int? from;
   final String suffix;
 
-  /// The room left between the lines when there is no number.
-  final double slot;
 
   String get label => [
         lead,
@@ -908,6 +907,7 @@ List<RecapScreenSpec> _pattern(RecapDataEntity data, NumberFormat number) {
     // 11. Evenings
     RecapScreenSpec(
       chapter: 2,
+      walkIn: false,
       duration: eveningEnd,
       seasons: const [(0, RecapSeason.golden)],
       speeds: [(0, walk), (evening[1].at - RecapTimings.quiet, 0)],
@@ -971,9 +971,10 @@ List<RecapScreenSpec> _contests(RecapJourney journey) {
           RecapStop(journey.steps[i].rest, journey.steps[i].rest),
         ],
         leg: (journey, i),
-        tail: 0,
-        // He is already there: he lands into this walk.
+        tail: journey.steps[i].tail,
+        // He is already there, and walks on into what follows.
         walkIn: false,
+        walkOff: false,
       ),
   ];
 }

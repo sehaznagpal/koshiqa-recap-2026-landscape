@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show VoidCallback;
+
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
@@ -33,7 +35,8 @@ const Map<RecapSeason, _Season> _seasons = {
     ('monsoon_cloud2', Size(99, 39), 220, 70),
   ], RecapTimings.rainFall),
   RecapSeason.autumn: _Season('autumn', [
-    ('autumn_cloud', Size(44, 16), 270, 66),
+    ('autumn_cloud', Size(44, 16), 20, 8),
+    ('autumn_cloud', Size(44, 16), 240, 28),
   ], RecapTimings.leafFall),
   RecapSeason.winter: _Season('winter', [], RecapTimings.snowFall),
   RecapSeason.blossom: _Season('spring', [
@@ -84,7 +87,10 @@ class RecapStage {
   /// [landDrop] sinks the land out of view. Without [ground] only the sky is
   /// drawn, and without [decor] a spring sky has only its colours.
   void paint(Canvas canvas, double height,
-      {double landDrop = 0, bool ground = true, bool decor = true}) {
+      {double landDrop = 0,
+      bool ground = true,
+      bool decor = true,
+      VoidCallback? behind}) {
     final theme = world.theme;
     _sky.shader = ui.Gradient.linear(
         Offset.zero, Offset(0, height), theme.sky, RecapColors.skyStops);
@@ -143,12 +149,12 @@ class RecapStage {
     _nightSky(canvas);
     _sunrise(canvas, feetY);
 
-    if (ground) land(canvas, height, landDrop: landDrop);
+    if (ground) land(canvas, height, landDrop: landDrop, behind: behind);
   }
 
   /// The layers of the land underfoot, crossfading as one gives way.
   void land(Canvas canvas, double height,
-      {double landDrop = 0, double extra = 0}) {
+      {double landDrop = 0, double extra = 0, VoidCallback? behind}) {
     final view = Rect.fromLTWH(0, 0, _w + extra, height);
     final scroll = world.scroll;
     final theme = world.theme;
@@ -172,7 +178,13 @@ class RecapStage {
           },
           alpha: alpha,
           mist: world.share(RecapSeason.winter),
-          windows: land == RecapLandSet.hood ? world.windows : 0);
+          windows: land == RecapLandSet.hood ? world.windows : 0,
+          mistOver: behind == null || land != world.land);
+      // Landmarks stand behind the mist.
+      if (behind != null && land == world.land) {
+        behind();
+        depth.mist(canvas, view, height, scroll, land, theme, alpha: alpha);
+      }
       depth.floor(canvas, view, height, scroll, land, alpha: alpha);
       canvas.restore();
     }

@@ -18,9 +18,11 @@ import 'package:koshiqa/recap/presentation/scenes/recap_crowd_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_ending_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_view.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_scenery.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_stat_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_trophy.dart';
@@ -34,7 +36,13 @@ class RecapScriptScene extends RecapScene {
       required this.carried,
       required this.segment,
       required this.segments,
-      });
+      this.behind});
+
+  /// The walk whose road this screen carries on along.
+  final RecapJourney? behind;
+
+  late final RecapScenery? _road =
+      behind == null ? null : RecapScenery(behind!, stage);
 
   final RecapScreenSpec spec;
   final RecapStage stage;
@@ -176,7 +184,9 @@ class RecapScriptScene extends RecapScene {
     stage.world.advance(
       dt,
       sky: onward ?? RecapScreenSpec.at(spec.seasons, time),
-      falling: onward ?? RecapScreenSpec.at(spec.seasons, time + lead),
+      falling: onward != null
+          ? RecapSeason.openSky
+          : RecapScreenSpec.at(spec.seasons, time + lead),
       // The world waits while he walks out of it.
       // At rest he stands; a tap sets him off at once.
       targetSpeed: running
@@ -283,7 +293,16 @@ class RecapScriptScene extends RecapScene {
 
     final climb = _climb;
     if (climb == null) {
-      stage.paint(canvas, height);
+      final road = _road;
+      stage.paint(canvas, height,
+          behind: road == null
+              ? null
+              : () => road.middle(
+                  canvas,
+                  Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
+                  RecapStage.feet(height),
+                  stage.world.scroll,
+                  (_) => 0));
       stage.weather(canvas, height);
     } else {
       climb.paintWorld(canvas, t, height);
@@ -302,11 +321,16 @@ class RecapScriptScene extends RecapScene {
     }
     final shift = _shift(t, leaveAt);
     if (climb == null) {
+      // He drifts from the middle back to his usual place as he walks on.
+      final glide = behind != null && segment == 0
+          ? RecapTrophy.centred *
+              (1 - Curves.easeInOut.transform(recapSpan(t, 0, 2.5)))
+          : 0.0;
       stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
           lift: shift != 0
               ? 0
               : _bob(t) + (item?.dip(t) ?? 0) + (frame.resting ? _breath : 0),
-          shift: shift);
+          shift: shift + glide);
     } else {
       canvas.save();
       canvas.translate(0, frame.resting ? -_breath : 0);
@@ -533,7 +557,8 @@ class RecapScriptScene extends RecapScene {
   static const Map<int, RecapLandSet> _lands = {
     0: RecapLandSet.open,
     1: RecapLandSet.hyd,
-    2: RecapLandSet.pattern,
+    // Your pattern carries on along the last contest road.
+    2: RecapLandSet.mp,
     3: RecapLandSet.open,
     4: RecapLandSet.hood,
     5: RecapLandSet.hill,

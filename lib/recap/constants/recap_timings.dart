@@ -143,7 +143,7 @@ abstract final class RecapTimings {
   static const double takeItem = 1.2;
   static const double celebrate = 1.8;
 
-  static const double bridgeCross = 4;
+  static const double bridgeCross = 5.2;
 
   /// When a beat's words start, and between one line and the next.
   static const double textStart = 0.4;

@@ -242,6 +242,7 @@ abstract final class RecapColors {
   static const Color teaLight = Color(0xFF4FA845);
   static const Color teaDark = Color(0xFF2F7D46);
   static const Color rhino = Color(0xFF55667A);
+  static const Color farShape = Color(0xFF4F7F86);
   static const Color sandstoneFar = Color(0xFFD9A071);
   static const Color sandstone = Color(0xFFC07E4C);
   static const Color tiger = Color(0xFFE8791E);

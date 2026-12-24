@@ -16,6 +16,10 @@ abstract final class RecapSceneRegistry {
     final script = recapScript(story.data);
     final scenes = <RecapScriptScene>[];
     var carried = 0;
+    final walk = [
+      for (final spec in script)
+        if (spec.leg case (final journey, _)) journey,
+    ].firstOrNull;
     final fromIndex = startChapter == script.last.chapter + 1;
     for (var i = 0; i < script.length; i++) {
       final spec = script[i];
@@ -27,7 +31,8 @@ abstract final class RecapSceneRegistry {
           fromIndex: fromIndex,
           carried: carried,
           segment: all.indexOf(i),
-          segments: all.length));
+          segments: all.length,
+          behind: spec.chapter == 2 ? walk : null));
       if (spec.moment != null || spec.trophy != null) carried++;
     }
     return scenes;

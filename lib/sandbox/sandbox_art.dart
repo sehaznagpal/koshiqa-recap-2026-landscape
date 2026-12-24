@@ -68,6 +68,8 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
     for (final spec in specs)
       for (final (_, season) in spec.seasons) _prefix(season),
     if (specs.any((spec) => spec.climb != null)) 'golden',
+    // Your pattern begins on the last contest road.
+    if (number == 3) 'autumn',
   };
   // The share card draws every item.
   final album = specs.any((spec) => spec.ending != null);
@@ -75,6 +77,7 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
     for (final spec in specs)
       if (spec.moment case final RecapMoment moment) moment.item,
     if (specs.any((spec) => spec.trophy != null)) RecapItem.trophy,
+    if (specs.any((spec) => spec.leg != null)) RecapItem.medal,
     for (final spec in specs)
       if (spec.leg case (final journey, _))
         for (final pickup in journey.pickups) pickup.item,
@@ -100,7 +103,8 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
   Future<void> item(RecapItem item) async =>
       items[item] = await recapImage(RecapAssets.item(item.name));
 
-  final walking = specs.any((spec) => spec.leg != null || spec.handoff != null);
+  final walking = number == 3 ||
+      specs.any((spec) => spec.leg != null || spec.handoff != null);
   bool now(String name) =>
       name.startsWith('depth_') ||
       _shared.contains(name) ||

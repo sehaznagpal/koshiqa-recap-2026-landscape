@@ -34,7 +34,7 @@ enum RecapPose {
 }
 
 /// Things Torty finds and keeps in his shell.
-enum RecapItem { trophy, star, boomerang, crown, bolt, flame, bandage, clock, bingo, gloves, whistle, backpack, torch, seed, rocket, yoyo, queencrown }
+enum RecapItem { trophy, star, boomerang, crown, bolt, flame, bandage, clock, bingo, gloves, whistle, backpack, torch, seed, rocket, yoyo, queencrown, medal }
 
 Future<ui.Image> recapImage(String asset) async {
   final data = await rootBundle.load(asset);
@@ -83,6 +83,7 @@ class RecapArt {
     'depth_snow_haze',
     'depth_snow_mid',
     'depth_snow_path',
+    'depth_assam_backprops',
     'depth_assam_far',
     'depth_assam_front',
     'depth_assam_haze',

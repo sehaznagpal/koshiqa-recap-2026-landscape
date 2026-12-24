@@ -12,8 +12,10 @@ abstract final class RecapInk {
   /// The stat's top and closing lines, and the cards' hero digits and lines.
   static (double, double) top = (0.2, 0.76);
   static (double, double) closing = (0.21, 0.75);
-  static (double, double) hero = (0.14, 0.82);
-  static (double, double) card = (0.2, 0.76);
+  static (double, double) statement = (0.18, 0.78);
+
+  /// Space Grotesk's capital and digit height, as a share of its size.
+  static double capShare = 0.7;
 
   /// The lowest letter of the line above the title.
   static double presentsFoot = 0.98;
@@ -38,8 +40,9 @@ abstract final class RecapInk {
     digit = await rows('0', RecapTextStyles.statNumber);
     top = await rows('H', RecapTextStyles.statTop);
     closing = await rows('H', RecapTextStyles.statClosing);
-    hero = await rows('0', RecapTextStyles.card(64, FontWeight.w700));
-    card = await rows('H', RecapTextStyles.card(17, FontWeight.w500));
+    statement = await rows('H', RecapTextStyles.statement);
+    final bold = await rows('H', RecapTextStyles.card(64, FontWeight.w700));
+    capShare = (bold.$2 - bold.$1) * 1.05;
     presentsFoot = (await rows('q', RecapTextStyles.presents)).$2;
 
     // Set as the counter sets it: digits in equal columns.
