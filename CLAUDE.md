@@ -29,5 +29,8 @@ Apply these to every chapter. They live in the shared widgets:
 
 - Same width and same top position on every card; height fits the content.
   28px inner padding, no empty areas.
+- Every item gets its own treatment and animation. A box is optional. When
+  there is one, it uses the pixel outline (`recapFrame`): stepped corners, a
+  light inner border and a dark outer line, around the card's own fill.
 - Order: item art breaking out of the top edge, centred; top line; hero; closing
   line; then any graphic, 28px below the text, as support.

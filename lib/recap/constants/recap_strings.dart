@@ -64,22 +64,13 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String rankMark = '#';
   static const String pleaseWave = 'Please wave, your majesty.';
 
-  static const String evenings = 'EVENINGS';
-  static const String yourTime = 'were your time.';
-  static const String afternoons =
-      "Afternoons? We don't talk about afternoons.";
   static const String bolt = 'LIGHTNING BOLT';
-  static String boltStat(String steps, int days) =>
-      '$steps+ steps in one hour, on $days\u00A0days';
   static const String boltMessage = "Blink and we'd have missed you!";
   static const String flame = 'THE FLAME';
-  static String flameStat(int days) => '10K every day for $days\u00A0days';
   static String flameMessage(String from, String to) =>
       '${from.replaceAll(' ', '\u00A0')} to ${to.replaceAll(' ', '\u00A0')}. '
       'You were on fire!';
   static const String bandage = 'THE BANDAGE';
-  static String bandageStat(int broken, int back) =>
-      '$broken broken streaks, $back comebacks';
   static const String bandageMessage =
       'You patched it up every single time. Keep going!';
 
@@ -159,4 +150,19 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String errorGeneric = 'Something went wrong. Please try again.';
   static const String retry = 'Retry';
 
+
+  // Your pattern.
+  static const String movedMost = 'You moved most around';
+  static String hour(int h) =>
+      '${h % 12 == 0 ? 12 : h % 12} ${h < 12 ? 'AM' : 'PM'}';
+  static const String afternoons =
+      "Afternoons? We don't talk about afternoons.";
+  static String inAnHour(String steps) =>
+      '$steps+ steps in a single hour, on';
+  static const String blink = "days. Blink and we'd have missed you.";
+  static const String tenKEveryDay = 'You hit 10K every day for';
+  static String fromTo(String from, String to) => 'days. $from to $to.';
+  static String streakBroke(int n) => 'Your streak broke $n times.';
+  static String patched(int n) => 'You patched it $n times.';
+  static const String goodAsNew = 'Good as new.';
 }

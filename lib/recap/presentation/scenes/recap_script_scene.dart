@@ -21,6 +21,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_item_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey_view.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_pattern_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scenery.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
@@ -80,6 +81,7 @@ class RecapScriptScene extends RecapScene {
     (final journey, final step) => RecapJourneyView(journey, step, stage),
     null => null,
   };
+  RecapPatternView? _pattern;
   List<RecapStatView> _stats = const [];
   late final RecapItemCard? _card =
       spec.trophy == null ? null : RecapItemCard(spec.trophy!.card, stage);
@@ -130,6 +132,7 @@ class RecapScriptScene extends RecapScene {
   @override
   String get semanticsLabel => [
         if (_journey case final journey?) journey.label,
+        if (_pattern case final pattern?) pattern.label,
         for (final cue in spec.cues) ...[
           if (cue.beat.talk case final talk?) talk,
           if (cue.beat.stat case final stat?) stat.label,
@@ -169,6 +172,12 @@ class RecapScriptScene extends RecapScene {
         : RecapTimings.weatherLead;
     if (_journey case final journey?) {
       journey.advance(time, dt, keys, resting: resting, blend: spec.blend);
+      _previous = time;
+      return;
+    }
+    if (spec.pattern != null) {
+      _prepare(_textScale == 0 ? 1 : _textScale);
+      _pattern!.advance(time, leaveAt, dt, keys);
       _previous = time;
       return;
     }
@@ -254,6 +263,9 @@ class RecapScriptScene extends RecapScene {
       for (final cue in spec.cues)
         if (cue.beat.talk != null) RecapDialog(cue, stage, textScale),
     ];
+    if (spec.pattern case final beat?) {
+      _pattern = RecapPatternView(beat, data, stage, textScale);
+    }
     if (spec.moment case final moment?) {
       _item = RecapItemView(moment, stage, textScale, climb: _climb);
     }
@@ -288,6 +300,21 @@ class RecapScriptScene extends RecapScene {
               stat.paint(canvas, t, height, leaveAt);
             }
           });
+      return;
+    }
+
+    if (_pattern case final pattern?) {
+      final road = _road;
+      pattern.paint(canvas, t, height, leaveAt,
+          breath: frame.resting ? _breath : 0,
+          behind: road == null
+              ? null
+              : () => road.middle(
+                  canvas,
+                  Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
+                  RecapStage.feet(height),
+                  stage.world.scroll,
+                  (_) => 0));
       return;
     }
 
@@ -629,6 +656,8 @@ class RecapScriptScene extends RecapScene {
     }
     _stats = const [];
     _onward?.dispose();
+    _pattern?.dispose();
+    _pattern = null;
     _card?.dispose();
     _item?.dispose();
     _journey?.dispose();

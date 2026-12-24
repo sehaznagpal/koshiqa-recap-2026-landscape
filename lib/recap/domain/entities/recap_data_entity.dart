@@ -61,6 +61,7 @@ class RecapDataEntity {
     this.contestHitRate = 0,
     this.otherHitRate = 0,
     this.stateRank = 0,
+    this.peakHour = 18,
     this.bigHourSteps = 0,
     this.bigHourDays = 0,
     this.tenKRunDays = 0,
@@ -88,6 +89,9 @@ class RecapDataEntity {
 
   final int sunMornings, bingoCards, matchesWon, matchesPlayed, tortyHours;
   final bool triedEverything;
+
+  /// The hour of the day they move most, 0 to 23.
+  final int peakHour;
 
   /// Days with at least [bigHourSteps] in one hour.
   final int bigHourSteps, bigHourDays;

@@ -2,6 +2,7 @@ import 'package:koshiqa/recap/domain/entities/recap_sticker_type.dart';
 import 'package:koshiqa/recap/domain/entities/recap_story_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_pattern_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script_scene.dart';
 
@@ -34,6 +35,11 @@ abstract final class RecapSceneRegistry {
           segments: all.length,
           behind: spec.chapter == 2 ? walk : null));
       if (spec.moment != null || spec.trophy != null) carried++;
+      carried += switch (spec.pattern) {
+        RecapBeatOfDay.bolt => 1,
+        RecapBeatOfDay.shoe => 2,
+        _ => 0,
+      };
     }
     return scenes;
   }

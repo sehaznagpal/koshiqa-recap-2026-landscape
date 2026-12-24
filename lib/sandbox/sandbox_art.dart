@@ -69,11 +69,13 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
       for (final (_, season) in spec.seasons) _prefix(season),
     if (specs.any((spec) => spec.climb != null)) 'golden',
     // Your pattern begins on the last contest road.
-    if (number == 3) 'autumn',
+    if (number == 3) ...['autumn', 'golden'],
   };
   // The share card draws every item.
   final album = specs.any((spec) => spec.ending != null);
+  final pattern = specs.any((spec) => spec.pattern != null);
   final found = {
+    if (pattern) ...[RecapItem.bolt, RecapItem.shoe, RecapItem.bandage],
     for (final spec in specs)
       if (spec.moment case final RecapMoment moment) moment.item,
     if (specs.any((spec) => spec.trophy != null)) RecapItem.trophy,

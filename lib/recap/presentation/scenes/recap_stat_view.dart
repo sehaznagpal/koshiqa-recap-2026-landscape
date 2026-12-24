@@ -99,7 +99,7 @@ class RecapStatView {
         left: centre,
         top: top,
         at: at,
-        color: theme.ink,
+        color: stat.ink ?? theme.ink,
         opacity: 1 - leave);
 
     /// The first words give way to the later ones at the swap.
@@ -114,7 +114,7 @@ class RecapStatView {
             left: centre,
             top: top,
             at: at,
-            color: theme.ink,
+            color: stat.ink ?? theme.ink,
             opacity: fading * (1 - leave));
       }
     }
@@ -170,9 +170,10 @@ class RecapStatView {
             lip: theme.lip,
             label: theme.label,
             dialog: theme.dialog,
-            header: theme.ink,
-            headerDepth: theme.lip,
-            headerShine: theme.ink,
+            header: stat.hero ?? theme.ink,
+            headerDepth:
+                stat.hero == null ? theme.lip : const Color(0xFF7A4D0C),
+            headerShine: stat.hero ?? theme.ink,
           ),
           value: value,
           opacity: enter * (1 - leave));

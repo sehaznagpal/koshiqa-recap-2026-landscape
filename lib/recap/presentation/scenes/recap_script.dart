@@ -7,6 +7,7 @@ import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_pattern_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_trophy.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
@@ -60,13 +61,18 @@ class RecapStat {
       this.from,
       this.swapAt,
       this.medals = const [],
-      this.medalsAt = 0});
+      this.medalsAt = 0,
+      this.ink,
+      this.hero});
   final String lead;
   final String? number, closing, after;
   final double leadAt, numberAt, closingAt, afterAt;
 
   /// The number counts up; the block rises as it leaves.
   final bool count, lifts;
+
+  /// Set where the sky behind is not the world's.
+  final Color? ink, hero;
 
   /// Places whose medals hang between the hero and the closing line.
   final List<String> medals;
@@ -283,7 +289,11 @@ class RecapScreenSpec {
     this.trophy,
     this.lying,
     this.handoff,
+    this.pattern,
   });
+
+  /// Which of Your pattern's screens this is.
+  final RecapBeatOfDay? pattern;
 
   /// Set where the beats are timed by hand, at their own pace.
   final List<RecapStop>? stops;
@@ -387,7 +397,7 @@ List<RecapScreenSpec> recapScript(RecapDataEntity data) {
   return [
     ..._totals(data, journey.lands.isEmpty ? null : (journey, 0)),
     ..._contests(journey),
-    ..._pattern(data, NumberFormat.decimalPattern('en_IN')),
+    ..._pattern(data),
     ..._sideStuff(data),
     ..._community(data),
     ..._koshiqa(data, NumberFormat.decimalPattern('en_IN')),
@@ -864,6 +874,8 @@ List<RecapScreenSpec> _sideStuff(RecapDataEntity data) {
     RecapScreenSpec(
       chapter: chapter,
       duration: ride + 5.3,
+      // He is already walking on out of Your pattern.
+      walkIn: false,
       seasons: [(0, RecapSeason.golden), (ride + 2.2, RecapSeason.lilac)],
       cues: asked,
       climb: RecapClimb(RecapClimbPart.rise,
@@ -889,72 +901,20 @@ List<RecapScreenSpec> _sideStuff(RecapDataEntity data) {
 }
 
 /// Chapter 3, all in Golden hour, a little deeper each screen.
-List<RecapScreenSpec> _pattern(RecapDataEntity data, NumberFormat number) {
-  const walk = RecapTimings.walkSpeed;
-  String day(DateTime? date) =>
-      date == null ? '' : DateFormat('d MMMM').format(date);
-
-  // The header arrives as the sun touches the land.
-  final (evening, eveningEnd) = recapSequence(const [
-    RecapBeat.text([
-      RecapLine(RecapStrings.evenings, RecapLineKind.header),
-      RecapLine(RecapStrings.yourTime, RecapLineKind.small),
-    ]),
-    RecapBeat.talk(RecapStrings.afternoons),
-  ], from: RecapTimings.sunset);
-
+/// Chapter 3: a tap for the evening, one for the bolt, and one for the shoe
+/// running into the bandage.
+List<RecapScreenSpec> _pattern(RecapDataEntity data) {
   return [
-    // 11. Evenings
-    RecapScreenSpec(
-      chapter: 2,
-      walkIn: false,
-      duration: eveningEnd,
-      seasons: const [(0, RecapSeason.golden)],
-      speeds: [(0, walk), (evening[1].at - RecapTimings.quiet, 0)],
-      poses: const [(0, RecapPose.thinking)],
-      cues: evening,
-    ),
-    // 12. The lightning bolt
-    _find(
-      RecapMoment(RecapItem.bolt, RecapArrival.bolt,
-          notice: 2,
-          startle: 0.7,
-          name: RecapStrings.bolt,
-          stat: RecapStrings.boltStat(
-              number.format(data.bigHourSteps), data.bigHourDays),
-          message: RecapStrings.boltMessage,
-          color: RecapColors.boltGold,
-          depth: RecapColors.boltDeep),
-      chapter: 2,
-      seasons: const [(0, RecapSeason.amber)],
-    ),
-    // 13. The flame: three hops, then it lets him.
-    _find(
-      RecapMoment(RecapItem.flame, RecapArrival.flame,
-          notice: 7.6,
-          name: RecapStrings.flame,
-          stat: RecapStrings.flameStat(data.tenKRunDays),
-          message: RecapStrings.flameMessage(
-              day(data.tenKRunFrom), day(data.tenKRunTo)),
-          color: RecapColors.flameOrange,
-          depth: RecapColors.flameDeep),
-      chapter: 2,
-      seasons: const [(0, RecapSeason.rose)],
-    ),
-    // 14. The bandage: a stumble, then it floats to him.
-    _find(
-      RecapMoment(RecapItem.bandage, RecapArrival.bandage,
-          notice: 1.6,
-          startle: 1.8,
-          curious: 0,
-          name: RecapStrings.bandage,
-          stat: RecapStrings.bandageStat(data.brokenStreaks, data.comebacks),
-          message: RecapStrings.bandageMessage,
-          color: RecapColors.bandageTan,
-          depth: RecapColors.bandageDeep),
-      chapter: 2,
-      seasons: const [(0, RecapSeason.plum)],
-    ),
+    for (final beat in RecapBeatOfDay.values)
+      RecapScreenSpec(
+        chapter: 2,
+        duration: beat.rest,
+        stops: [RecapStop(beat.rest, beat.rest)],
+        tail: beat.tail,
+        pattern: beat,
+        walkIn: false,
+        walkOff: false,
+      ),
   ];
 }
 

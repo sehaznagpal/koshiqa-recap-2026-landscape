@@ -27,14 +27,22 @@ enum RecapPose {
   walk7('walk7'),
   suspicious('suspicious'),
   starstruck('starstruck'),
-  proud('proud');
+  proud('proud'),
+  yawn('yawn'),
+  curious('curious'),
+  zapped('zapped'),
+  dizzy('dizzy'),
+  sniff('sniff'),
+  scrunch('scrunch'),
+  teary('teary'),
+  hug('hug');
 
   const RecapPose(this.file);
   final String file;
 }
 
 /// Things Torty finds and keeps in his shell.
-enum RecapItem { trophy, star, boomerang, crown, bolt, flame, bandage, clock, bingo, gloves, whistle, backpack, torch, seed, rocket, yoyo, queencrown, medal }
+enum RecapItem { trophy, star, boomerang, crown, bolt, flame, bandage, clock, bingo, gloves, whistle, backpack, torch, seed, rocket, yoyo, queencrown, medal, shoe }
 
 Future<ui.Image> recapImage(String asset) async {
   final data = await rootBundle.load(asset);

@@ -11,8 +11,9 @@ import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_ink.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_balance.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_box.dart';
 
-enum RecapCardKind { rocket, yoyo, crown, trophy }
+enum RecapCardKind { shoe, rocket, yoyo, crown, trophy }
 
 /// What one picked-up item's card says.
 class RecapCard {
@@ -24,6 +25,13 @@ class RecapCard {
       : kind = RecapCardKind.rocket,
         hero = '',
         after = '',
+        places = const [];
+  const RecapCard.shoe(
+      {required this.lead, required this.total, required this.tail})
+      : kind = RecapCardKind.shoe,
+        hero = '',
+        after = '',
+        count = 0,
         places = const [];
   const RecapCard.yoyo(
       {required this.lead, required this.hero, required this.places})
@@ -59,11 +67,13 @@ class RecapCard {
         RecapCardKind.yoyo => RecapItem.yoyo,
         RecapCardKind.crown => RecapItem.queencrown,
         RecapCardKind.trophy => RecapItem.trophy,
+        RecapCardKind.shoe => RecapItem.shoe,
       };
 
   String get label => [
         lead,
         if (count > 0) '$count',
+        if (kind == RecapCardKind.shoe) '$total',
         hero,
         ...places,
         tail,
@@ -76,6 +86,7 @@ class RecapCard {
         RecapCardKind.yoyo => 3.4,
         RecapCardKind.crown => 3.4,
         RecapCardKind.trophy => 3.7,
+        RecapCardKind.shoe => RecapItemCard.shoeSettles,
       };
 
   /// How long the item takes to drop into his shell after the tap.
@@ -86,6 +97,7 @@ typedef _Look = (Color, Color);
 
 const Map<RecapCardKind, _Look> _looks = {
   RecapCardKind.rocket: (Color(0xFF14214F), Color(0xFFFFFFFF)),
+  RecapCardKind.shoe: (Color(0xFFF7923A), Color(0xFF2B1205)),
   RecapCardKind.yoyo: (Color(0xFF1668E3), Color(0xFFFFFFFF)),
   RecapCardKind.crown: (Color(0xFFF7C63F), Color(0xFF2B1A05)),
   RecapCardKind.trophy: (Color(0xFF4E2A8C), Color(0xFFFFFFFF)),
@@ -162,7 +174,50 @@ class RecapItemCard {
         RecapCardKind.yoyo => _yoyo(canvas, s),
         RecapCardKind.crown => _crown(canvas, s),
         RecapCardKind.trophy => _trophy(canvas, s),
+        RecapCardKind.shoe => _shoe(canvas, s),
       };
+
+  /// Seconds until everything on the shoe's card is in.
+  static const double shoeSettles = 3.7;
+
+  /// A square a day, a shoe print stamped on each as the number counts.
+  double _shoe(Canvas? canvas, double s) {
+    var y = _lead(canvas, s);
+    final count = recapSpan(s, 1, 3);
+    final days = (card.total * count).round();
+    y = _say(canvas, '$days', y, s - 0.8, size: 64, weight: FontWeight.w700);
+    y = _say(canvas, card.tail, y + _gap, s - 3.1);
+    const columns = 13, cell = _inner / columns;
+    final rows = (card.total / columns).ceil();
+    final top = y + _below;
+    final height = top + rows * cell + _pad;
+    if (canvas == null) return height;
+    final seen = recapSpan(s, 0.7, 1);
+    const ink = Color(0xFF2B1205);
+    for (var i = 0; i < card.total; i++) {
+      final at = Offset(_pad + (i % columns) * cell + cell / 2,
+          top + (i ~/ columns) * cell + cell / 2);
+      final stamped = i < days;
+      canvas.drawRect(
+          Rect.fromCenter(center: at, width: cell - 3, height: cell - 3),
+          Paint()
+            ..color = (stamped ? const Color(0xFFFFF4DF) : ink)
+                .withValues(alpha: (stamped ? 1 : 0.18) * seen));
+      if (!stamped) continue;
+      // A sole and a heel.
+      final paint = Paint()..color = ink.withValues(alpha: seen);
+      canvas.save();
+      canvas.translate(at.dx, at.dy);
+      canvas.rotate(i.isEven ? 0.35 : -0.35);
+      canvas.drawOval(
+          const Rect.fromLTWH(-3.5, -6, 7, 8), paint);
+      canvas.drawOval(
+          const Rect.fromLTWH(-2.5, 3, 5, 4), paint);
+      canvas.restore();
+    }
+    _item(canvas, const Offset(_mid, 0), _art);
+    return height;
+  }
 
   /// [s] is the time since the card began to rise out of [from], [fallen] the
   /// time since the tap, and [shell] where the item goes.
@@ -188,10 +243,8 @@ class RecapItemCard {
     canvas.translate(middle.dx, middle.dy);
     canvas.scale(scale);
     canvas.translate(-width / 2, -tall / 2);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            Offset.zero & Size(width, tall), const Radius.circular(24)),
-        Paint()..color = _looks[card.kind]!.$1.withValues(alpha: 1 - away));
+    recapFrame(canvas, Size(width, tall),
+        fill: _looks[card.kind]!.$1, alpha: 1 - away);
     if (away == 0) _content(canvas, s);
     canvas.restore();
     // The item itself is what goes into the shell.
@@ -326,8 +379,7 @@ class RecapItemCard {
     final rays = recapSpan(s, 2, 2.6);
     if (canvas != null && rays > 0) {
       canvas.save();
-      canvas.clipRRect(RRect.fromRectAndRadius(
-          Offset.zero & Size(width, height), const Radius.circular(24)));
+      canvas.clipRect(Rect.fromLTWH(9, 9, width - 18, height - 18));
       const reach = 180.0;
       final paint = Paint()
         ..shader = ui.Gradient.radial(crown, reach, [

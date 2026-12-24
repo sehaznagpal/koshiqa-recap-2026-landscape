@@ -51,7 +51,7 @@ class RecapEndingView {
     const _Tile(RecapItem.trophy, RecapColors.openSky, 0.926, 0.499, 0.499),
     const _Tile(RecapItem.queencrown, RecapColors.midnight, 0.963, 0.5, 0.491),
     const _Tile(RecapItem.gloves, RecapColors.spring, 0.963, 0.499, 0.481),
-    const _Tile(RecapItem.flame, RecapColors.winter, 0.944, 0.499, 0.49),
+    const _Tile(RecapItem.shoe, RecapColors.winter, 0.944, 0.499, 0.49),
     const _Tile(null, null),
     const _Tile(RecapItem.yoyo, RecapColors.lilac, 0.981, 0.491, 0.491),
     const _Tile(RecapItem.clock, RecapColors.monsoon, 0.963, 0.499, 0.499),

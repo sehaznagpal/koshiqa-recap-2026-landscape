@@ -90,6 +90,7 @@ class RecapStage {
       {double landDrop = 0,
       bool ground = true,
       bool decor = true,
+      double? sunk,
       VoidCallback? behind}) {
     final theme = world.theme;
     _sky.shader = ui.Gradient.linear(
@@ -135,14 +136,17 @@ class RecapStage {
       if (season.isGolden) golden += world.share(season);
     }
     if (golden > 0 && world.dawn == null) {
-      vector(canvas, 'golden_cloud', const Rect.fromLTWH(30, 62, 96, 21),
-          golden);
+      // No cloud where a screen's words go.
+      if (sunk == null) {
+        vector(canvas, 'golden_cloud', const Rect.fromLTWH(30, 62, 96, 21),
+            golden);
+      }
       final low = feetY - 20 - RecapDimens.sun.height * 0.7;
-      final sunk = Curves.easeInOut.transform(world.sink);
+      final down = sunk ?? Curves.easeInOut.transform(world.sink);
       vector(
           canvas,
           'golden_sun',
-          Offset(262, 54 + (low - 54) * sunk) & RecapDimens.sun,
+          Offset(262, 54 + (low - 54) * down) & RecapDimens.sun,
           golden);
     }
 

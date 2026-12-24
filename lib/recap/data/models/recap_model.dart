@@ -42,6 +42,7 @@ class RecapModel {
         contestHitRate: _int(data['contestHitRate']),
         otherHitRate: _int(data['otherHitRate']),
         stateRank: _int(data['stateRank']),
+        peakHour: data['peakHour'] is num ? _int(data['peakHour']) : 18,
         bigHourSteps: _int(data['bigHourSteps']),
         bigHourDays: _int(data['bigHourDays']),
         tenKRunDays: _int(data['tenKRunDays']),
