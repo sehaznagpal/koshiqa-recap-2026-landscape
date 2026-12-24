@@ -100,6 +100,25 @@ class RecapStat {
       ].whereType<String>().join(' ');
 }
 
+/// When each word of [talk] is said, from when he starts.
+List<double> recapTalkTimes(String talk) {
+  final words = talk.split(' ');
+  final times = [0.0];
+  for (var i = 1; i < words.length; i++) {
+    final paused = RegExp(r'[.?,]$').hasMatch(words[i - 1]);
+    times.add(times.last +
+        RecapTimings.talkWord +
+        (paused ? RecapTimings.talkPause : 0));
+  }
+  return times;
+}
+
+/// From the box opening to its last word being in.
+double recapTalkLength(String talk) =>
+    RecapTimings.dialogOpen +
+    recapTalkTimes(talk).last +
+    RecapTimings.wordFade;
+
 /// One idea: a block of text, a stat, or Torty talking.
 class RecapBeat {
   const RecapBeat.text(this.lines)
@@ -122,7 +141,7 @@ class RecapBeat {
 
   /// Seconds until everything is in.
   double get enter {
-    if (talk != null) return RecapTimings.dialogOpen + RecapTimings.wordEnter;
+    if (talk case final said?) return recapTalkLength(said);
     var longest = 0.0;
     for (var i = 0; i < lines.length; i++) {
       final end = i * RecapTimings.lineStagger + lines[i].enter;
@@ -423,10 +442,7 @@ List<RecapScreenSpec> _totals(
   final dated = [(0.0, season)];
 
   final hello = RecapStrings.hello(data.userName);
-  final helloOut = RecapTimings.dialogOpen +
-      RecapTimings.wordEnter +
-      (_words(hello) - 1) * RecapTimings.typeWord +
-      RecapTimings.greetingHold;
+  final helloOut = recapTalkLength(hello) + RecapTimings.greetingHold;
   final titleAt = helloOut + RecapTimings.textLeave;
   final titleRest = titleAt +
       3 * RecapTimings.lineStagger +
@@ -445,8 +461,7 @@ List<RecapScreenSpec> _totals(
   final drop = RecapTrophy.opens + card.settles + RecapTimings.settled;
   final talkAt = drop + RecapCard.fall + 0.1;
   final talkRest = talkAt +
-      RecapTimings.dialogOpen +
-      RecapTimings.wordEnter +
+      recapTalkLength(RecapStrings.intoShell) +
       RecapTimings.settled;
 
   return [

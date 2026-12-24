@@ -59,9 +59,11 @@ class RecapSideView {
       : items = recapSideItems(data) {
     if (step == 0) {
       _dialog = RecapDialog(
-          const RecapCue(RecapBeat.talk(RecapStrings.hiddenGems), 0.5, 4.4),
+          RecapCue(const RecapBeat.talk(RecapStrings.hiddenGems), _saidAt,
+              _saidUntil),
           stage,
-          textScale);
+          textScale,
+          waits: false);
     }
     if (step < items.length) {
       _card = RecapItemCard(_cardFor(items[step], data), stage,
@@ -86,8 +88,18 @@ class RecapSideView {
 
   // Screen times.
 
+  static const double _saidAt = 0.5;
+  static final double _saidUntil = _saidAt +
+      recapTalkLength(RecapStrings.hiddenGems) +
+      RecapTimings.greetingHold;
+
+  /// He stands at the tunnel until the words have been held and gone.
+  static const double _arrives = 4;
+  static final double _pause = max(0, _saidUntil + 0.2 - _arrives);
+  static double _way(double t) => t - (t - _arrives).clamp(0.0, _pause);
+
   /// The way in, before the first jump.
-  static const double _intro = 15.2;
+  static final double _intro = 15.2 + _pause;
   static const double _look = 0.9;
   static const double _react = 4;
   static const double _drop = 0.6;
@@ -154,7 +166,8 @@ class RecapSideView {
   double _covered = 0;
 
   /// Ground covered on foot.
-  double _walked(double t) {
+  double _walked(double time) {
+    final t = step == 0 ? _way(time) : time;
     if (step == 0) {
       return 300 * _ease(t, 0, 4) +
           150 * recapSpan(t, 5.6, 8.8) +
@@ -166,7 +179,7 @@ class RecapSideView {
 
   void advance(double time, double leaveAt, double dt, RecapKeys keys) {
     final down = step == items.length;
-    final season = step == 0 && time < 9
+    final season = step == 0 && _way(time) < 9
         ? RecapSeason.golden
         : down
             ? RecapSeason.blossom
@@ -195,8 +208,9 @@ class RecapSideView {
     canvas.clipRect(Rect.fromLTWH(0, 0, RecapDimens.designWidth, height));
     if (step >= items.length) {
       _wayDown(canvas, t, height, breath);
-    } else if (step == 0 && t < 9.4) {
-      _wayIn(canvas, t, height, breath, behind);
+    } else if (step == 0 && _way(t) < 9.4) {
+      _wayIn(canvas, _way(t), height, breath, behind,
+          waiting: t > _arrives && t < _arrives + _pause);
     } else {
       _clouds(canvas, t, height, leaveAt, breath);
     }
@@ -276,7 +290,8 @@ class RecapSideView {
   // The way in.
 
   void _wayIn(Canvas canvas, double t, double height, double breath,
-      VoidCallback? behind) {
+      VoidCallback? behind,
+      {required bool waiting}) {
     const x = RecapDimens.tortyX;
     final feet = RecapStage.feet(height);
     if (t < 5.6) {
@@ -290,7 +305,7 @@ class RecapSideView {
           canvas,
           height,
           Offset(x, feet - 6 * into),
-          t < 4 ? _walk() : (peek > 0.2 ? RecapPose.curious : _walk()),
+          waiting ? _stand() : (peek > 0.2 ? RecapPose.curious : _walk()),
           lean: 0.18 * peek,
           size: 1 - 0.25 * into,
           shadow: true);
@@ -372,8 +387,9 @@ class RecapSideView {
     var level = step + recapSpan(t, from + 0.3, land);
     var camera = step + _ease(t, from + 0.4, land + 0.5);
     var riding = false;
+    final u = _way(t);
     if (step == 0 && t < _intro) {
-      final up = _ease(t, 12, 15);
+      final up = _ease(u, 12, 15);
       level = camera = _ground * (1 - up);
       riding = true;
     }
@@ -438,10 +454,10 @@ class RecapSideView {
       final at = screen(k.toDouble());
       if (at.dy < -80 || at.dy > height + 80) continue;
       var drift = 0.0;
-      if (k == 0 && step == 0 && t < 12) {
+      if (k == 0 && step == 0 && u < 12) {
         // It drifts down to him.
-        if (t < 10) continue;
-        drift = -260 * (1 - _ease(t, 10, 11.4));
+        if (u < 10) continue;
+        drift = -260 * (1 - _ease(u, 10, 11.4));
       }
       final sink = dip(k);
       _cloud(canvas, at.dx + 26, at.dy + drift + sink,
@@ -462,12 +478,12 @@ class RecapSideView {
 
     if (riding) {
       // Out of the tunnel, a few steps, then up onto the cloud.
-      final on = recapSpan(t, 11.4, 12);
+      final on = recapSpan(u, 11.4, 12);
       _torty(
           canvas,
           height,
           Offset(x, screen(level).dy - 14 * sin(pi * on) - breath),
-          t < 10.2 ? _walk() : (t < 12 ? RecapPose.starstruck : RecapPose.happy),
+          u < 10.2 ? _walk() : (u < 12 ? RecapPose.starstruck : RecapPose.happy),
           shadow: true);
       return;
     }

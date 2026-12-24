@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
@@ -12,41 +13,67 @@ import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_box.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 
-/// Torty's box, built as in Figma and coloured by the scene.
+/// Torty's box, built as in Figma and coloured by the scene. It types what he
+/// says word by word and grows upwards a line at a time, its foot and tail
+/// staying over his head. Everything in it is laid out from the box's own
+/// corner.
 class RecapDialog {
-  RecapDialog(this.cue, this.stage, double textScale)
+  RecapDialog(this.cue, this.stage, double textScale, {this.waits = true})
       : _words = RecapWords(cue.beat.talk!, RecapTextStyles.dialog,
-            maxWidth: 246, textScale: textScale, centred: false),
+            maxWidth: RecapDimens.dialogWidth - _pad * 2,
+            textScale: textScale,
+            centred: false),
+        _times = recapTalkTimes(cue.beat.talk!),
         _tag = RecapTextImage(RecapStrings.speaker, RecapTextStyles.tag);
 
   final RecapCue cue;
   final RecapStage stage;
+
+  /// Whether a tap is needed to move on, and so whether the arrow shows.
+  final bool waits;
+
   final RecapWords _words;
+  final List<double> _times;
   final RecapTextImage _tag;
 
-  void paint(Canvas canvas, double time, double height, double leaveAt,
-) {
+  static const double _pad = 16;
+
+  /// Opening, closing and growing by a line.
+  static const double _quick = 0.15;
+
+  /// Where the tail points from, inside the box.
+  static const double _tailX = 49;
+
+  void paint(Canvas canvas, double time, double height, double leaveAt) {
     if (time < cue.at || cue.at >= leaveAt) return;
-    final open = recapEnter(time, cue.at, RecapTimings.dialogOpen);
-    final leave = recapLeave(time - min(cue.until, leaveAt));
-    final alpha = open * (1 - leave);
-    if (alpha <= 0) return;
+    final open =
+        Curves.easeOutCubic.transform(recapSpan(time, cue.at, cue.at + _quick));
+    final since = time - min(cue.until, leaveAt);
+    final shown =
+        open * (1 - Curves.easeIn.transform(recapSpan(since, 0, _quick)));
+    if (shown <= 0) return;
     final theme = stage.world.theme;
-    final box = Size(RecapDimens.dialogWidth, 24 + _words.height + 20);
-    final left = RecapDimens.dialogLeft - leave * RecapTimings.textDrift;
-    final top = RecapStage.headTop(height) -
-        RecapDimens.dialogGap -
-        box.height +
-        (1 - open) * 8;
+
+    final said = time - cue.at - RecapTimings.dialogOpen;
+    // One line, and one more as each new line begins.
+    var lines = 1.0;
+    for (var line = 1; line < _words.lines; line++) {
+      final from = _times[_words.firstOf(line)];
+      lines += Curves.easeInOut.transform(recapSpan(said, from, from + _quick));
+    }
+    final box = Size(
+        RecapDimens.dialogWidth, _pad * 2 + lines * _words.lineHeight);
+    // The foot stays put.
+    final foot = RecapStage.headTop(height) - RecapDimens.dialogGap;
 
     canvas.save();
-    canvas.translate(left + 60, top + box.height);
-    canvas.scale(0.96 + 0.04 * open);
-    canvas.translate(-(left + 60), -(top + box.height));
-    canvas.translate(left, top);
+    canvas.translate(RecapDimens.dialogLeft, foot - box.height);
+    canvas.translate(_tailX, box.height + 12);
+    canvas.scale(0.85 + 0.15 * shown);
+    canvas.translate(-_tailX, -(box.height + 12));
 
     recapBox(canvas, box,
-        lip: theme.lip, border: theme.ink, fill: theme.dialog, alpha: alpha);
+        lip: theme.lip, border: theme.ink, fill: theme.dialog, alpha: shown);
 
     void part(String name, Rect to, Color colour) {
       final image = stage.art.vector[name]!;
@@ -56,7 +83,7 @@ class RecapDialog {
         to,
         Paint()
           ..filterQuality = FilterQuality.none
-          ..color = RecapColors.opaque.withValues(alpha: alpha)
+          ..color = RecapColors.opaque.withValues(alpha: shown)
           ..colorFilter = ColorFilter.mode(colour, BlendMode.srcIn),
       );
     }
@@ -65,22 +92,22 @@ class RecapDialog {
     part('tail_lip', Rect.fromLTWH(39, bottom + 3, 21, 12), theme.lip);
     part('tail_border', Rect.fromLTWH(39, bottom - 6, 21, 15), theme.ink);
     part('tail_panel', Rect.fromLTWH(42, bottom - 6, 15, 12), theme.dialog);
-    if (stage.world.clock % 0.9 < 0.6) {
-      part('next_arrow', Rect.fromLTWH(box.width - 30, bottom - 21, 15, 9),
+
+    canvas.save();
+    canvas.clipRect(Offset.zero & box);
+    _words.paintTyped(canvas, said, _times,
+        left: _pad, top: _pad, color: theme.ink, opacity: shown);
+    canvas.restore();
+
+    final typed = said >= _times.last + RecapTimings.wordFade;
+    if (waits && typed && stage.world.clock % 0.9 < 0.6) {
+      part('next_arrow', Rect.fromLTWH(box.width - 30, bottom - 16, 15, 9),
           theme.ink);
     }
-    _words.paint(canvas, time,
-        left: 18,
-        top: 24,
-        at: cue.at + RecapTimings.dialogOpen,
-        color: theme.ink,
-        opacity: alpha,
-        whole: !cue.beat.typed,
-        stagger: RecapTimings.typeWord);
 
-    final tag = Paint()..color = theme.ink.withValues(alpha: alpha);
-    canvas.drawRect(Rect.fromLTWH(15, -12, _tag.width + 18, 27), tag);
-    _tag.paint(canvas, const Offset(24, -12), theme.dialog, alpha);
+    canvas.drawRect(Rect.fromLTWH(15, -12, _tag.width + 18, 27),
+        Paint()..color = theme.ink.withValues(alpha: shown));
+    _tag.paint(canvas, const Offset(24, -12), theme.dialog, shown);
     canvas.restore();
   }
 

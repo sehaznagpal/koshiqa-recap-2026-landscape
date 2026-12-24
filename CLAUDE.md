@@ -25,6 +25,21 @@ Apply these to every chapter. They live in the shared widgets:
 - One story = one tap. Related lines play by themselves.
 - Picked-up items get the item card. Normal stats never do.
 
+### Torty's dialog
+
+One shared widget, `recap_dialog.dart`. Never draw his words any other way.
+
+- Fixed width, 16px padding; text, tag, arrow and tail are laid out from the
+  box, never from the screen.
+- Types word by word: 180ms a word, a 350ms pause after `.` `?` or `,`, each
+  word a quick fade with no bounce. Line breaks come from the full sentence.
+- Starts one line tall and grows upwards a line at a time (150ms). The bottom
+  edge and tail stay just above his head; the TORTY tag rides the top edge.
+- Opens and closes with a small quick scale from the tail.
+- He keeps his expression: no mouth movement or new poses.
+- The arrow, and the console arrow keys, only after the last word, and the
+  arrow only when a tap is needed. Otherwise hold the finished text 2.5s.
+
 ### Item card
 
 - Same width and same top position on every card; height fits the content.

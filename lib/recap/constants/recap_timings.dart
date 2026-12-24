@@ -14,6 +14,9 @@ abstract final class RecapTimings {
   static const double textLeave = 0.25;
   static const double textDrift = 40;
   static const double dialogOpen = 0.2;
+
+  /// Torty's talk: a word at a time, a breath after punctuation.
+  static const double talkWord = 0.18, talkPause = 0.35, wordFade = 0.08;
   static const double slideIn = 1;
 
   /// Between one line of a block and the next.
@@ -23,7 +26,6 @@ abstract final class RecapTimings {
   /// The opening chapter.
   static const double statCount = 1.2;
   static const double liftAway = 0.4;
-  static const double typeWord = 0.11;
   static const double greetingHold = 2.5;
   static const double stepsHold = 1.5;
 

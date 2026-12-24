@@ -114,6 +114,13 @@ class RecapScriptScene extends RecapScene {
     ];
   }
 
+  /// Whether the story stops for a tap while [cue] is up.
+  bool _waits(RecapCue cue) => _stops.any((stop) =>
+      !stop.own &&
+      stop.resume != null &&
+      stop.rest > cue.at &&
+      stop.rest <= cue.until + 0.001);
+
   @override
   late final RecapTimeline timeline = RecapTimeline(
         intro: spec.duration,
@@ -263,7 +270,8 @@ class RecapScriptScene extends RecapScene {
     ];
     _dialogs = [
       for (final cue in spec.cues)
-        if (cue.beat.talk != null) RecapDialog(cue, stage, textScale),
+        if (cue.beat.talk != null)
+          RecapDialog(cue, stage, textScale, waits: _waits(cue)),
     ];
     if (spec.side case final step?) {
       _side = RecapSideView(step, data, stage, textScale);
