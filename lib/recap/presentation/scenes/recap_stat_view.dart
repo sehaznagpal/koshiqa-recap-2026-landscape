@@ -22,10 +22,12 @@ class RecapStatView {
         text, style,
         maxWidth: RecapType.wide, textScale: textScale, maxLines: lines);
     RecapWords? sub(String? text) =>
-        text == null ? null : words(text, type.sub, 2);
+        text == null
+            ? null
+            : words(type.upper ? text.toUpperCase() : text, type.sub, 2);
     RecapWords? body(String? text) =>
         text == null ? null : words(text, type.body, 3);
-    _lead = words(stat.lead, type.sub, 2);
+    _lead = sub(stat.lead)!;
     _laterLead = sub(stat.laterLead);
     final hero = stat.number ?? stat.big;
     if (hero != null) {
@@ -81,8 +83,25 @@ class RecapStatView {
 
     void line(RecapWords? words, double at, double top, [double alpha = 1]) {
       if (words == null || t < at) return;
+      final opacity = alpha * (1 - leave);
+      if (type.move == RecapMove.letters) {
+        // The Subheading fades in; the Body also rises 12.
+        final body = words != _lead && words != _laterLead;
+        final p = recapSpan(t - at, 0, 0.6);
+        words.paint(canvas, t - at,
+            left: RecapDimens.designWidth / 2,
+            top: top +
+                (body && !RecapType.calm
+                    ? (1 - Curves.easeOutExpo.transform(p)) * 12
+                    : 0),
+            at: 0,
+            color: colour,
+            opacity: opacity,
+            whole: true);
+        return;
+      }
       recapReveal(canvas, words, t - at,
-          top: top, colour: colour, opacity: alpha * (1 - leave));
+          top: top, colour: colour, opacity: opacity);
     }
 
     /// The first words give way to the later ones at the swap.

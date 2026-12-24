@@ -9,12 +9,16 @@ enum RecapMove { odometer, weigh, letters, float, grow, glow }
 
 class _Face {
   const _Face(this.family, this.size, this.spacing, this.line,
-      {this.weight = 400, this.axes = const []});
+      {this.weight = 400,
+      this.axes = const [],
+      this.italic = false,
+      this.upper = false});
   final String family;
 
   /// Size at a 358 wide screen, letter spacing and line height in percent.
   final double size, spacing, line, weight;
   final List<FontVariation> axes;
+  final bool italic, upper;
 }
 
 /// The only type on the recap: six chapters, three roles each. Story text is
@@ -43,6 +47,7 @@ class RecapType {
 
   static TextStyle _style(_Face face, double size, double weight) => TextStyle(
         fontFamily: face.family,
+        fontStyle: face.italic ? FontStyle.italic : FontStyle.normal,
         fontSize: size,
         height: face.line / 100,
         letterSpacing: size * face.spacing / 100,
@@ -53,6 +58,16 @@ class RecapType {
       );
 
   TextStyle get sub => _style(_sub, _sub.size * unit, _sub.weight);
+  /// The pixel % beside a chapter 2 number.
+  TextStyle get percent => _style(
+      const _Face('RType_GeistPixel', 40, 0, 100,
+          axes: [FontVariation('ELSH', 20)]),
+      40 * unit,
+      400);
+
+  /// Whether the Subheading is set in capitals.
+  bool get upper => _sub.upper;
+
   TextStyle get body => _style(_body, _body.size * unit, _body.weight);
   double get subSize => _sub.size * unit;
   double get bodySize => _body.size * unit;
@@ -93,17 +108,17 @@ class RecapType {
         _maroon,
         _maroon,
         8,
-        _Face('RType_Gambetta', 30, -2, 110),
-        _Face('RType_Gambetta', 72, -3, 100, weight: 500),
-        _Face('RType_Instrument', 16, -1, 140, weight: 500)),
+        _Face('RType_Newsreader', 30, -3, 106, weight: 300, italic: true),
+        _Face('RType_Newsreader', 72, -5, 100, weight: 500),
+        _Face('RType_Geist', 16, -1, 140)),
     RecapType._(
         RecapMove.letters,
         light,
         _navy,
-        6,
-        _Face('RType_Host', 20, -1, 120),
-        _Face('RType_Flecha', 72, -3, 100),
-        _Face('RType_Host', 17, -1, 140)),
+        10,
+        _Face('RType_DMMono', 13, 4, 130, upper: true),
+        _Face('RType_Funnel', 64, -6, 100, weight: 600),
+        _Face('RType_Funnel', 17, -1, 140)),
     RecapType._(
         RecapMove.float,
         _navy,

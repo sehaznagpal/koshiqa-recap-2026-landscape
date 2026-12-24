@@ -39,27 +39,28 @@ flutter:
     - family: RType_GeistPixel
       fonts:
         - asset: assets/fonts/type/GeistPixel.ttf
-    - family: RType_Gambetta
-      fonts:
-        - asset: assets/fonts/type/Gambetta.ttf
-    - family: RType_Flecha
-      fonts:
-        - asset: assets/fonts/type/FlechaM.otf
     - family: RType_Gilroy
       fonts:
         - asset: assets/fonts/type/GilroyLight.otf
     - family: RType_Newsreader
       fonts:
         - asset: assets/fonts/type/Newsreader.ttf
+        - asset: assets/fonts/type/NewsreaderMedium.ttf
+          weight: 500
+        - asset: assets/fonts/type/NewsreaderLightItalic.ttf
+          weight: 300
+          style: italic
+    - family: RType_Funnel
+      fonts:
+        - asset: assets/fonts/type/Funnel.ttf
+          weight: 300
+        - asset: assets/fonts/type/FunnelRegular.ttf
+          weight: 400
+        - asset: assets/fonts/type/FunnelSemiBold.ttf
+          weight: 600
     - family: RType_Geist
       fonts:
         - asset: assets/fonts/type/Geist.ttf
-    - family: RType_Instrument
-      fonts:
-        - asset: assets/fonts/type/InstrumentSans.ttf
-    - family: RType_Host
-      fonts:
-        - asset: assets/fonts/type/HostGrotesk.ttf
     - family: RType_Outfit
       fonts:
         - asset: assets/fonts/type/Outfit.ttf
@@ -71,9 +72,6 @@ flutter:
     - family: RType_DMSans
       fonts:
         - asset: assets/fonts/type/DMSans.ttf
-    - family: RType_Funnel
-      fonts:
-        - asset: assets/fonts/type/Funnel.ttf
     - family: RType_DMMono
       fonts:
         - asset: assets/fonts/type/DMMono.ttf

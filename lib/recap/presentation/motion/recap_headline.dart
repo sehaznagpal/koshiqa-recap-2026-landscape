@@ -66,9 +66,7 @@ class RecapHeadline {
     _lines.clear();
     _images.clear();
     _size = size * RecapType.unit;
-    final weights = type.move == RecapMove.weigh
-        ? const [300.0, 350.0, 400.0, 450.0, 500.0]
-        : [type.displayWeight];
+    final weights = [type.displayWeight];
     final style = type.display(size: size);
     RecapTextImage draw(String part, TextStyle style) =>
         RecapTextImage(part, style, pad: true);
@@ -128,8 +126,13 @@ class RecapHeadline {
       needed.addAll('0123456789'.split(''));
       needed.addAll([for (final unit in _units) unit.text]);
       if (suffix.isNotEmpty) {
-        _suffix = draw(suffix, type.display(size: size * 44 / 72));
-        total += _suffix!.width;
+        final pixel = type.move == RecapMove.weigh && suffix == '%';
+        final face =
+            pixel ? type.percent : type.display(size: size * 44 / 72);
+        _suffix = draw(suffix, face);
+        _suffixGap = pixel ? 4 * RecapType.unit : 0;
+        _suffixDrop = _baseline('0', style) - _baseline(suffix, face);
+        total += _suffixGap + _suffix!.width;
       }
       _lines.add(total);
     } else {
@@ -165,6 +168,18 @@ class RecapHeadline {
   }
 
   int _scale = 1;
+  double _suffixGap = 0, _suffixDrop = 0;
+
+  static double _baseline(String text, TextStyle style) {
+    final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    final baseline =
+        painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+    painter.dispose();
+    return baseline;
+  }
   final Paint _layer = Paint();
 
   static double _span(double t, double from, double to) =>
@@ -226,10 +241,7 @@ class RecapHeadline {
       var blur = 0.0;
       switch (move) {
         case RecapMove.letters:
-          final p = _out(t, i * 0.035, 0.6);
-          y += (1 - p) * _line * 0.4;
-          seen *= p;
-          blur = (1 - p) * 4;
+          y += (1 - _out(t, i * 0.035, 0.6)) * _line;
         case RecapMove.float:
           final p = _out(t, 0, 0.8);
           y += (1 - p) * 24;
@@ -280,7 +292,14 @@ class RecapHeadline {
         canvas.restore();
       }
 
-      if (blur > 0.2) {
+      if (move == RecapMove.letters) {
+        // Each letter slides up from behind the foot of its line.
+        canvas.save();
+        canvas.clipRect(Rect.fromLTWH(x - 8, top + u.line * _line - 8,
+            u.width + 16, _line + 12));
+        drawIt();
+        canvas.restore();
+      } else if (blur > 0.2) {
         _soft(canvas, Rect.fromLTWH(x, y, u.width, _line), blur, 1, drawIt);
       } else {
         drawIt();
@@ -293,15 +312,20 @@ class RecapHeadline {
       }
       final suffix = _suffix;
       if (suffix != null) {
-        final p = move == RecapMove.weigh ? _out(t, 1.0, 0.5) : 1.0;
-        suffix.paint(
-            canvas,
-            Offset(
-                centre + _lines.first / 2 - suffix.width + (1 - p) * 14 +
-                    shift.dx,
-                top + (_line - suffix.height) * 0.72 + shift.dy),
-            colour,
-            alpha * p);
+        // After the count, uncovered in three pixel steps.
+        final steps = move == RecapMove.weigh
+            ? (_span(t, 1.0, 1.3) * 3).ceil()
+            : 3;
+        if (steps > 0) {
+          final at = Offset(
+              centre + _lines.first / 2 - suffix.width + shift.dx,
+              top + _suffixDrop + shift.dy);
+          canvas.save();
+          canvas.clipRect(Rect.fromLTWH(at.dx - 8, at.dy - 8,
+              suffix.width + 16, (suffix.height + 16) * steps / 3));
+          suffix.paint(canvas, at, colour, alpha);
+          canvas.restore();
+        }
       }
     }
 

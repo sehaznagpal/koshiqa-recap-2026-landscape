@@ -189,7 +189,9 @@ class RecapItemCard {
   TextStyle _face(double size) => size >= 36
       ? _type.display(size: size)
       : size >= 20
-          ? _type.sub.copyWith(fontSize: 24, letterSpacing: -0.5)
+          ? _type.upper
+              ? _type.sub
+              : _type.sub.copyWith(fontSize: 24, letterSpacing: -0.5)
           : size >= 16
               ? _type.body
               : _type.body.copyWith(fontSize: size);
@@ -205,6 +207,7 @@ class RecapItemCard {
   /// canvas.
   double _say(Canvas? canvas, String value, double capTop, double t,
       {double size = 16, FontWeight weight = FontWeight.w400}) {
+    if (_type.upper && size == 20) value = value.toUpperCase();
     final painter = _painter(value, size, weight);
     final lines = painter.computeLineMetrics();
     final y = capTop - (lines.first.baseline - RecapInk.capShare * size);
