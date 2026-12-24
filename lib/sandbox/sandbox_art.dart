@@ -1,40 +1,108 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:google_fonts/google_fonts.dart';
+import 'package:koshiqa/recap/constants/recap_assets.dart';
+import 'package:koshiqa/recap/constants/recap_text_styles.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
+import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 import 'package:koshiqa/sandbox/sandbox_chapters.dart';
 
-/// SANDBOX ONLY: the story's art plus what only the index draws.
-class SandboxArt {
-  SandboxArt._(this.recap, this._extra);
+/// SANDBOX ONLY: the story's art, the opening chapter's first. The rest arrives
+/// in the background, standing in as blank images until then.
 
-  final RecapArt recap;
-  final Map<String, ui.Image> _extra;
+/// Art named after a season, needed only by the chapters set in it.
+const List<String> _seasonal = [
+  'open_land', 'open_cloud', 'open_sun', 'open_ground', 'open_sky', //
+  'monsoon_land', 'monsoon_cloud', 'monsoon_cloud2', 'monsoon_ground',
+  'monsoon_falling', 'autumn_land', 'autumn_cloud', 'autumn_tree',
+  'autumn_ground', 'autumn_falling', 'winter_land', 'winter_sun',
+  'winter_ground', 'winter_sky', 'winter_falling', 'spring_land',
+  'spring_sky', 'spring_branch', 'spring_ground', 'spring_falling',
+  'golden_sun', 'golden_cloud', 'golden_land', 'night_moon', 'night_land',
+];
 
-  static const List<String> _vectors = [
-    'golden_sun', 'golden_cloud', 'golden_land', 'lilac_cloud', //
-    'lilac_sparkle', 'lilac_tree', 'lilac_land', 'night_stars', 'night_moon',
-    'night_land',
-  ];
-  static const List<String> _images = ['bolt', 'clock', 'torch', 'shell'];
+/// Art any chapter may draw.
+const List<String> _shared = [
+  'shell', 'button_ink', 'button_lip', 'tail_lip', 'tail_border', //
+  'tail_panel', 'next_arrow', 'sparkle', 'puff_pink_large', 'puff_pink_tall',
+  'puff_pink_long', 'puff_pink_small', 'puff_peach_large', 'puff_peach_tall',
+  'puff_peach_long', 'puff_peach_small', 'fireflies', 'round_tree',
+];
 
-  static Future<SandboxArt>? _loading;
+String _prefix(RecapSeason season) {
+  if (season.isGolden) return 'golden';
+  return switch (season) {
+    RecapSeason.openSky => 'open',
+    RecapSeason.dusk || RecapSeason.midnight => 'night',
+    _ => season.name,
+  };
+}
 
-  static Future<SandboxArt> load() => _loading ??= _load();
+Future<ui.Image> _blank() {
+  final recorder = ui.PictureRecorder();
+  ui.Canvas(recorder);
+  return recorder.endRecording().toImage(1, 1);
+}
 
-  static Future<SandboxArt> _load() async => SandboxArt._(
-        await RecapArt.load(),
-        {
-          for (final name in _vectors)
-            name: await recapSvg('assets/sandbox/sandbox_$name.svg'),
-          for (final name in _images)
-            name: await recapImage('assets/sandbox/sandbox_$name.png'),
-        },
-      );
+/// [chapter] counts from 1; null plays everything.
+Future<RecapArt> sandboxLoadArt(int? chapter) async {
+  try {
+    RecapTextStyles.title;
+    RecapTextStyles.bodyLarge;
+    RecapTextStyles.bodySmall;
+    RecapTextStyles.dialog;
+    await GoogleFonts.pendingFonts();
+  } catch (_) {}
 
-  ui.Image scene(String name) => _extra[name] ?? recap.vector[name]!;
+  final number = chapter ?? 1;
+  final specs =
+      sandboxScript().where((spec) => spec.chapter == number - 1).toList();
+  final prefixes = {
+    'open',
+    for (final spec in specs)
+      for (final (_, season) in spec.seasons) _prefix(season),
+    if (specs.any((spec) => spec.climb != null)) 'golden',
+  };
+  // The share card draws every item.
+  final album = specs.any((spec) => spec.ending != null);
+  final found = {
+    for (final spec in specs)
+      if (spec.moment case final RecapMoment moment) moment.item,
+  };
 
-  ui.Image item(String name) {
-    final item = sandboxRecapItem(name);
-    return item == null ? _extra[name]! : recap.items[item]!;
-  }
+  final blank = await _blank();
+  final vector = {
+    for (final name in [..._seasonal, ..._shared]) name: blank,
+  };
+  final items = {for (final item in RecapItem.values) item: blank};
+  final torty = List.filled(RecapPose.values.length, blank);
+
+  Future<void> draw(String name) async =>
+      vector[name] = await recapSvg(RecapAssets.svg(name));
+  Future<void> item(RecapItem item) async =>
+      items[item] = await recapImage(RecapAssets.item(item.name));
+
+  bool now(String name) =>
+      _shared.contains(name) || prefixes.contains(name.split('_').first);
+
+  await Future.wait([
+    for (final pose in RecapPose.values)
+      recapImage(RecapAssets.torty(pose.file))
+          .then((image) => torty[pose.index] = image),
+    for (final name in vector.keys.toList())
+      if (now(name)) draw(name),
+    for (final value in RecapItem.values)
+      if (album || found.contains(value)) item(value),
+  ]);
+
+  unawaited(Future.wait([
+    for (final name in vector.keys.toList())
+      if (!now(name)) draw(name),
+    for (final value in RecapItem.values)
+      if (!album && !found.contains(value)) item(value),
+  ]));
+
+  return RecapArt(torty: torty, vector: vector, items: items);
 }

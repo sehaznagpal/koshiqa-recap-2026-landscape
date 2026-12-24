@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
+import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_console_dimens.dart';
 import 'package:koshiqa/recap/data/mock/mock_recap_repository.dart';
+import 'package:koshiqa/recap/domain/repositories/recap_analytics.dart';
 import 'package:koshiqa/recap/domain/repositories/recap_repository.dart';
+import 'package:koshiqa/recap/domain/usecases/build_recap_story_usecase.dart';
+import 'package:koshiqa/recap/domain/usecases/fetch_recap_usecase.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_playback_controller.dart';
+import 'package:koshiqa/recap/presentation/controllers/recap_story_controller.dart';
 import 'package:koshiqa/recap/presentation/screens/recap_screen.dart';
 import 'package:koshiqa/recap/presentation/widgets/recap_console_layout.dart';
+import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 import 'package:koshiqa/sandbox/sandbox_art.dart';
 import 'package:koshiqa/sandbox/sandbox_chapters.dart';
 import 'package:koshiqa/sandbox/sandbox_download_stub.dart'
     if (dart.library.js_interop) 'package:koshiqa/sandbox/sandbox_download_web.dart';
-import 'package:koshiqa/sandbox/sandbox_index.dart';
-import 'package:koshiqa/sandbox/sandbox_scene_painter.dart';
 
 /// SANDBOX ONLY: the story, for one chapter or all of it, plus a debug panel.
 class SandboxChapterPage extends StatefulWidget {
@@ -32,16 +36,29 @@ class _SandboxChapterPageState extends State<SandboxChapterPage> {
 
   /// Until the story is drawing, its first background covers the screen.
   bool _covered = true;
-  SandboxArt? _art;
+
+  /// The sky the chapter's first frame opens on.
+  late final RecapTheme _sky = widget.chapter == null
+      ? RecapColors.openSky
+      : sandboxScript()
+          .firstWhere((spec) => spec.chapter == widget.chapter!.number - 1)
+          .seasons
+          .first
+          .$2
+          .theme;
 
   @override
   void initState() {
     super.initState();
-    sandboxLastChapter = widget.chapter?.number;
-    GetIt.instance.registerSingleton<RecapRepository>(MockRecapRepository());
-    SandboxArt.load().then((art) {
-      if (mounted) setState(() => _art = art);
-    });
+    final getIt = GetIt.instance;
+    getIt.registerSingleton<RecapRepository>(
+        MockRecapRepository(delay: Duration.zero));
+    getIt.registerFactory(() => RecapStoryController(
+          fetchRecap: getIt<FetchRecapUseCase>(),
+          buildStory: getIt<BuildRecapStoryUseCase>(),
+          analytics: getIt<RecapAnalytics>(),
+          loadArt: () => sandboxLoadArt(widget.chapter?.number),
+        ));
   }
 
   RecapPlaybackController _controller() {
@@ -65,12 +82,12 @@ class _SandboxChapterPageState extends State<SandboxChapterPage> {
     if (!done) return;
     _leaving = true;
     playback.pause();
-    Navigator.maybePop(context);
+    sandboxGoHome();
   }
 
   void _pick(RecapMockScenario user) {
     GetIt.instance.registerSingleton<RecapRepository>(
-        MockRecapRepository(scenario: user));
+        MockRecapRepository(scenario: user, delay: Duration.zero));
     setState(() {
       _user = user;
       _playback = _controller();
@@ -79,67 +96,64 @@ class _SandboxChapterPageState extends State<SandboxChapterPage> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, box) {
-      final console =
-          RecapConsoleLayout(box.biggest, MediaQuery.paddingOf(context));
-      // The bare chin above the two pills, clear of the screen and keys.
-      final spot = console.pixels(console.control(
-          Rect.fromCircle(center: const Offset(195, 752), radius: 24)));
-      final art = _art;
-      return Stack(children: [
-        RecapScreen(
-          key: ValueKey(_playback),
-          playback: _playback,
-          startChapter: widget.chapter?.number,
-          onShare: sandboxDownload,
-        ),
-        if (art != null)
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) => sandboxGoHome(),
+      child: LayoutBuilder(builder: (context, box) {
+        final console =
+            RecapConsoleLayout(box.biggest, MediaQuery.paddingOf(context));
+        // The bare chin above the two pills, clear of the screen and keys.
+        final spot = console.pixels(console.control(
+            Rect.fromCircle(center: const Offset(195, 752), radius: 24)));
+        return Stack(children: [
+          RecapScreen(
+            key: ValueKey(_playback),
+            playback: _playback,
+            startChapter: widget.chapter?.number,
+            onShare: sandboxDownload,
+          ),
           Positioned.fromRect(
             rect: console.pixels(console.opening),
             child: IgnorePointer(
               child: AnimatedOpacity(
                 opacity: _covered ? 1 : 0,
                 duration: const Duration(milliseconds: 250),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(
-                      RecapConsoleDimens.openingRadius * console.scale),
-                  child: FittedBox(
-                    fit: BoxFit.fill,
-                    child: CustomPaint(
-                      size: Size(
-                          346,
-                          346 *
-                              console.opening.height /
-                              console.opening.width),
-                      painter: SandboxScenePainter(art,
-                          widget.chapter?.scene ?? SandboxScene.openSky,
-                          open: 1),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(
+                        RecapConsoleDimens.openingRadius * console.scale),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: _sky.sky,
+                      stops: RecapColors.skyStops,
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        if (_open)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Material(
-              color: Colors.black87,
-              child: SafeArea(top: false, child: _panel()),
+          if (_open)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Material(
+                color: Colors.black87,
+                child: SafeArea(top: false, child: _panel()),
+              ),
+            )
+          else
+            Positioned.fromRect(
+              rect: spot,
+              child: Material(
+                color: Colors.transparent,
+                child: _toggle(Icons.bug_report),
+              ),
             ),
-          )
-        else
-          Positioned.fromRect(
-            rect: spot,
-            child: Material(
-              color: Colors.transparent,
-              child: _toggle(Icons.bug_report),
-            ),
-          ),
-      ]);
-    });
+        ]);
+      }),
+    );
   }
 
   Widget _toggle(IconData icon) => IconButton(

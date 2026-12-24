@@ -3,6 +3,9 @@ import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
+/// SANDBOX ONLY: leaves the app for the static index.
+void sandboxGoHome() => web.window.location.replace('/');
+
 /// SANDBOX ONLY: saves the card from the browser.
 void sandboxDownload(Uint8List png) {
   final blob = web.Blob(

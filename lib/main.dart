@@ -7,11 +7,12 @@ import 'package:koshiqa/recap/presentation/art/recap_console_art.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_key_sound.dart';
 import 'package:koshiqa/sandbox/sandbox_chapter_page.dart';
 import 'package:koshiqa/sandbox/sandbox_chapters.dart';
-import 'package:koshiqa/sandbox/sandbox_index.dart';
+import 'package:koshiqa/sandbox/sandbox_download_stub.dart'
+    if (dart.library.js_interop) 'package:koshiqa/sandbox/sandbox_download_web.dart';
 import 'package:koshiqa/sandbox/sandbox_key_sound.dart';
 import 'package:koshiqa/services/remote_service/dio_client.dart';
 
-/// SANDBOX ONLY: the chapter index, and the story behind it.
+/// SANDBOX ONLY: the story, served under /play/. The index is site/index.html.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GetIt.instance.registerLazySingleton<DioClient>(() => DioClient());
@@ -37,13 +38,13 @@ Future<void> main() async {
               ),
       ),
     ),
-    navigatorObservers: [sandboxRoutes],
+    // Only the linked chapter, with nothing underneath.
+    onGenerateInitialRoutes: (name) => [_route(RouteSettings(name: name))],
     onGenerateRoute: _route,
   ));
 }
 
-/// Each chapter has its own URL. The index sits underneath all of them, so
-/// closing a chapter always lands on it.
+/// Each chapter has its own URL. Anything else goes to the index.
 Route<void> _route(RouteSettings settings) {
   SandboxChapter? chapter;
   for (final candidate in sandboxChapters) {
@@ -53,15 +54,12 @@ Route<void> _route(RouteSettings settings) {
     }
   }
   final story = chapter != null || settings.name == sandboxPlayAll;
+  if (!story) sandboxGoHome();
   return PageRouteBuilder<void>(
     settings: settings,
-    // The index has already grown into the chapter, so it arrives in place.
     transitionDuration: Duration.zero,
-    reverseTransitionDuration: const Duration(milliseconds: 250),
     pageBuilder: (_, __, ___) => story
         ? SandboxChapterPage(chapter: chapter)
-        : const SandboxIndex(),
-    transitionsBuilder: (_, animation, __, child) =>
-        FadeTransition(opacity: animation, child: child),
+        : const ColoredBox(color: Colors.black),
   );
 }
