@@ -20,6 +20,19 @@ abstract final class RecapTimings {
   static const double lineStagger = 0.2;
   static const double countUp = 0.9;
 
+  /// The opening chapter.
+  static const double statCount = 1.2;
+  static const double liftAway = 0.4;
+  static const double typeWord = 0.11;
+  static const double greetingHold = 2.5;
+  static const double stepsHold = 1.5;
+
+  /// From the last words settling to the arrows lighting.
+  static const double settled = 1;
+  static const double seasonTurn = 2.5;
+  static const double handSky = 3;
+  static const double handOff = 3.4;
+
   /// Only Torty walking, between one idea and the next.
   static const double quiet = 0.4;
 

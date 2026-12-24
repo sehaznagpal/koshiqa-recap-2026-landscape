@@ -88,13 +88,14 @@ class RecapWords {
       double? exit,
       double opacity = 1,
       bool whole = false,
-      bool masked = false}) {
+      bool masked = false,
+      double stagger = RecapTimings.wordStagger}) {
     final leave = recapLeave(exit);
     final drift = -leave * RecapTimings.textDrift;
     for (var i = 0; i < _words.length; i++) {
       final word = _words[i];
-      final enter = recapEnter(
-          time, whole ? at : at + i * RecapTimings.wordStagger);
+      final enter =
+          recapEnter(time, whole ? at : at + i * stagger, RecapTimings.wordEnter);
       final start = centred ? left - _lines[word.line] / 2 : left;
       if (masked) {
         if (enter <= 0) continue;

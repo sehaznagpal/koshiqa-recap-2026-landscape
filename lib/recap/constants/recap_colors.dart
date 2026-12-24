@@ -200,6 +200,24 @@ abstract final class RecapColors {
     headerShine: Color(0xFF2A3A78),
   );
 
+  /// The spring of a date, from Figma's stat text on Spring.
+  static const RecapTheme blossom = RecapTheme(
+    sky: [
+      Color(0xFFB9CBEC),
+      Color(0xFFC8D6F0),
+      Color(0xFFD6E0F4),
+      Color(0xFFEADFF0),
+      Color(0xFFF8E0E9),
+    ],
+    ink: Color(0xFF7A2350),
+    lip: Color(0xFFD98BAB),
+    label: Color(0xFFFFFFFF),
+    dialog: Color(0xFFFFFFFF),
+    header: Color(0xFF7A2350),
+    headerDepth: Color(0xFFD98BAB),
+    headerShine: Color(0xFF7A2350),
+  );
+
   /// The rope bridge.
   static const Color plankLight = Color(0xFFE3A354);
   static const Color plank = Color(0xFFC77A24);

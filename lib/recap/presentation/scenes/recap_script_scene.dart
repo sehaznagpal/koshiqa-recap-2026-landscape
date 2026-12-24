@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
@@ -20,6 +21,9 @@ import 'package:koshiqa/recap/presentation/scenes/recap_item_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_stat_view.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_trophy.dart';
+import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
 /// Draws any entry of the script over the shared world.
 class RecapScriptScene extends RecapScene {
@@ -28,7 +32,11 @@ class RecapScriptScene extends RecapScene {
       required this.fromIndex,
       required this.carried,
       required this.segment,
-      required this.segments});
+      required this.segments,
+      this.handed = false});
+
+  /// He arrives already on screen, from the middle of it.
+  final bool handed;
 
   final RecapScreenSpec spec;
   final RecapStage stage;
@@ -62,12 +70,18 @@ class RecapScriptScene extends RecapScene {
     (final journey, final step) => RecapJourneyView(journey, step, stage),
     null => null,
   };
+  late final RecapJourneyView? _onward = switch (spec.handoff) {
+    (final journey, final step) => RecapJourneyView(journey, step, stage),
+    null => null,
+  };
+  List<RecapStatView> _stats = const [];
   double _textScale = 0;
   double _previous = 0;
 
   /// The beats: each dialog, each block of text, each found item. A beat rests
   /// once it is all in, and carries on from where it would have left.
   List<RecapStop> get _stops {
+    if (spec.stops case final stops?) return stops;
     if (spec.ending == RecapEnding.card) {
       return [RecapStop(ending!.actionsAt, null)];
     }
@@ -114,6 +128,7 @@ class RecapScriptScene extends RecapScene {
         hold: 0,
         stops: _stops,
         entrance: _entrance,
+        unhurried: spec.stops != null,
         outro: spec.ending == RecapEnding.card
             ? 0
             : RecapTimings.textLeave +
@@ -127,6 +142,7 @@ class RecapScriptScene extends RecapScene {
         if (_journey case final journey?) journey.label,
         for (final cue in spec.cues) ...[
           if (cue.beat.talk case final talk?) talk,
+          if (cue.beat.stat case final stat?) stat.label,
           for (final line in cue.beat.lines) '${line.text}${line.suffix}',
         ],
         if (spec.moment case final moment?) ...[
@@ -162,21 +178,33 @@ class RecapScriptScene extends RecapScene {
       _previous = time;
       return;
     }
+    final next = _onward;
+    final onward = next != null && time >= leaveAt
+        ? next.journey.lands.first.season
+        : null;
+    final turning = spec.blend == RecapTimings.seasonTurn;
     stage.world.advance(
       dt,
-      sky: RecapScreenSpec.at(spec.seasons, time),
-      falling: RecapScreenSpec.at(spec.seasons, time + lead),
+      sky: onward ?? RecapScreenSpec.at(spec.seasons, time),
+      falling: onward ?? RecapScreenSpec.at(spec.seasons, time + lead),
       // The world waits while he walks out of it.
       // At rest he stands; a tap sets him off at once.
-      targetSpeed: resting || _off(time, leaveAt) != null
+      targetSpeed: onward != null
+          ? RecapTimings.walkSpeed
+          : resting || _off(time, leaveAt) != null
           ? 0
-          : leaving && spec.climb == null && spec.poses.isEmpty
+          : leaving &&
+                  spec.climb == null &&
+                  spec.poses.isEmpty &&
+                  spec.lying == null &&
+                  spec.trophy == null
               ? max(
                   RecapTimings.walkSpeed, RecapScreenSpec.at(spec.speeds, time))
               : RecapScreenSpec.at(spec.speeds, time),
-      blend: spec.blend,
+      blend: onward != null ? RecapTimings.handSky : spec.blend,
+      fade: turning ? spec.blend : RecapTimings.weatherFade,
       glimmer: spec.glimmer,
-      ground: _lands[spec.chapter],
+      ground: _land(time),
     );
     if (_lands[spec.chapter] == RecapLandSet.hood) {
       stage.world.windows = _lit(time);
@@ -190,6 +218,12 @@ class RecapScriptScene extends RecapScene {
     if (crossed(spec.pressAt)) keys.cue(RecapKey.o);
     for (final (at, key) in spec.climb?.keys ?? const <(double, RecapKey)>[]) {
       if (crossed(at)) keys.cue(key);
+    }
+    if (spec.trophy case final trophy?) {
+      if (crossed(RecapTrophy.grab) ||
+          (_previous < trophy.drop && time >= trophy.drop)) {
+        keys.cue(RecapKey.o);
+      }
     }
     final moment = spec.moment;
     if (moment != null) {
@@ -207,7 +241,12 @@ class RecapScriptScene extends RecapScene {
     _textScale = textScale;
     _blocks = [
       for (final cue in spec.cues)
-        if (cue.beat.talk == null) RecapBlockView(cue, stage, textScale),
+        if (cue.beat.talk == null && cue.beat.stat == null)
+          RecapBlockView(cue, stage, textScale),
+    ];
+    _stats = [
+      for (final cue in spec.cues)
+        if (cue.beat.stat != null) RecapStatView(cue, stage, textScale),
     ];
     _dialogs = [
       for (final cue in spec.cues)
@@ -231,9 +270,20 @@ class RecapScriptScene extends RecapScene {
       return;
     }
 
+    if (spec.trophy case final trophy?) {
+      _paintTrophy(canvas, frame, trophy);
+      return;
+    }
+
     if (_journey case final journey?) {
+      // Handed over in the middle of the screen, he eases back to his place.
+      final glide = handed && spec.leg!.$2 == 0
+          ? RecapTrophy.centred *
+              (1 - Curves.easeInOut.transform(recapSpan(t, 0, 1.8)))
+          : 0.0;
       journey.paint(canvas, t, height, leaveAt,
-          shift: _shift(t, leaveAt),
+          shift: handed && spec.leg!.$2 == 0 ? 0 : _shift(t, leaveAt),
+          glide: glide,
           textScale: frame.textScale,
           resting: frame.resting,
           breath: frame.resting ? _breath : 0);
@@ -257,6 +307,11 @@ class RecapScriptScene extends RecapScene {
       canvas.drawRect(Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
           Paint()..color = RecapColors.dim.withValues(alpha: 0.4 * dim));
     }
+    final lying = spec.lying;
+    if (lying != null) {
+      RecapTrophy.paintLying(canvas, stage, height,
+          RecapTrophy.lies + RecapTimings.walkSpeed * max(0, lying - t));
+    }
     final shift = _shift(t, leaveAt);
     if (climb == null) {
       stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
@@ -274,6 +329,9 @@ class RecapScriptScene extends RecapScene {
     for (final block in _blocks) {
       block.paint(canvas, t, height, leaveAt: leaveAt, pressAt: spec.pressAt);
     }
+    for (final stat in _stats) {
+      stat.paint(canvas, t, height, leaveAt);
+    }
     for (final dialog in _dialogs) {
       dialog.paint(canvas, t, height, leaveAt);
     }
@@ -287,6 +345,108 @@ class RecapScriptScene extends RecapScene {
           );
       item.paintItem(canvas, t, height,
           Offset(x - 12, head + RecapDimens.shellDepth), leaveAt);
+    }
+  }
+
+  /// The trophy screen, and after its last tap the road into the next walk:
+  /// this land leaves on the left as that one comes in on the right.
+  void _paintTrophy(Canvas canvas, RecapFrame frame, RecapTrophy trophy) {
+    final t = frame.time;
+    final height = frame.height;
+    const width = RecapDimens.designWidth;
+    final whole = Rect.fromLTWH(0, 0, width, height);
+    final onward = _onward;
+    final gone = t - frame.leaveAt;
+    final p = onward == null
+        ? 0.0
+        : Curves.easeInOut
+            .transform(recapSpan(gone, 0.1, 0.1 + RecapTimings.handSky));
+
+    final soft = trophy.blur(t);
+    canvas.save();
+    canvas.clipRect(whole);
+    if (soft > 0.01) {
+      canvas.saveLayer(
+          whole,
+          Paint()
+            ..imageFilter = ui.ImageFilter.blur(
+                sigmaX: 5 * soft, sigmaY: 5 * soft, tileMode: TileMode.clamp));
+    }
+    if (p <= 0) {
+      stage.paint(canvas, height);
+    } else {
+      // The two lands overlap a little, so the road has no seam.
+      final double edge = 60 * min(1.0, (1 - p) * 5).toDouble();
+      stage.paint(canvas, height, ground: false, decor: false);
+      onward!.paintArrivingSky(canvas, height, p);
+      canvas.save();
+      canvas.translate(-p * width, 0);
+      stage.land(canvas, height, extra: edge);
+      canvas.restore();
+      canvas.save();
+      canvas.translate((1 - p) * width, 0);
+      canvas.clipRect(whole);
+      canvas.saveLayer(whole, Paint());
+      onward.paint(canvas, 0, height, double.infinity,
+          shift: 0,
+          textScale: frame.textScale,
+          resting: false,
+          breath: 0,
+          sky: false,
+          walker: false);
+      if (edge > 0) {
+        canvas.drawRect(
+            whole,
+            Paint()
+              ..blendMode = BlendMode.dstIn
+              ..shader = ui.Gradient.linear(Offset.zero, Offset(edge, 0),
+                  const [RecapColors.clear, RecapColors.opaque]));
+      }
+      canvas.restore();
+      canvas.restore();
+    }
+    if (p <= 0) {
+      stage.weather(canvas, height);
+    } else {
+      onward!.paintWeather(canvas, height, frame.textScale, cleared: p);
+    }
+    if (soft > 0.01) canvas.restore();
+    canvas.restore();
+
+    if (onward != null && gone > 0) {
+      // Walking on in place, to meet the next screen's first frame.
+      final double left = max(0.0, RecapTimings.handOff - gone).toDouble();
+      final steps = left * RecapTimings.walkSpeed ~/ RecapDimens.stride;
+      stage.torty(canvas, height,
+          RecapPose.values[RecapPose.walk0.index + (-steps) % 8],
+          shift: RecapTrophy.centred);
+    } else {
+      final bend = trophy.bend(t);
+      // With no walk to hand over to, he leaves the screen as usual.
+      final off = _shift(t, frame.leaveAt);
+      final shift = trophy.shift(t) + off;
+      final x = RecapDimens.tortyLeft + RecapDimens.torty.width / 2 + shift;
+      final feet = RecapStage.feet(height);
+      canvas.save();
+      canvas.translate(x, feet);
+      canvas.rotate(0.22 * bend);
+      canvas.scale(1 + 0.06 * bend, 1 - 0.2 * bend);
+      canvas.translate(-x, -feet);
+      final cheering = t > RecapTrophy.rise && t < trophy.drop;
+      stage.torty(canvas, height, off != 0 ? _stride(off) : trophy.pose(t),
+          shift: shift,
+          lift: cheering
+              ? 3 * sin(stage.world.clock * 5).abs()
+              : (frame.resting ? _breath : 0));
+      canvas.restore();
+    }
+    trophy.paint(canvas, stage, height, t);
+    for (final stat in _stats) {
+      stat.paint(canvas, t, height, frame.leaveAt);
+    }
+    for (final dialog in _dialogs) {
+      dialog.paint(canvas, t, height, frame.leaveAt,
+          aside: RecapTrophy.centred);
     }
   }
 
@@ -306,6 +466,16 @@ class RecapScriptScene extends RecapScene {
     view.paintForming(
         canvas, t, height, const Offset(RecapDimens.designWidth / 2, -30));
     view.paintActions(canvas, t, height);
+  }
+
+  /// The opening chapter's open land is drawn for its season.
+  RecapLandSet? _land(double time) {
+    if (spec.chapter != 0) return _lands[spec.chapter];
+    return switch (RecapScreenSpec.at(spec.seasons, time)) {
+      RecapSeason.winter => RecapLandSet.snow,
+      RecapSeason.blossom => RecapLandSet.bloom,
+      _ => RecapLandSet.open,
+    };
   }
 
   /// Each chapter's land.
@@ -386,6 +556,11 @@ class RecapScriptScene extends RecapScene {
     for (final dialog in _dialogs) {
       dialog.dispose();
     }
+    for (final stat in _stats) {
+      stat.dispose();
+    }
+    _stats = const [];
+    _onward?.dispose();
     _item?.dispose();
     _journey?.dispose();
     _item = null;

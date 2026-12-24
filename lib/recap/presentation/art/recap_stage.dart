@@ -36,6 +36,10 @@ const Map<RecapSeason, _Season> _seasons = {
     ('autumn_cloud', Size(44, 16), 270, 66),
   ], RecapTimings.leafFall),
   RecapSeason.winter: _Season('winter', [], RecapTimings.snowFall),
+  RecapSeason.blossom: _Season('spring', [
+    ('open_cloud', Size(96, 33), 30, 40),
+    ('open_cloud', Size(72, 25), 250, 70),
+  ], RecapTimings.petalFall),
 };
 
 /// The sky, the land, the weather and Torty. Text is never drawn here.
@@ -77,8 +81,10 @@ class RecapStage {
     _pixel.colorFilter = null;
   }
 
-  /// [landDrop] sinks the land out of view.
-  void paint(Canvas canvas, double height, {double landDrop = 0}) {
+  /// [landDrop] sinks the land out of view. Without [ground] only the sky is
+  /// drawn, and without [decor] a spring sky has only its colours.
+  void paint(Canvas canvas, double height,
+      {double landDrop = 0, bool ground = true, bool decor = true}) {
     final theme = world.theme;
     _sky.shader = ui.Gradient.linear(
         Offset.zero, Offset(0, height), theme.sky, RecapColors.skyStops);
@@ -89,14 +95,15 @@ class RecapStage {
         world.share(RecapSeason.openSky));
     vector(canvas, 'winter_sky', const Rect.fromLTWH(-22, -100, 390, 844),
         world.share(RecapSeason.winter));
-    final spring = world.share(RecapSeason.spring);
+    final spring = decor ? world.share(RecapSeason.spring) : 0.0;
     vector(canvas, 'spring_sky', const Rect.fromLTWH(-22, -100, 390, 844),
         spring);
     vector(canvas, 'spring_branch', const Rect.fromLTWH(220, 52, 130, 78),
         spring);
     // The sun drifts from one season's place to the next.
     final winter = world.share(RecapSeason.winter);
-    final open = world.share(RecapSeason.openSky);
+    final open =
+        world.share(RecapSeason.openSky) + world.share(RecapSeason.blossom);
     if (world.dawn == null) {
       vector(canvas, 'open_sun', const Rect.fromLTWH(274, 54, 52, 52), open);
     }
@@ -134,13 +141,13 @@ class RecapStage {
     _nightSky(canvas);
     _sunrise(canvas, feetY);
 
-    _depth(canvas, height, landDrop);
-
+    if (ground) land(canvas, height, landDrop: landDrop);
   }
 
   /// The layers of the land underfoot, crossfading as one gives way.
-  void _depth(Canvas canvas, double height, double landDrop) {
-    final view = Rect.fromLTWH(0, 0, _w, height);
+  void land(Canvas canvas, double height,
+      {double landDrop = 0, double extra = 0}) {
+    final view = Rect.fromLTWH(0, 0, _w + extra, height);
     final scroll = world.scroll;
     final theme = world.theme;
     // The land arriving is drawn over the one leaving, which stays solid.

@@ -19,7 +19,11 @@ class RecapTimeline {
       this.hold = 3,
       this.outro = 0,
       this.stops = const [],
-      this.entrance = RecapTimings.entranceMax});
+      this.entrance = RecapTimings.entranceMax,
+      this.unhurried = false});
+
+  /// Plays at its own pace, however long the next beat takes.
+  final bool unhurried;
 
   final List<RecapStop> stops;
 

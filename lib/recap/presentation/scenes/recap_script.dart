@@ -6,6 +6,8 @@ import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_trophy.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
@@ -37,12 +39,52 @@ class RecapLine {
       };
 }
 
-/// One idea: a block of text, or Torty talking.
+/// What a stat block says, with each line's time after the block begins.
+class RecapStat {
+  const RecapStat(this.lead,
+      {this.number,
+      this.closing,
+      this.after,
+      this.leadAt = 0,
+      this.numberAt = 0,
+      this.closingAt = 0,
+      this.afterAt = 0,
+      this.count = false,
+      this.lifts = false,
+      this.centre = 0.24});
+  final String lead;
+  final String? number, closing, after;
+  final double leadAt, numberAt, closingAt, afterAt;
+
+  /// The number counts up; the block rises as it leaves.
+  final bool count, lifts;
+
+  /// Where the number's middle sits, as a share of the screen's height.
+  final double centre;
+
+  String get label =>
+      [lead, number, closing, after].whereType<String>().join(' ');
+}
+
+/// One idea: a block of text, a stat, or Torty talking.
 class RecapBeat {
-  const RecapBeat.text(this.lines) : talk = null;
-  const RecapBeat.talk(String this.talk) : lines = const [];
+  const RecapBeat.text(this.lines)
+      : talk = null,
+        stat = null,
+        typed = false;
+  const RecapBeat.talk(String this.talk, {this.typed = false})
+      : lines = const [],
+        stat = null;
+  const RecapBeat.stat(RecapStat this.stat)
+      : lines = const [],
+        talk = null,
+        typed = false;
   final List<RecapLine> lines;
   final String? talk;
+  final RecapStat? stat;
+
+  /// Said a word at a time.
+  final bool typed;
 
   /// Seconds until everything is in.
   double get enter {
@@ -58,6 +100,7 @@ class RecapBeat {
   int get words {
     final said = talk;
     if (said != null) return _words(said);
+    if (stat case final stat?) return _words(stat.label);
     return [
       for (final line in lines) _words('${line.text}${line.suffix}'),
     ].fold(0, (a, b) => a + b);
@@ -208,7 +251,21 @@ class RecapScreenSpec {
     this.ending,
     this.dawn,
     this.walkIn = true,
+    this.stops,
+    this.trophy,
+    this.lying,
+    this.handoff,
   });
+
+  /// Set where the beats are timed by hand, at their own pace.
+  final List<RecapStop>? stops;
+  final RecapTrophy? trophy;
+
+  /// When the trophy waiting ahead on the path comes to rest.
+  final double? lying;
+
+  /// The walk it hands over to without a cut.
+  final (RecapJourney, int)? handoff;
 
   final RecapEnding? ending;
 
@@ -298,93 +355,192 @@ RecapScreenSpec _find(
 }
 
 List<RecapScreenSpec> recapScript(RecapDataEntity data) {
-  final number = NumberFormat.decimalPattern('en_IN');
-  final best = data.bestDay;
-  const walk = RecapTimings.walkSpeed;
-
-  final (opening, openingEnd) = recapSequence([
-    RecapBeat.talk(RecapStrings.hello(data.userName)),
-    const RecapBeat.talk(RecapStrings.comeAlong),
-    const RecapBeat.text([
-      RecapLine(RecapStrings.presents, RecapLineKind.large),
-      RecapLine(RecapStrings.titleTop, RecapLineKind.title),
-      RecapLine(RecapStrings.titleBottom, RecapLineKind.title),
-      RecapLine(RecapStrings.start, RecapLineKind.button),
-    ]),
-  ]);
-
-  final (steps, stepsEnd) = recapSequence([
-    const RecapBeat.text([
-      RecapLine(RecapStrings.stepsLead, RecapLineKind.large),
-    ]),
-    RecapBeat.text([
-      const RecapLine(RecapStrings.stepsThen, RecapLineKind.large),
-      RecapLine(number.format(data.totalSteps), RecapLineKind.header,
-          count: true),
-      const RecapLine(RecapStrings.stepsMore, RecapLineKind.small),
-    ]),
-  ]);
-
-  final (days, daysEnd) = recapSequence([
-    RecapBeat.text([
-      const RecapLine(RecapStrings.daysLead, RecapLineKind.large),
-      RecapLine(number.format(data.activeDays), RecapLineKind.header,
-          suffix: RecapStrings.daysSuffix),
-      const RecapLine(RecapStrings.daysAside, RecapLineKind.small),
-    ]),
-  ]);
-
+  final journey = RecapJourney.from(data);
   return [
-    // 1. Opening
-    RecapScreenSpec(
-      chapter: 0,
-      duration: openingEnd,
-      speeds: [(0, 0), (openingEnd, walk)],
-      poses: [(0, RecapPose.wave), (opening[1].at, RecapPose.happy)],
-      cues: opening,
-      pressAt: openingEnd - RecapTimings.pressDown,
-    ),
-    // 2. Total steps
-    RecapScreenSpec(
-      chapter: 0,
-      duration: stepsEnd,
-      speeds: const [(0, walk)],
-      cues: steps,
-    ),
-    // 3. Active days
-    RecapScreenSpec(
-      chapter: 0,
-      duration: daysEnd,
-      speeds: const [(0, walk)],
-      blend: 0.4,
-      seasons: const [
-        (0, RecapSeason.openSky),
-        (0.4, RecapSeason.monsoon),
-        (1.0, RecapSeason.autumn),
-        (1.6, RecapSeason.winter),
-      ],
-      cues: days,
-    ),
-    // 4. Best day
-    if (best != null) _best(data, number),
-    // 5. The streak trophy
-    _find(
-      RecapMoment(RecapItem.trophy, RecapArrival.ahead,
-          notice: 1.6,
-          name: RecapStrings.trophy,
-          stat: RecapStrings.streakStat(data.streakDays),
-          message: RecapStrings.streakMessage(data.streakRank),
-          color: RecapColors.trophyGold,
-          depth: RecapColors.trophyDeep),
-      chapter: 0,
-      talk: RecapStrings.intoShell,
-    ),
-    ..._contests(data),
-    ..._pattern(data, number),
+    ..._totals(data, journey.lands.isEmpty ? null : (journey, 0)),
+    ..._contests(journey),
+    ..._pattern(data, NumberFormat.decimalPattern('en_IN')),
     ..._sideStuff(data),
     ..._community(data),
-    ..._koshiqa(data, number),
+    ..._koshiqa(data, NumberFormat.decimalPattern('en_IN')),
     ..._ending(data),
+  ];
+}
+
+/// The season a date falls in.
+RecapSeason _seasonOf(DateTime date) => switch (date.month) {
+      12 || 1 || 2 => RecapSeason.winter,
+      3 || 4 || 5 => RecapSeason.blossom,
+      10 || 11 => RecapSeason.autumn,
+      _ => RecapSeason.monsoon,
+    };
+
+/// Seconds a run of words takes to come in.
+double _wordsIn(String text) =>
+    RecapTimings.wordEnter + (_words(text) - 1) * RecapTimings.wordStagger;
+
+/// A screen holding one stat, waiting for its tap once [last] has settled.
+RecapScreenSpec _stat(List<(RecapStat, double, double?)> blocks, String last,
+    double lastAt,
+    {required List<(double, RecapSeason)> seasons,
+    double blend = RecapTimings.themeBlend,
+    bool walking = true,
+    double? lying}) {
+  final settled = lastAt + _wordsIn(last);
+  final rest = settled + RecapTimings.settled;
+  return RecapScreenSpec(
+    chapter: 0,
+    duration: rest,
+    seasons: seasons,
+    blend: blend,
+    speeds: [
+      (0, RecapTimings.walkSpeed),
+      if (!walking) (settled, 0),
+    ],
+    cues: [
+      for (final (stat, at, until) in blocks)
+        RecapCue(RecapBeat.stat(stat), at, until ?? rest),
+    ],
+    stops: [RecapStop(rest, rest)],
+    lying: lying == null ? null : settled,
+  );
+}
+
+/// Chapter 1: one stat to a tap, from a winter opening into the season of the
+/// biggest day.
+List<RecapScreenSpec> _totals(
+    RecapDataEntity data, (RecapJourney, int)? onward) {
+  final number = NumberFormat.decimalPattern('en_IN');
+  final best = data.bestDay;
+  const winter = [(0.0, RecapSeason.winter)];
+  final season = best == null ? RecapSeason.winter : _seasonOf(best.date);
+  final dated = [(0.0, season)];
+
+  final hello = RecapStrings.hello(data.userName);
+  final helloOut = RecapTimings.dialogOpen +
+      RecapTimings.wordEnter +
+      (_words(hello) - 1) * RecapTimings.typeWord +
+      RecapTimings.greetingHold;
+  final titleAt = helloOut + RecapTimings.textLeave;
+  final titleRest = titleAt +
+      3 * RecapTimings.lineStagger +
+      RecapTimings.wordEnter +
+      RecapTimings.settled;
+
+  final one = _wordsIn(RecapStrings.stepsLead) + RecapTimings.stepsHold;
+  final then = one + RecapTimings.liftAway;
+
+  // The trophy screen.
+  const textAt = RecapTrophy.risen;
+  const afterAt = textAt + 2.5;
+  final board = RecapStrings.streakBoard(data.streakRank);
+  final drop = afterAt + _wordsIn(board) + RecapTimings.settled;
+  final talkAt = drop + RecapTrophy.fall + 0.1;
+  final talkRest = talkAt +
+      RecapTimings.dialogOpen +
+      RecapTimings.wordEnter +
+      RecapTimings.settled;
+
+  return [
+    // 1. Greeting, flowing into the title
+    RecapScreenSpec(
+      chapter: 0,
+      duration: titleRest + RecapTimings.pressDown,
+      seasons: winter,
+      speeds: [(0, 0), (titleRest, RecapTimings.walkSpeed)],
+      poses: [(0, RecapPose.wave), (titleAt, RecapPose.happy)],
+      cues: [
+        RecapCue(RecapBeat.talk(hello, typed: true), 0, helloOut),
+        RecapCue(
+            const RecapBeat.text([
+              RecapLine(RecapStrings.presents, RecapLineKind.large),
+              RecapLine(RecapStrings.titleTop, RecapLineKind.title),
+              RecapLine(RecapStrings.titleBottom, RecapLineKind.title),
+              RecapLine(RecapStrings.start, RecapLineKind.button),
+            ]),
+            titleAt,
+            titleRest + RecapTimings.pressDown),
+      ],
+      pressAt: titleRest,
+      stops: [RecapStop(titleRest, titleRest, own: true)],
+    ),
+    // 2. Steps
+    _stat([
+      (const RecapStat(RecapStrings.stepsLead, lifts: true), 0, one),
+      (
+        RecapStat(RecapStrings.stepsThen,
+            number: number.format(data.totalSteps),
+            closing: RecapStrings.stepsMore,
+            numberAt: 0.4,
+            closingAt: 1.6,
+            count: true),
+        then,
+        null,
+      ),
+    ], RecapStrings.stepsMore, then + 1.6, seasons: winter),
+    // 3. Active days
+    _stat([
+      (
+        RecapStat(RecapStrings.daysLead,
+            number: number.format(data.activeDays),
+            closing: RecapStrings.daysAside,
+            numberAt: 0.6,
+            closingAt: 1.4),
+        0,
+        null,
+      ),
+    ], RecapStrings.daysAside, 1.4, seasons: winter),
+    // 4. Biggest day: the one change of season, with the trophy ahead
+    if (best != null)
+      _stat([
+        (
+          RecapStat(
+              RecapStrings.bestDate(DateFormat('d MMMM').format(best.date)),
+              number: number.format(best.steps),
+              closing: RecapStrings.bestAside,
+              leadAt: 0.3,
+              numberAt: 1.4,
+              closingAt: 2.4),
+          0,
+          null,
+        ),
+      ], RecapStrings.bestAside, 2.4,
+          seasons: dated,
+          blend: RecapTimings.seasonTurn,
+          walking: false,
+          lying: 0),
+    // 5. The streak trophy, then 6. into Contests
+    RecapScreenSpec(
+      chapter: 0,
+      duration: talkRest,
+      seasons: dated,
+      trophy: RecapTrophy(drop: drop),
+      speeds: const [
+        (0, 0),
+        (RecapTrophy.walk, RecapTrophy.ground / 1.4),
+        (RecapTrophy.arrive, 0),
+      ],
+      cues: [
+        RecapCue(
+            RecapBeat.stat(RecapStat(RecapStrings.streakLead,
+                number: number.format(data.streakDays),
+                closing: RecapStrings.streakAfter,
+                after: board,
+                leadAt: textAt,
+                numberAt: textAt + 0.5,
+                closingAt: textAt + 1.1,
+                afterAt: afterAt,
+                centre: 0.47)),
+            0,
+            drop),
+        RecapCue(
+            const RecapBeat.talk(RecapStrings.intoShell), talkAt, talkRest),
+      ],
+      stops: [RecapStop(drop, drop), RecapStop(talkRest, talkRest)],
+      handoff: onward,
+      walkOff: onward == null,
+      tail: onward == null ? null : RecapTimings.handOff,
+    ),
   ];
 }
 
@@ -778,40 +934,8 @@ List<RecapScreenSpec> _pattern(RecapDataEntity data, NumberFormat number) {
   ];
 }
 
-/// He sprints, then the number slides in with the world and brakes with him.
-RecapScreenSpec _best(RecapDataEntity data, NumberFormat number) {
-  final best = data.bestDay!;
-  final (cues, end) = recapSequence([
-    const RecapBeat.text([
-      RecapLine(RecapStrings.bestAsk, RecapLineKind.large),
-    ]),
-    RecapBeat.text([
-      RecapLine(
-          RecapStrings.bestDate(DateFormat('d MMMM').format(best.date)),
-          RecapLineKind.large),
-      RecapLine(number.format(best.steps), RecapLineKind.header,
-          suffix: RecapStrings.bestSuffix, slide: true),
-      const RecapLine(RecapStrings.bestAside, RecapLineKind.small),
-    ]),
-  ]);
-  final reveal = cues[1].at;
-  return RecapScreenSpec(
-    chapter: 0,
-    duration: end,
-    seasons: const [(0, RecapSeason.winter)],
-    speeds: [
-      (0, RecapTimings.walkSpeed),
-      (reveal - 0.4, RecapTimings.stormSpeed),
-      (reveal + 0.4, 0),
-    ],
-    poses: const [(0, RecapPose.worried)],
-    cues: cues,
-  );
-}
-
 /// Chapter 2: one walk across the contest lands, a screen to each idea.
-List<RecapScreenSpec> _contests(RecapDataEntity data) {
-  final journey = RecapJourney.from(data);
+List<RecapScreenSpec> _contests(RecapJourney journey) {
   return [
     for (var i = 0; i < journey.steps.length; i++)
       RecapScreenSpec(

@@ -27,6 +27,8 @@ class RecapDepthScene {
     RecapLandSet.open,
     RecapLandSet.hyd,
     RecapLandSet.hood,
+    RecapLandSet.snow,
+    RecapLandSet.bloom,
   };
 
   /// Repeats [image] across [view], every other copy mirrored so no edge shows.

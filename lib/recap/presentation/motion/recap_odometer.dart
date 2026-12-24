@@ -20,7 +20,11 @@ class _Glyph {
 class RecapOdometer {
   /// [formatted] is the final text, such as 43,12,480, and [suffix] follows it.
   RecapOdometer(this.formatted, TextStyle style,
-      {required double maxWidth, String suffix = '', this.prefix = ''}) {
+      {required double maxWidth,
+      String suffix = '',
+      this.prefix = '',
+      this.depth = _depth,
+      this.skew = _skew}) {
     var sized = style;
     _build(sized, suffix);
     if (_fullWidth > maxWidth) {
@@ -32,6 +36,8 @@ class RecapOdometer {
   }
 
   final String formatted, prefix;
+  final List<Offset> depth;
+  final double skew;
   final Map<String, _Glyph> _glyphs = {};
   _Glyph? _suffix, _prefix;
   double _column = 0;
@@ -90,10 +96,10 @@ class RecapOdometer {
 
     canvas.save();
     canvas.translate(centre, top + height);
-    canvas.skew(_skew, 0);
+    canvas.skew(skew, 0);
     canvas.translate(-centre, -(top + height));
     // All the depth first, so no column's face sits under its neighbour's.
-    for (final step in _depth) {
+    for (final step in depth) {
       _run(canvas, cells, x0 + step.dx, top + step.dy, theme.headerDepth,
           opacity, (g) => g.fill);
     }

@@ -39,14 +39,13 @@ class _SandboxChapterPageState extends State<SandboxChapterPage> {
   bool _covered = true;
 
   /// The sky the chapter's first frame opens on.
-  late final RecapTheme _sky = widget.chapter == null
-      ? RecapColors.openSky
-      : sandboxScript()
-          .firstWhere((spec) => spec.chapter == widget.chapter!.number - 1)
-          .seasons
-          .first
-          .$2
-          .theme;
+  late final RecapTheme _sky = sandboxScript()
+      .firstWhere(
+          (spec) => spec.chapter == (widget.chapter?.number ?? 1) - 1)
+      .seasons
+      .first
+      .$2
+      .theme;
 
   @override
   void initState() {

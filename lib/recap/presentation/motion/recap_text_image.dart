@@ -59,5 +59,24 @@ class RecapTextImage {
     );
   }
 
+  /// The first and last inked rows, as shares of the line box.
+  Future<(double, double)> inkRows() async {
+    final data = await _image.toByteData();
+    final w = _image.width;
+    int? first;
+    var last = 0;
+    for (var y = 0; y < _image.height; y++) {
+      for (var x = 0; x < w; x++) {
+        if (data!.getUint8((y * w + x) * 4 + 3) > 127) {
+          first ??= y;
+          last = y + 1;
+          break;
+        }
+      }
+    }
+    final box = height * _density;
+    return ((first ?? 0) / box, last / box);
+  }
+
   void dispose() => _image.dispose();
 }

@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 /// The lands behind the story. Each has far, mid, haze, path and front layers.
-enum RecapLandSet { open, hyd, hood, assam, mp, pattern, hill }
+enum RecapLandSet { open, hyd, hood, assam, mp, pattern, hill, snow, bloom }
 
 /// The depth system, on the 358 x 726 scene it was drawn on.
 abstract final class RecapDepthDimens {

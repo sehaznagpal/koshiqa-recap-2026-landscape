@@ -1,10 +1,8 @@
 abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
 
   static String hello(String name) =>
-      'Hey $name. You left a few things behind in 2026.';
-  static const String comeAlong =
-      "Come, let's go back to simpler times and find them. "
-      'All we have to do is walk.';
+      'Hey $name. You left a few things behind in 2026. '
+      "Come, let's walk back and find them.";
   static const String presents = 'Koshiqa presents';
   static const String titleTop = 'RECAP';
   static const String titleBottom = '2026';
@@ -17,21 +15,20 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String stepsMore = 'more steps.';
 
   static const String daysLead = 'You showed up on';
-  static const String daysSuffix = ' DAYS';
-  static const String daysAside = 'Rain, weddings, Mondays and all.';
+  static const String daysAside = 'days. Rain, weddings, Mondays and all.';
 
   // A no-break space (\u00A0) keeps a date, place or "10K" on its line.
   static const String bestAsk = 'Your biggest day?';
-  static String bestDate(String date) => date.replaceAll(' ', '\u00A0');
-  static const String bestSuffix = ' STEPS';
-  static const String bestAside = 'What were you running from?';
+  static String bestDate(String date) =>
+      '$bestAsk ${date.replaceAll(' ', '\u00A0')}.';
+  static const String bestAside = 'steps. What were you running from?';
 
-  static const String trophy = 'THE TROPHY';
-  static String streakStat(int days) => '$days days in a row';
-  static String streakMessage(int rank) =>
-      '#$rank on the streak board. That takes heart. Keep it up!';
+  static const String streakLead = 'You kept your streak alive for';
+  static const String streakAfter = 'days in a row.';
+  static String streakBoard(int rank) =>
+      "That's #$rank on the streak board.";
   static const String intoShell =
-      "Into the shell it goes. Let's see what else is out there.";
+      "Into the shell it goes. Now, let's jump into different states.";
 
   // The walk across the contest lands.
   static String welcome(String place) => 'Welcome to $place';

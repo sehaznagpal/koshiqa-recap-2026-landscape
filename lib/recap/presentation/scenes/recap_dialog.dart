@@ -24,7 +24,9 @@ class RecapDialog {
   final RecapWords _words;
   final RecapTextImage _tag;
 
-  void paint(Canvas canvas, double time, double height, double leaveAt) {
+  /// [aside] is how far right of his usual place he stands.
+  void paint(Canvas canvas, double time, double height, double leaveAt,
+      {double aside = 0}) {
     if (time < cue.at || cue.at >= leaveAt) return;
     final open = recapEnter(time, cue.at, RecapTimings.dialogOpen);
     final leave = recapLeave(time - min(cue.until, leaveAt));
@@ -61,9 +63,12 @@ class RecapDialog {
     }
 
     final bottom = box.height;
+    canvas.save();
+    canvas.translate(aside, 0);
     part('tail_lip', Rect.fromLTWH(39, bottom + 3, 21, 12), theme.lip);
     part('tail_border', Rect.fromLTWH(39, bottom - 6, 21, 15), theme.ink);
     part('tail_panel', Rect.fromLTWH(42, bottom - 6, 15, 12), theme.dialog);
+    canvas.restore();
     if (stage.world.clock % 0.9 < 0.6) {
       part('next_arrow', Rect.fromLTWH(box.width - 30, bottom - 21, 15, 9),
           theme.ink);
@@ -74,7 +79,8 @@ class RecapDialog {
         at: cue.at + RecapTimings.dialogOpen,
         color: theme.ink,
         opacity: alpha,
-        whole: true);
+        whole: !cue.beat.typed,
+        stagger: RecapTimings.typeWord);
 
     final tag = Paint()..color = theme.ink.withValues(alpha: alpha);
     canvas.drawRect(Rect.fromLTWH(15, -12, _tag.width + 18, 27), tag);

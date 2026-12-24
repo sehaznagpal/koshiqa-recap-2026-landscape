@@ -15,6 +15,20 @@ abstract final class RecapTextStyles {
   static TextStyle get bar => _jersey(26);
   static TextStyle get tag => _jersey(22);
 
+  /// A stat's number, its top line and its closing line.
+  static TextStyle get statNumber => _jersey(186.67);
+  static TextStyle get statTop => GoogleFonts.spaceGrotesk(
+      fontSize: 20,
+      height: 1.3,
+      fontWeight: FontWeight.w500,
+      color: RecapColors.opaque);
+  static TextStyle get statClosing => GoogleFonts.spaceGrotesk(
+      fontSize: 16, height: 1.35, color: RecapColors.opaque);
+
+  /// Above the title.
+  static TextStyle get presents => GoogleFonts.spaceGrotesk(
+      fontSize: 20, fontWeight: FontWeight.w300, color: RecapColors.opaque);
+
   static TextStyle get bodyLarge => GoogleFonts.spaceGrotesk(
       fontSize: 22,
       height: 1.35,

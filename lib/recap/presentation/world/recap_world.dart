@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
-import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 
 enum RecapSeason {
   openSky,
@@ -17,7 +16,10 @@ enum RecapSeason {
   plum,
   lilac,
   dusk,
-  midnight
+  midnight,
+
+  /// The spring of a date; [spring] is Hyderabad's orange.
+  blossom
 }
 
 extension RecapSeasonTheme on RecapSeason {
@@ -34,6 +36,7 @@ extension RecapSeasonTheme on RecapSeason {
         RecapSeason.lilac => RecapColors.lilac,
         RecapSeason.dusk => RecapColors.dusk,
         RecapSeason.midnight => RecapColors.midnight,
+        RecapSeason.blossom => RecapColors.blossom,
         _ => RecapColors.golden[index - RecapSeason.golden.index],
       };
 }
@@ -94,6 +97,9 @@ class RecapWorld {
     sink = 0;
     fireflies = 0;
     dawn = null;
+    for (final s in RecapSeason.values) {
+      weather[s] = s == first && s != RecapSeason.openSky ? 1 : 0;
+    }
   }
 
   void advance(double dt,
@@ -102,6 +108,7 @@ class RecapWorld {
       required double targetSpeed,
       double blend = RecapTimings.themeBlend,
       double glimmer = 0,
+      double fade = RecapTimings.weatherFade,
       RecapLandSet? ground}) {
     if (ground != null && ground != land) {
       // The very first land has nothing to take over from.
@@ -127,11 +134,9 @@ class RecapWorld {
     still = speed == 0 ? still + dt : 0;
     for (final s in RecapSeason.values) {
       final target = s == falling && s != RecapSeason.openSky ? 1.0 : 0.0;
-      final step = dt / RecapTimings.weatherFade;
+      final step = dt / fade;
       weather[s] = weather[s]! +
           (target - weather[s]!).clamp(-step, step).toDouble();
     }
   }
-
-  double fade(double at) => recapSpan(clock, at, at + 1);
 }

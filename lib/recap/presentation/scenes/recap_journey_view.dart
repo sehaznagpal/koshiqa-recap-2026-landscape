@@ -115,7 +115,10 @@ class RecapJourneyView {
       {required double shift,
       required double textScale,
       required bool resting,
-      required double breath}) {
+      required double breath,
+      double glide = 0,
+      bool sky = true,
+      bool walker = true}) {
     final at = _step.start + min(t, _end);
     final camera = journey.camera(at);
     final (from, to, mix) = _sky(camera);
@@ -143,7 +146,7 @@ class RecapJourneyView {
     final view = Rect.fromLTRB(_home - focus / zoom, feet - feet / zoom,
         _home + (_w - focus) / zoom, feet + (height - feet) / zoom);
 
-    _paintSky(canvas, height, theme, share, camera);
+    if (sky) _paintSky(canvas, height, theme, share, camera);
     canvas.save();
     canvas.translate(focus, feet);
     canvas.scale(zoom);
@@ -189,8 +192,12 @@ class RecapJourneyView {
       }
     }
     final hold = RecapHoldPoint(
-        _home + shift, RecapStage.headTop(height) + drop, feet + drop);
+        _home + shift + glide, RecapStage.headTop(height) + drop, feet + drop);
     final away = recapLeave(t - leaveAt);
+    if (!walker) {
+      canvas.restore();
+      return;
+    }
     canvas.save();
     // He sways for balance.
     canvas.translate(hold.x, hold.feet);
@@ -198,20 +205,29 @@ class RecapJourneyView {
     canvas.translate(-hold.x, -hold.feet);
     // While it rests on a missed contest he carries on waiting.
     final waiting = resting && _step.waiting ? _waiting : null;
-    _paintTorty(canvas, height, at, hold, shift, drop - breath, resting,
-        waiting ?? journey.act(at));
+    _paintTorty(canvas, height, at, hold, shift + glide, shift,
+        drop - breath, resting, waiting ?? journey.act(at));
     _paintMedals(canvas, at, hold);
     canvas.restore();
     _paintItems(canvas, at, camera, hold, away, screen);
     canvas.restore();
 
-    _paintWeather(canvas, height, textScale);
+    paintWeather(canvas, height, textScale);
     _paintText(canvas, t, height, leaveAt, theme, textScale);
   }
 
+  /// The sun, clouds and kites it opens on, for the walk into it.
+  void paintArrivingSky(Canvas canvas, double height, double amount) {
+    final first = journey.lands.first.season;
+    _paintSky(canvas, height, first.theme,
+        (s) => s == first ? amount : 0, 0,
+        colours: false);
+  }
+
   void _paintSky(Canvas canvas, double height, RecapTheme theme,
-      double Function(RecapSeason) share, double camera) {
-    canvas.drawRect(
+      double Function(RecapSeason) share, double camera,
+      {bool colours = true}) {
+    if (colours) canvas.drawRect(
         Rect.fromLTWH(0, 0, _w, height),
         Paint()
           ..shader = ui.Gradient.linear(
@@ -237,9 +253,10 @@ class RecapJourneyView {
   }
 
   /// Rain and leaves, kept out of the sky the words stand in.
-  void _paintWeather(Canvas canvas, double height, double textScale) {
+  void paintWeather(Canvas canvas, double height, double textScale,
+      {double cleared = 1}) {
     _prepare(textScale);
-    final clear = height * _textAt + _textHeight;
+    final clear = (height * _textAt + _textHeight) * cleared - 40 * (1 - cleared);
     final whole = Rect.fromLTWH(0, 0, _w, height);
     canvas.saveLayer(whole, Paint());
     stage.weather(canvas, height);
@@ -316,7 +333,7 @@ class RecapJourneyView {
   }
 
   void _paintTorty(Canvas canvas, double height, double at, RecapHoldPoint hold,
-      double shift, double drop, bool resting, RecapAct? act) {
+      double offset, double shift, double drop, bool resting, RecapAct? act) {
     final found = _finding(at);
     final bend = found == null ? 0.0 : found.$1.bending(found.$2);
     // The rocket pulls him up onto his toes before it goes.
@@ -340,7 +357,7 @@ class RecapJourneyView {
         1 - 0.2 * bend - 0.07 * squash + 0.07 * tug);
     canvas.translate(-hold.x, -hold.feet);
     stage.torty(canvas, height, pose,
-        lift: -drop + bob + 6 * tug, shift: shift);
+        lift: -drop + bob + 6 * tug, shift: offset);
     canvas.restore();
     if (act != null) _paintHeld(canvas, hold, act);
   }

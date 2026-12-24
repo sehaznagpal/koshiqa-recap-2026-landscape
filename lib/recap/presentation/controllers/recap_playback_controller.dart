@@ -50,7 +50,11 @@ class RecapPlaybackController extends ChangeNotifier {
 
   /// How fast the clock runs, so the next beat is in soon enough.
   double get rate {
-    if (_ready || _since < RecapTimings.textLeave) return 1;
+    if (_ready ||
+        _since < RecapTimings.textLeave ||
+        (timeline?.unhurried ?? false)) {
+      return 1;
+    }
     return max(
         1,
         (_span - RecapTimings.textLeave) /
@@ -79,15 +83,17 @@ class RecapPlaybackController extends ChangeNotifier {
 
   /// Scene time from here to the next beat, across any scenes between.
   void _measure() {
-    var span = 0.0, from = _time, passed = _passed;
+    // Unhurried scenes on the way are allowed their full length.
+    var span = 0.0, from = _time, passed = _passed, slack = 0.0;
     for (var i = _index; i < _timelines.length; i++) {
       final scene = _timelines[i];
-      _limit = scene.entrance;
+      _limit = scene.entrance + slack;
       if (passed < scene.stops.length) {
         span += scene.stops[passed].rest - from;
         break;
       }
       span += scene.leaveAt + scene.outro - from;
+      if (scene.unhurried) slack += scene.leaveAt + scene.outro - from;
       from = 0;
       passed = 0;
     }

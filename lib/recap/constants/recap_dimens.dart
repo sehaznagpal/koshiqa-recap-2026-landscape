@@ -39,7 +39,7 @@ abstract final class RecapDimens {
   /// Background things stand at the top of the path, this far above his feet.
   static const double pathAboveFeet = 30;
 
-  static const Size button = Size(204, 60);
+  static const Size button = Size(150, 44);
 
   static const double dialogLeft = 23;
   static const double dialogWidth = 300;

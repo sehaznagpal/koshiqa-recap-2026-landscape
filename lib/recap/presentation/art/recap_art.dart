@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:koshiqa/recap/constants/recap_assets.dart';
 import 'package:koshiqa/recap/constants/recap_text_styles.dart';
+import 'package:koshiqa/recap/presentation/motion/recap_ink.dart';
 
 /// Every view of Torty. The walk frames stay together and in order.
 enum RecapPose {
@@ -71,6 +72,18 @@ class RecapArt {
 
   /// Every depth layer, kept beside the vectors.
   static const List<String> depthLayers = [
+    'depth_bloom_backprops',
+    'depth_bloom_far',
+    'depth_bloom_front',
+    'depth_bloom_haze',
+    'depth_bloom_mid',
+    'depth_bloom_path',
+    'depth_snow_backprops',
+    'depth_snow_far',
+    'depth_snow_front',
+    'depth_snow_haze',
+    'depth_snow_mid',
+    'depth_snow_path',
     'depth_assam_far',
     'depth_assam_front',
     'depth_assam_haze',
@@ -166,5 +179,6 @@ class RecapArt {
       RecapTextStyles.caption;
       await GoogleFonts.pendingFonts();
     } catch (_) {}
+    await RecapInk.measure();
   }
 }

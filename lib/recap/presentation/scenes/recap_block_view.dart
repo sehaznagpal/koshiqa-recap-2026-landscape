@@ -7,6 +7,7 @@ import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_text_styles.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
+import 'package:koshiqa/recap/presentation/motion/recap_ink.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_odometer.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_text_image.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
@@ -32,7 +33,9 @@ class RecapBlockView {
         case RecapLineKind.large || RecapLineKind.small:
           _items.add(RecapWords(
             line.text,
-            line.kind == RecapLineKind.large
+            _title
+                ? RecapTextStyles.presents
+                : line.kind == RecapLineKind.large
                 ? RecapTextStyles.bodyLarge
                 : RecapTextStyles.bodySmall,
             maxWidth: RecapDimens.textWidth,
@@ -44,6 +47,29 @@ class RecapBlockView {
 
   final RecapCue cue;
   final RecapStage stage;
+
+  /// The opening lockup: it carries the button.
+  late final bool _title =
+      cue.beat.lines.any((line) => line.kind == RecapLineKind.button);
+
+  /// 8 between what is seen of the two title lines, 12 above them and 32 below.
+  (List<double>, double) _lockup(double height) {
+    final title = _items[1] as RecapOdometer;
+    final inkTop = RecapInk.digit.$1 * title.height;
+    // The title's depth runs 12 below its face.
+    final seen =
+        (RecapInk.digit.$2 - RecapInk.digit.$1) * title.height + 12;
+    final lead = _heightOf(_items[0]);
+    final total = lead + 12 + seen * 2 + 8 + 32 + RecapDimens.button.height;
+    final top = max(RecapDimens.skyTop + RecapDimens.textGap,
+        (RecapStage.headTop(height) - total) / 2);
+    final first = top + lead + 12;
+    final second = first + seen + 8;
+    return (
+      [top, first - inkTop, second - inkTop, second + seen + 32],
+      1,
+    );
+  }
   final List<Object> _items = [];
 
   double _heightOf(Object item) => switch (item) {
@@ -110,7 +136,7 @@ class RecapBlockView {
     final leave = recapLeave(exit);
     if (leave >= 1) return;
 
-    final (tops, fit) = _layout(height);
+    final (tops, fit) = _title ? _lockup(height) : _layout(height);
     const centre = RecapDimens.designWidth / 2;
     final theme = stage.world.theme;
     for (var i = 0; i < _items.length; i++) {
@@ -119,12 +145,20 @@ class RecapBlockView {
       final y = tops[i];
       switch (_items[i]) {
         case RecapWords words:
+          canvas.save();
+          if (_title) {
+            // A synthetic slant about the line's own foot.
+            canvas.translate(centre, y + words.height);
+            canvas.skew(-0.18, 0);
+            canvas.translate(-centre, -(y + words.height));
+          }
           words.paint(canvas, time,
               left: centre,
               top: y,
               at: at,
               color: theme.ink,
               exit: exit);
+          canvas.restore();
         case RecapOdometer header:
           _header(canvas, time, header, line, at, y, fit, leave, theme);
         case RecapTextImage label:
@@ -190,7 +224,7 @@ class RecapBlockView {
                 headerDepth: theme.lip,
                 headerShine: theme.ink,
               )
-            : theme,
+            : RecapColors.openSky,
         value: value,
         opacity: 1 - leave);
     canvas.restore();
@@ -219,15 +253,19 @@ class RecapBlockView {
       );
     }
 
-    part('button_lip', Rect.fromLTWH(left, top + 48, width, 12), theme.lip);
-    final sink = down ? 4.0 : 0.0;
-    part('button_ink', Rect.fromLTWH(left, top + sink, width, 56), theme.ink);
-    label.paint(
-        canvas,
-        Offset(left + (width - label.width) / 2,
-            top + sink + 27 - label.height / 2),
-        theme.label,
-        alpha);
+    final tall = RecapDimens.button.height;
+    part('button_lip',
+        Rect.fromLTWH(left, top + tall * 0.8, width, tall * 0.2), theme.lip);
+    final sink = down ? 3.0 : 0.0;
+    part('button_ink', Rect.fromLTWH(left, top + sink, width, tall * 0.93),
+        theme.ink);
+    const small = 0.75;
+    canvas.save();
+    canvas.translate(left + width / 2, top + sink + tall * 0.45);
+    canvas.scale(small);
+    label.paint(canvas, Offset(-label.width / 2, -label.height / 2),
+        theme.label, alpha);
+    canvas.restore();
   }
 
   void dispose() {

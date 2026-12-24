@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:koshiqa/recap/constants/recap_assets.dart';
 import 'package:koshiqa/recap/constants/recap_text_styles.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
+import 'package:koshiqa/recap/presentation/motion/recap_ink.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 import 'package:koshiqa/sandbox/sandbox_chapters.dart';
@@ -42,6 +43,7 @@ String _prefix(RecapSeason season) {
   return switch (season) {
     RecapSeason.openSky => 'open',
     RecapSeason.dusk || RecapSeason.midnight => 'night',
+    RecapSeason.blossom => 'spring',
     _ => season.name,
   };
 }
@@ -61,6 +63,7 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
     RecapTextStyles.dialog;
     await GoogleFonts.pendingFonts();
   } catch (_) {}
+  await RecapInk.measure();
 
   final number = chapter ?? 1;
   final specs =
@@ -76,6 +79,7 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
   final found = {
     for (final spec in specs)
       if (spec.moment case final RecapMoment moment) moment.item,
+    if (specs.any((spec) => spec.trophy != null)) RecapItem.trophy,
     for (final spec in specs)
       if (spec.leg case (final journey, _))
         for (final pickup in journey.pickups) pickup.item,
@@ -101,7 +105,7 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
   Future<void> item(RecapItem item) async =>
       items[item] = await recapImage(RecapAssets.item(item.name));
 
-  final walking = specs.any((spec) => spec.leg != null);
+  final walking = specs.any((spec) => spec.leg != null || spec.handoff != null);
   bool now(String name) =>
       name.startsWith('depth_') ||
       _shared.contains(name) ||

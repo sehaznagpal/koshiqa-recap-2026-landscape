@@ -51,9 +51,9 @@ class _RecapPlayerState extends State<RecapPlayer> {
     if (chapter != null) {
       start = max(
           0, _scenes.indexWhere((scene) => scene.spec.chapter == chapter - 1));
-      // The world is already in that chapter's first season.
-      _scenes.first.stage.world.startIn(_scenes[start].spec.seasons.first.$2);
     }
+    // The world is already in the first season shown.
+    _scenes.first.stage.world.startIn(_scenes[start].spec.seasons.first.$2);
     _playback
         .attach([for (final scene in _scenes) scene.timeline], start: start);
     widget.keys.onConfirm = _confirm;
