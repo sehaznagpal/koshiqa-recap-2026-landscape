@@ -1,4 +1,5 @@
 import 'package:flutter/painting.dart';
+import 'package:koshiqa/recap/constants/recap_timings.dart';
 
 /// Where the story waits for a tap, and where it carries on from. A null
 /// [resume] never waits: it only marks what must be in soon. [own] beats have
@@ -18,13 +19,12 @@ class RecapTimeline {
       this.hold = 3,
       this.outro = 0,
       this.stops = const [],
-      this.steady = const []});
+      this.entrance = RecapTimings.entranceMax});
 
   final List<RecapStop> stops;
 
-  /// Stretches, in scene time, that always play at their own speed. They must
-  /// not overlap.
-  final List<(double, double)> steady;
+  /// The longest a tap may take to bring this scene's beat in.
+  final double entrance;
 
   final double intro, hold, outro;
 

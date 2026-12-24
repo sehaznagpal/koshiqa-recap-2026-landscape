@@ -110,10 +110,31 @@ abstract final class RecapTimings {
   /// than [entranceMax]; anything longer plays faster.
   static const double entranceMax = 2.5;
 
-  /// The prompt shows at once for the first beats, then only after a wait.
-  static const int promptBeats = 3;
-  static const double promptIdle = 3;
-  static const double promptPulse = 1.2;
+  /// One slow pulse of the arrow keys while a beat waits.
+  static const double keyPulse = 1.8;
+
+  /// Unhurried pacing, for chapters told beat by beat. Limits are on top of
+  /// [moveBetween], the walk from one beat to the next.
+  static const double entranceLong = 5.4;
+  static const double entranceText = 3.5;
+  static const double moveBetween = 0.9;
+
+  /// An item: noticed, run to, taken, celebrated.
+  static const double spotIt = 0.7;
+  static const double runToItem = 1.5;
+  static const double takeItem = 1.2;
+  static const double celebrate = 1.8;
+
+  static const double bridgeCross = 4.5;
+
+  /// When a beat's words start, and between one line and the next.
+  static const double textStart = 0.4;
+  static const double textStagger = 0.9;
+  static const double slowCount = 1.4;
+  static const double monthEvery = 1.1;
+
+  /// How long a number stands before it climbs.
+  static const double standsFor = 1.2;
 
   /// Torty's breathing while he rests.
   static const double breath = 2.4;

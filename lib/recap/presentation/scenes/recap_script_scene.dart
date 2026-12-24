@@ -72,18 +72,10 @@ class RecapScriptScene extends RecapScene {
     }
     if (spec.leg case (final journey, final index)) {
       final step = journey.steps[index];
-      var rest = 0.0;
-      for (final line in step.lines) {
-        rest = max(rest, line.landed);
-      }
-      for (final pickup in journey.pickups) {
-        if (pickup.start != step.start) continue;
-        rest = max(rest, pickup.held + pickup.celebration.length);
-      }
-      if (step.cues.isEmpty) return [RecapStop(rest, step.textUntil)];
+      if (step.cues.isEmpty) return [RecapStop(step.rest, step.textUntil)];
       final talk = step.cues.first;
       return [
-        RecapStop(min(rest, talk.at), talk.at),
+        RecapStop(min(step.rest, talk.at), talk.at),
         RecapStop(talk.at + talk.beat.enter, talk.until),
       ];
     }
@@ -107,32 +99,20 @@ class RecapScriptScene extends RecapScene {
     ];
   }
 
-  /// Stretches never hurried, so each expression can be read: an item's
-  /// first three seconds, and any other face along the walk.
-  List<(double, double)> get _steady {
-    if (spec.leg case (final journey, final index)) {
-      final step = journey.steps[index];
-      final windows = [
-        for (final pickup in journey.pickups)
-          if (pickup.start == step.start) (pickup.spot, pickup.spot + 3),
-      ];
-      if (windows.isNotEmpty) return windows;
-      final end = step.duration + RecapTimings.textLeave;
-      return [
-        for (final act in journey.acts)
-          if (act.to > step.start && act.from < step.start + end)
-            (max(0, act.from - step.start), min(end, act.to - step.start)),
-      ];
-    }
-    return const [];
-  }
+  double get _entrance => switch (spec.leg) {
+        (final journey, final index) => RecapTimings.moveBetween +
+            (journey.steps[index].long
+                ? RecapTimings.entranceLong
+                : RecapTimings.entranceText),
+        null => RecapTimings.entranceMax,
+      };
 
   @override
   late final RecapTimeline timeline = RecapTimeline(
         intro: spec.duration,
         hold: 0,
         stops: _stops,
-        steady: _steady,
+        entrance: _entrance,
         outro: spec.ending == RecapEnding.card
             ? 0
             : RecapTimings.textLeave +

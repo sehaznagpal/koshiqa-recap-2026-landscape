@@ -30,7 +30,7 @@ const Map<RecapSeason, List<_Prop>> _landmarks = {
   ],
   RecapSeason.autumn: [
     ('land_fort', Size(300, 180), 0, 60),
-    ('land_saltree', Size(112, 208), 0, 300),
+    ('land_saltree', Size(112, 208), 0, 250),
     ('land_saltree', Size(112, 208), 360, 60),
     ('land_saltree', Size(84, 156), 420, 250),
     ('land_fort', Size(200, 120), 760, 120),
@@ -192,7 +192,7 @@ class RecapScenery {
       for (final (art, size, past, left) in _landmarks[land.season]!) {
         final x = left + (land.arrival + past - camera) * _mid;
         if (x > view.right || x + size.width < view.left) continue;
-        if (land.season == RecapSeason.autumn && past == 360) {
+        if (land.season == RecapSeason.autumn && past == 0 && art == 'land_saltree') {
           _tail(canvas, x + size.width / 2, feet - 44);
         }
         stage.vector(canvas, art, Offset(x, feet - 16 - size.height) & size);
@@ -219,11 +219,14 @@ class RecapScenery {
 
   /// A tiger's tail, flicking from behind the trunk.
   void _tail(Canvas canvas, double x, double y) {
+    // Drawn in behind the trunk well before he could reach it.
+    final out = ((x - 200) / 40).clamp(0.0, 1.0);
+    if (out <= 0) return;
     final flick = sin(_clock * 3);
     for (var i = 0; i < 9; i++) {
       final lift = i * i * 0.45 * (0.7 + 0.3 * flick);
-      _box(canvas, x + i * 6, y - lift, 8, 8,
-          i % 3 == 2 ? RecapColors.tigerStripe : RecapColors.tiger);
+      _box(canvas, x + i * 6 * out, y - lift, 8, 8,
+          i % 3 == 2 ? RecapColors.tigerStripe : RecapColors.tiger, out);
     }
   }
 

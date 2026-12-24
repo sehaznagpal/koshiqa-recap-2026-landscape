@@ -51,11 +51,12 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String tookHome = 'You crossed all that and took home';
   static const String medalsAfter =
       'medals, and moved from the 10K\u00A0Club to the 12K\u00A0Club.';
-  static const String contestLead =
-      'Something about a contest gets you moving. You hit 10K\u00A0on';
+  static const String regularLead = 'On regular days, you hit 10K';
+  static const String ofTheTime = 'of the time.';
+  static const String giveContest = 'But give you a contest?';
+  static String contestAfter(int regular) =>
+      'of contest days. Regular days: $regular%.';
   static const String percent = '%';
-  static const String contestDays = 'of contest days';
-  static const String otherDays = 'of other days';
   static String ranked(String state) => state.isEmpty
       ? 'You ranked'
       : 'Back home in $state, you ranked';
@@ -157,5 +158,4 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String errorGeneric = 'Something went wrong. Please try again.';
   static const String retry = 'Retry';
 
-  static const String tapToContinue = 'Tap to continue';
 }

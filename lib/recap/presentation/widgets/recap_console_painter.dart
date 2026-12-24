@@ -41,8 +41,9 @@ class RecapConsolePainter extends CustomPainter {
     _image(canvas, art.buttonO, RecapConsoleDimens.buttonO);
     for (final key in RecapKey.values) {
       final pose = keys.pose(key);
-      if (pose == null) continue;
-      final (depth, lit) = pose;
+      final glow = pose == null ? keys.glow(key) : null;
+      if (pose == null && glow == null) continue;
+      final (depth, lit) = pose ?? (glow!.$1, false);
       final design = key == RecapKey.o
           ? RecapConsoleDimens.buttonO
           : RecapConsoleDimens.dpad;
@@ -54,6 +55,17 @@ class RecapConsolePainter extends CustomPainter {
             (depth.round() + 1) * width, lit ? height : 0, width, height),
         layout.control(design),
         _paint,
+      );
+      if (glow == null) continue;
+      // The lit frame over the grey one, as strong as the pulse.
+      canvas.drawImageRect(
+        sheet,
+        Rect.fromLTWH((depth.round() + 1) * width, height, width, height),
+        layout.control(design),
+        Paint()
+          ..filterQuality = FilterQuality.none
+          ..isAntiAlias = false
+          ..color = Color.fromRGBO(255, 255, 255, glow.$2),
       );
     }
     canvas.restore();

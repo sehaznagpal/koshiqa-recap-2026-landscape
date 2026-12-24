@@ -19,13 +19,9 @@ class RecapPlaybackController extends ChangeNotifier {
   bool _ready = false;
 
   /// Since the last tap moved the story, how far the next beat was then, and
-  /// how long the user has left the screen alone.
-  double _since = 0, _span = 0, _idle = 0;
-
-  /// Seconds of the way to the next beat that are never hurried.
-  double _steady = 0;
+  /// the longest it may take to get there.
+  double _since = 0, _span = 0, _limit = RecapTimings.entranceMax;
   bool _tapped = false;
-  int _beats = 0;
 
   int get index => _index;
   double get time => _time;
@@ -33,10 +29,6 @@ class RecapPlaybackController extends ChangeNotifier {
   double get speed => _speed;
   int get length => _timelines.length;
   bool get isLast => _index >= _timelines.length - 1;
-
-  /// Seconds on screen, resting or not.
-  double get clock => _clock;
-  double _clock = 0;
 
   /// The beat is in and waiting for a tap.
   bool get ready => _ready;
@@ -53,28 +45,16 @@ class RecapPlaybackController extends ChangeNotifier {
     return _passed < stops.length ? stops[_passed] : null;
   }
 
-  bool get showPrompt =>
-      _ready &&
-      !(_stop?.own ?? false) &&
-      (_beats <= RecapTimings.promptBeats || _idle >= RecapTimings.promptIdle);
-
   /// The frame shown with reduced motion: the coming beat at rest.
   double get stillTime => _ready ? _time : _stop?.rest ?? _time;
 
   /// How fast the clock runs, so the next beat is in soon enough.
   double get rate {
     if (_ready || _since < RecapTimings.textLeave) return 1;
-    final steady = timeline?.steady ?? const <(double, double)>[];
-    if (steady.any((w) => _time >= w.$1 && _time < w.$2)) return 1;
     return max(
         1,
         (_span - RecapTimings.textLeave) /
-            max(
-                0.6,
-                RecapTimings.entranceMax -
-                    RecapTimings.textLeave -
-                    0.1 -
-                    _steady));
+            (_limit - RecapTimings.textLeave - 0.1));
   }
 
   double get progress =>
@@ -83,8 +63,6 @@ class RecapPlaybackController extends ChangeNotifier {
   void attach(List<RecapTimeline> timelines, {int start = 0}) {
     _timelines = timelines;
     _paused = false;
-    _beats = 0;
-    _idle = 0;
     _tapped = false;
     _start(start, 0);
   }
@@ -101,34 +79,23 @@ class RecapPlaybackController extends ChangeNotifier {
 
   /// Scene time from here to the next beat, across any scenes between.
   void _measure() {
-    var span = 0.0, steady = 0.0, from = _time, passed = _passed;
-    void add(RecapTimeline scene, double to) {
-      var own = 0.0;
-      for (final (a, b) in scene.steady) {
-        own += max(0.0, min(b, to) - max(a, from));
-      }
-      steady += own;
-      span += to - from - own;
-    }
-
+    var span = 0.0, from = _time, passed = _passed;
     for (var i = _index; i < _timelines.length; i++) {
       final scene = _timelines[i];
+      _limit = scene.entrance;
       if (passed < scene.stops.length) {
-        add(scene, scene.stops[passed].rest);
+        span += scene.stops[passed].rest - from;
         break;
       }
-      add(scene, scene.leaveAt + scene.outro);
+      span += scene.leaveAt + scene.outro - from;
       from = 0;
       passed = 0;
     }
     _span = span;
-    _steady = steady;
   }
 
   void tick(double seconds) {
     if (timeline == null || _paused) return;
-    _idle += seconds;
-    _clock += seconds;
     if (!_ready) {
       final step = seconds * _speed * rate;
       _since += seconds * _speed;
@@ -141,7 +108,6 @@ class RecapPlaybackController extends ChangeNotifier {
         } else {
           _time = stop.rest;
           _ready = true;
-          _beats++;
         }
       } else {
         _time += step;
@@ -155,9 +121,6 @@ class RecapPlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The user touched something.
-  void touched() => _idle = 0;
-
   /// On to the next beat. Ignored until this one is in.
   void next() {
     final resume = _stop?.resume;
@@ -168,7 +131,6 @@ class RecapPlaybackController extends ChangeNotifier {
     _paused = false;
     _tapped = true;
     _since = 0;
-    _idle = 0;
     _measure();
     notifyListeners();
   }
@@ -191,7 +153,6 @@ class RecapPlaybackController extends ChangeNotifier {
     _time = _stop!.rest;
     _ready = true;
     _paused = false;
-    _idle = 0;
     notifyListeners();
   }
 
@@ -199,7 +160,6 @@ class RecapPlaybackController extends ChangeNotifier {
     if (_timelines.isEmpty) return;
     _paused = false;
     _tapped = false;
-    _idle = 0;
     _start(index.clamp(0, _timelines.length - 1), 0);
     notifyListeners();
   }

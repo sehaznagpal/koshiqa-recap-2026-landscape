@@ -19,14 +19,15 @@ void _item(Canvas canvas, RecapStage stage, RecapItem item, Offset centre,
 class RecapLiftOff extends RecapCelebration {
   const RecapLiftOff();
 
-  static const double _from = 0.5, _flight = 1.5;
+  static const double _from = 0.5, _flight = 1.3;
 
   @override
   double get length => _from + _flight;
 
   Offset _at(RecapHoldPoint hold, double p) => Offset(
         hold.x - 38 * Curves.easeOut.transform(p),
-        hold.overhead.dy - (hold.overhead.dy + 80) * p * p,
+        // Slow off the mark, then away.
+        hold.overhead.dy - (hold.overhead.dy + 80) * p * p * p,
       );
 
   @override
@@ -57,10 +58,10 @@ class RecapYoYo extends RecapCelebration {
   const RecapYoYo();
 
   /// When it leaves his hand and when it is back.
-  static const double drop = 0.05, back = 0.5;
+  static const double drop = 0.2, back = 1.6;
 
   @override
-  double get length => back + 0.2;
+  double get length => RecapTimings.celebrate;
 
   @override
   RecapPose pose(double s) => s < back ? RecapPose.happy : RecapPose.laugh;
@@ -69,15 +70,20 @@ class RecapYoYo extends RecapCelebration {
   void paint(Canvas canvas, RecapStage stage, RecapItem item,
       RecapHoldPoint hold, double s, double away) {
     final hand = Offset(hold.x + 44, hold.head + 36);
-    final down = Curves.easeIn.transform(recapSpan(s, drop, drop + 0.2)) -
-        Curves.easeInCubic.transform(recapSpan(s, back - 0.15, back));
+    // Down it goes, hangs swaying at the end of its string, and climbs back.
+    final down = Curves.easeInOut.transform(recapSpan(s, drop, drop + 0.5)) -
+        Curves.easeInOut.transform(recapSpan(s, back - 0.45, back));
     final moved = Curves.easeOut.transform(recapSpan(s, 0, drop));
     final held = Offset.lerp(hold.overhead, hand, moved)!;
-    final centre = held + Offset(0, (hold.feet - 12 - hand.dy) * down);
+    final centre = held +
+        Offset(sin(s * 7) * 5 * down, (hold.feet - 12 - hand.dy) * down);
     if (down > 0) {
-      canvas.drawRect(
-          Rect.fromLTRB(hand.dx - 1, hand.dy, hand.dx + 1, centre.dy),
-          Paint()..color = stage.world.theme.ink);
+      canvas.drawLine(
+          hand,
+          centre,
+          Paint()
+            ..strokeWidth = 2
+            ..color = stage.world.theme.ink);
     }
     // It goes into his shell as the screen leaves.
     final into = Offset(hold.x - 12, hold.head + RecapDimens.shellDepth);
@@ -92,7 +98,7 @@ class RecapYoYo extends RecapCelebration {
 class RecapCrowning extends RecapCelebration {
   const RecapCrowning();
 
-  static const double settled = 0.4, _proud = 1.1;
+  static const double settled = 0.8, _proud = RecapTimings.celebrate;
 
   @override
   double get length => _proud;

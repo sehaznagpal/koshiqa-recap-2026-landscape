@@ -47,32 +47,28 @@ class RecapKeys extends ChangeNotifier {
 
   bool _lit = false;
 
-  /// The right key stays lit while a beat waits for a tap.
+  /// The arrows glow while a beat waits for a tap.
   set ready(bool value) {
     if (_lit == value) return;
     _lit = value;
-    _light();
+    notifyListeners();
+  }
+
+  bool get _waiting => _lit && !playback.paused;
+
+  /// An arrow's invitation to carry on: how far it has sunk and how brightly
+  /// it is lit, 0 to 1. The right one is brightest and dips as if pressed.
+  (double, double)? glow(RecapKey key) {
+    if (!_waiting || key == RecapKey.o) return null;
+    final wave = 0.5 - 0.5 * cos(_clock * 2 * pi / RecapTimings.keyPulse);
+    if (key != RecapKey.right) return (0, 0.3 + 0.3 * wave);
+    return (3 * wave, 0.8 + 0.2 * wave);
   }
 
   final Map<RecapKey, _Press> _presses = {};
   final Set<RecapKey> _fingers = {};
   _Move? _move;
   double _clock = 0;
-
-  void _light() {
-    final want = _lit && !playback.paused;
-    final press = _presses[RecapKey.right];
-    if (_fingers.contains(RecapKey.right)) return;
-    final holding = press != null && press.until == double.infinity;
-    if (want && !holding) {
-      _presses[RecapKey.right] = _Press(_clock, double.infinity);
-    } else if (!want && holding) {
-      press.until = max(_clock, press.at + RecapTimings.pressDownKey);
-    } else {
-      return;
-    }
-    notifyListeners();
-  }
 
   bool isDown(RecapKey key) {
     final press = _presses[key];
@@ -119,7 +115,6 @@ class RecapKeys extends ChangeNotifier {
     final moves = key == RecapKey.left ||
         playback.ready ||
         (key == RecapKey.o && playback.isLast);
-    playback.touched();
     switch (key) {
       case RecapKey.down:
         playback.pause();
@@ -147,7 +142,7 @@ class RecapKeys extends ChangeNotifier {
   void tick(double seconds) {
     _clock += seconds;
     playback.tick(seconds);
-    _light();
+    if (_waiting) notifyListeners();
     if (_presses.isNotEmpty) {
       _presses.removeWhere(
           (_, press) => _clock >= press.until + RecapTimings.keyRelease);

@@ -1,4 +1,5 @@
 import 'package:flutter/animation.dart';
+import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 
 /// How he is moving.
@@ -75,19 +76,25 @@ class RecapReaction {
 
   /// Curious, a run, a bend: for any item without a reaction of its own.
   static const RecapReaction plain = RecapReaction(lead: [
-    RecapMove(0.7, pose: RecapPose.thinking),
-    RecapMove(1.4, distance: 190, gait: RecapGait.run, curve: Curves.easeInOut),
+    RecapMove(RecapTimings.spotIt, pose: RecapPose.thinking),
+    RecapMove(RecapTimings.runToItem,
+        distance: 190, gait: RecapGait.run, curve: Curves.easeInOut),
   ], lift: [
-    RecapMove(0.45, pose: RecapPose.happy),
+    RecapMove(RecapTimings.takeItem, pose: RecapPose.happy),
   ]);
 
   /// Seen from far off, and taken without stopping.
   static const RecapReaction excited = RecapReaction(
     lead: [
-      RecapMove(0.45, pose: RecapPose.starstruck),
-      RecapMove(0.75, distance: 170, gait: RecapGait.run, curve: Curves.easeIn),
+      RecapMove(RecapTimings.spotIt, pose: RecapPose.starstruck),
+      RecapMove(RecapTimings.runToItem,
+          distance: 170, gait: RecapGait.run, curve: Curves.easeInSine),
     ],
-    lift: [RecapMove(0.3, distance: 40, gait: RecapGait.run)],
+    lift: [
+      RecapMove(0.4,
+          distance: 40, gait: RecapGait.run, curve: Curves.easeOutSine),
+      RecapMove(0.8, pose: RecapPose.cheer),
+    ],
     bend: false,
     tug: true,
   );
@@ -95,26 +102,33 @@ class RecapReaction {
   /// Stops short, pokes it, backs off, then dares.
   static const RecapReaction suspicious = RecapReaction(
     lead: [
-      RecapMove(0.4, distance: 70, gait: RecapGait.run, curve: Curves.easeOut),
-      RecapMove(0.4, pose: RecapPose.suspicious),
-      RecapMove(0.4, pose: RecapPose.suspicious, lean: 0.24),
+      RecapMove(RecapTimings.spotIt, pose: RecapPose.thinking),
+      RecapMove(RecapTimings.runToItem,
+          distance: 100, gait: RecapGait.run, curve: Curves.easeInOut),
+      RecapMove(0.3, pose: RecapPose.suspicious),
+      RecapMove(0.3, pose: RecapPose.suspicious, lean: 0.24),
       RecapMove(0.4,
           distance: -16, pose: RecapPose.worried, curve: Curves.easeOut),
     ],
-    lift: [RecapMove(0.2, distance: 16, pose: RecapPose.happy)],
-    rollAt: 1,
+    lift: [
+      RecapMove(0.2,
+          distance: 16, pose: RecapPose.happy, curve: Curves.easeInOut),
+    ],
+    // As he pokes it.
+    rollAt: RecapTimings.spotIt + RecapTimings.runToItem + 0.35,
     roll: 14,
   );
 
   /// Whose is that? Mine?
   static const RecapReaction disbelief = RecapReaction(
     lead: [
-      RecapMove(0.4,
-          distance: 40, pose: RecapPose.thinking, curve: Curves.easeOut),
+      RecapMove(RecapTimings.spotIt, pose: RecapPose.thinking),
+      RecapMove(0.7,
+          distance: 90, pose: RecapPose.thinking, curve: Curves.easeOut),
       RecapMove(0.4, pose: RecapPose.side, flip: true),
       RecapMove(0.4, pose: RecapPose.side),
-      RecapMove(0.4, pose: RecapPose.happy),
+      RecapMove(0.5, pose: RecapPose.happy),
     ],
-    lift: [RecapMove(0.4, pose: RecapPose.blink)],
+    lift: [RecapMove(0.7, pose: RecapPose.blink)],
   );
 }

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
+import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
@@ -49,7 +50,7 @@ class RecapPickup {
   final double start, x;
 
   /// The walk before he notices it.
-  static const double approach = 0.9;
+  static const double approach = RecapTimings.moveBetween;
 
   /// How far in front of him the item is picked up.
   static const double reach = 50;
@@ -68,7 +69,7 @@ class RecapPickup {
   void paintWaiting(Canvas canvas, RecapStage stage, RecapHoldPoint hold,
       double left, double s, double clock) {
     if (s >= held) return;
-    final rising = Curves.easeInOutCubic.transform(recapSpan(s, grab, held));
+    final rising = Curves.easeInOutCubic.transform(recapSpan(s, grab, grab + 0.35));
     final rolled = Curves.easeOut.transform(
         recapSpan(s, spot + reaction.rollAt, spot + reaction.rollAt + 0.3));
     final bob = s < spot ? (sin(clock * 3) * 2).roundToDouble() : 0.0;

@@ -5,7 +5,6 @@ import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
-import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_text_styles.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
@@ -45,11 +44,12 @@ class RecapJourneyView {
   static const double _wide = 0.56;
   double _previous = 0;
   double _textScale = 0;
+  double _textHeight = 0;
   List<Object> _text = const [];
 
   String get label => [
         for (final line in _step.lines)
-          '${line.prefix}${line.text}${line.suffix} ${line.other}'
+          '${line.prefix}${line.text}${line.suffix} ${line.later}'
               '${line.months.join(', ')}',
       ].join(' ');
 
@@ -109,16 +109,6 @@ class RecapJourneyView {
   /// The camera stops once the screen is over.
   double get _end => _step.duration + RecapTimings.textLeave;
 
-  /// How far the camera has pulled back to show everything, 0 to 1.
-  double _overview(double t) {
-    double eased(double p) => Curves.easeInOut.transform(p);
-    if (_step.overview) return eased(recapSpan(t, 0, 0.9));
-    if (index > 0 && journey.steps[index - 1].overview) {
-      return 1 - eased(recapSpan(t, 0, 0.7));
-    }
-    return 0;
-  }
-
   void paint(Canvas canvas, double t, double height, double leaveAt,
       {required double shift,
       required double textScale,
@@ -144,10 +134,9 @@ class RecapJourneyView {
       final wide = (camera - bridge + 40) / (RecapJourney.bridgeLength + 80);
       if (wide > 0 && wide < 1) over = sin(wide * pi);
     }
-    final overview = _overview(t);
 
     // Pulled back, the bridge's middle of the walk sits in mid-screen.
-    final zoom = 1 - (1 - _wide) * over - 0.3 * overview;
+    final zoom = 1 - (1 - _wide) * over;
     final focus = _home + (_w / 2 - _home) * over;
     final view = Rect.fromLTRB(_home - focus / zoom, feet - feet / zoom,
         _home + (_w - focus) / zoom, feet + (height - feet) / zoom);
@@ -184,12 +173,12 @@ class RecapJourneyView {
     final waiting = resting && _step.waiting ? _waiting : null;
     _paintTorty(canvas, height, at, hold, shift, drop - breath, resting,
         waiting ?? journey.act(at));
+    _paintMedals(canvas, at, hold);
     canvas.restore();
     _paintItems(canvas, at, camera, hold, away, screen);
     canvas.restore();
 
-    stage.weather(canvas, height);
-    if (overview > 0) _paintOverview(canvas, height, theme, overview);
+    _paintWeather(canvas, height, textScale);
     _paintText(canvas, t, height, leaveAt, theme, textScale);
   }
 
@@ -211,7 +200,7 @@ class RecapJourneyView {
       final alpha = share(season);
       if (alpha <= 0) continue;
       final travel = stage.world.clock * 1.6 + camera * 0.04;
-      for (final (x, y) in const [(20.0, 44.0), (240.0, 76.0)]) {
+      for (final (x, y) in const [(20.0, 14.0), (240.0, 46.0)]) {
         final left =
             (x - travel + size.width) % (_w + size.width + 60) - size.width;
         stage.vector(canvas, art, Offset(left, y) & size, alpha);
@@ -220,77 +209,22 @@ class RecapJourneyView {
     _scenery.kites(canvas, share(RecapSeason.spring));
   }
 
-  /// Every land and bridge in one view, a missed one faded.
-  void _paintOverview(
-      Canvas canvas, double height, RecapTheme theme, double shown) {
+  /// Rain and leaves, kept out of the sky the words stand in.
+  void _paintWeather(Canvas canvas, double height, double textScale) {
+    _prepare(textScale);
+    final clear = height * _textAt + _textHeight;
     final whole = Rect.fromLTWH(0, 0, _w, height);
-    canvas.saveLayer(
-        whole, Paint()..color = RecapColors.opaque.withValues(alpha: shown));
+    canvas.saveLayer(whole, Paint());
+    stage.weather(canvas, height);
     canvas.drawRect(
         whole,
         Paint()
+          ..blendMode = BlendMode.dstIn
           ..shader = ui.Gradient.linear(
-              Offset.zero, Offset(0, height), theme.sky, RecapColors.skyStops));
-    final paint = Paint()..isAntiAlias = false;
-    void box(Rect rect, Color colour) =>
-        canvas.drawRect(rect, paint..color = colour);
-
-    final count = journey.lands.length;
-    const gap = 26.0;
-    final wide = (_w - 24 - gap * (count - 1)) / count;
-    final top = height - 150;
-    box(Rect.fromLTWH(0, top + 44, _w, height - top), RecapColors.riverDeep);
-    for (final (i, land) in journey.lands.indexed) {
-      final left = 12 + i * (wide + gap);
-      final (art, size, base, lip) = switch (land.season) {
-        RecapSeason.monsoon => (
-            'land_stilthouse',
-            const Size(136, 128),
-            RecapColors.wetGround,
-            RecapColors.wetLip
-          ),
-        RecapSeason.autumn => (
-            'land_fort',
-            const Size(240, 144),
-            RecapColors.ochreGround,
-            RecapColors.ochreLip
-          ),
-        _ => (
-            'land_charminar',
-            const Size(160, 192),
-            RecapColors.sandGround,
-            RecapColors.sandLip
-          ),
-      };
-      final missed = !land.contest.joined;
-      canvas.saveLayer(
-          null,
-          Paint()
-            ..color = RecapColors.opaque.withValues(alpha: missed ? 0.45 : 1));
-      final fit = min(wide / size.width, 130 / size.height);
-      stage.vector(
-          canvas,
-          art,
-          Rect.fromLTWH(left + (wide - size.width * fit) / 2,
-              top - size.height * fit, size.width * fit, size.height * fit));
-      box(Rect.fromLTWH(left, top, wide, 60), base);
-      box(Rect.fromLTWH(left, top, wide, 6), lip);
-      canvas.restore();
-      if (i < count - 1) {
-        for (var x = 0.0; x < gap; x += 6) {
-          final sag = 6 * sin(x / gap * pi);
-          box(Rect.fromLTWH(left + wide + x, top + sag, 4, 6),
-              RecapColors.plank);
-          box(Rect.fromLTWH(left + wide + x, top - 14 + sag, 6, 3),
-              RecapColors.bridgeRope);
-        }
-      }
-    }
-    stage.image(
-        canvas,
-        stage.art.torty[RecapPose.cheer.index],
-        Rect.fromLTWH(
-            12 + (count - 1) * (wide + gap) + wide / 2 - 20, top - 46, 40, 50));
+              Offset(0, clear), Offset(0, clear + 40), const [
+            RecapColors.clear,
+            RecapColors.opaque,
+          ]));
     canvas.restore();
   }
 
@@ -384,6 +318,31 @@ class RecapJourneyView {
     if (act != null) _paintHeld(canvas, hold, act);
   }
 
+  /// Each falls from above his head and settles on his chest.
+  void _paintMedals(Canvas canvas, double at, RecapHoldPoint hold) {
+    final paint = Paint()..isAntiAlias = false;
+    for (final (i, landed) in journey.medals.indexed) {
+      final p = Curves.easeIn.transform(recapSpan(at, landed - 0.5, landed));
+      if (p <= 0) continue;
+      final x = hold.x + (i.isEven ? -11 : 11);
+      final y = hold.head + 66 + (i ~/ 2) * 10 - (1 - p) * 120;
+      void box(double dx, double dy, double w, double h, Color colour) =>
+          canvas.drawRect(
+              Rect.fromLTWH(
+                  (x + dx).roundToDouble(), (y + dy).roundToDouble(), w, h),
+              paint..color = colour);
+      // The ribbon runs up to either side of his neck.
+      for (var k = 0; k < 4; k++) {
+        box(-4.0 - k * 2, -4.0 - k * 4, 4, 4, RecapColors.kiteRed);
+        box(k * 2.0, -4.0 - k * 4, 4, 4, RecapColors.kiteBlue);
+      }
+      box(-6, 0, 12, 12, RecapColors.plank);
+      box(-4, -2, 8, 16, RecapColors.plank);
+      box(-4, 0, 8, 12, RecapColors.kiteGold);
+      box(-2, 2, 4, 4, RecapColors.lanternCream);
+    }
+  }
+
   /// The leaf over his head and the cup at his mouth.
   void _paintHeld(Canvas canvas, RecapHoldPoint hold, RecapAct act) {
     final paint = Paint()..isAntiAlias = false;
@@ -431,47 +390,56 @@ class RecapJourneyView {
     }
   }
 
-  RecapWords _words(String text, TextStyle style, double textScale,
-          [double width = _textWidth]) =>
+  RecapWords _words(String text, TextStyle style, double textScale) =>
       RecapWords(text, style,
-          maxWidth: width, textScale: textScale, maxLines: 3);
+          maxWidth: _textWidth, textScale: textScale, maxLines: 3);
 
   void _prepare(double textScale) {
     if (_textScale == textScale) return;
-    dispose();
+    _disposeText();
     _textScale = textScale;
-    RecapOdometer number(
-            RecapContestLine line, String text, double size, double width) =>
-        RecapOdometer(text, RecapTextStyles.number.copyWith(fontSize: size),
-            maxWidth: width, prefix: line.prefix, suffix: line.suffix);
+    _textHeight = 0;
     _text = [
       for (final line in _step.lines)
         switch (line.style) {
-          RecapStyle.small =>
-            _words(line.text, RecapTextStyles.caption, textScale),
-          RecapStyle.big =>
-            _words(line.text, RecapTextStyles.statement, textScale),
-          RecapStyle.number => number(line, line.text, 176, 240),
-          RecapStyle.compare => (
-              number(line, line.text, 112, 148),
-              number(line, line.other, 74, 100),
-              _words(RecapStrings.contestDays, RecapTextStyles.caption,
-                  textScale, 130),
-              _words(RecapStrings.otherDays, RecapTextStyles.caption, textScale,
-                  120),
-            ),
+          RecapStyle.small || RecapStyle.big => [
+              for (final text in [
+                line.text,
+                if (line.later.isNotEmpty) line.later
+              ])
+                _words(
+                    text,
+                    line.style == RecapStyle.big
+                        ? RecapTextStyles.statement
+                        : RecapTextStyles.caption,
+                    textScale),
+            ],
+          RecapStyle.number => RecapOdometer(
+              line.text, RecapTextStyles.number.copyWith(fontSize: 176),
+              maxWidth: line.swap == null ? 240 : 210,
+              prefix: line.prefix,
+              suffix: line.suffix),
           RecapStyle.months => [
               for (final month in line.months)
                 _words(month, RecapTextStyles.statement, textScale),
             ],
         },
     ];
+    for (final item in _text) {
+      _textHeight += switch (item) {
+        RecapOdometer number =>
+          number.height * RecapDimens.headerBody + _gap * 2,
+        List<RecapWords> words => words.map((w) => w.height).reduce(max) + _gap,
+        _ => 0,
+      };
+    }
   }
 
   /// Words rise from behind a mask in the open sky, and leave upward.
   void _paintText(Canvas canvas, double t, double height, double leaveAt,
       RecapTheme theme, double textScale) {
     _prepare(textScale);
+    // A finished beat stays until a tap sends it off.
     final gone = t - min(_step.textUntil, leaveAt);
     final leave = Curves.easeIn.transform(recapSpan(gone, 0, _exit));
     if (leave >= 1) return;
@@ -487,67 +455,55 @@ class RecapJourneyView {
     );
     const centre = _w / 2;
     var y = height * _textAt - leave * 48;
-    void words(RecapWords text, double x, double at, double alpha) =>
-        text.paint(canvas, t,
-            left: x,
-            top: y,
-            at: at,
-            color: theme.ink,
-            opacity: alpha * (1 - leave),
-            masked: true);
     for (var i = 0; i < _text.length; i++) {
       final line = _step.lines[i];
-      final enter = recapEnter(t, line.at);
-      final alpha = enter * (1 - leave);
-      final rise = (1 - enter) * 16;
-      final count = Curves.easeOutCubic
-          .transform(recapSpan(t, line.at, line.at + RecapTimings.countUp));
-      double? value(String text) =>
-          line.count ? (int.tryParse(text) ?? 0) * count : null;
       switch (_text[i]) {
-        case RecapWords text:
-          words(
-              text, centre, line.at, line.style == RecapStyle.small ? 0.85 : 1);
-          y += text.height + _gap;
         case RecapOdometer number:
+          final enter = recapEnter(t, line.at);
           final body = number.height * RecapDimens.headerBody;
+          final climbed = line.swap == null
+              ? 0.0
+              : Curves.easeInOut.transform(recapSpan(
+                  t, line.swap!, line.swap! + RecapTimings.slowCount));
+          final counted = Curves.easeOutCubic.transform(
+              recapSpan(t, line.at, line.at + RecapTimings.slowCount));
+          final target = double.tryParse(line.text) ?? 0;
+          final from = line.from?.toDouble();
+          final value = line.ticks.isNotEmpty
+              ? line.ticks.where((tick) => t >= tick).length *
+                  target /
+                  line.ticks.length
+              : from != null
+                  ? (from * counted + (target - from) * climbed)
+                  : (line.count ? target * counted : null);
+          final grow = 1 + 0.12 * climbed;
+          canvas.save();
+          canvas.translate(centre, y + body / 2);
+          canvas.scale(grow);
+          canvas.translate(-centre, -(y + body / 2));
           number.paint(canvas,
               centre: centre,
-              top: y - number.height * RecapDimens.headerLead + rise,
+              top:
+                  y - number.height * RecapDimens.headerLead + (1 - enter) * 16,
               theme: colours,
-              value: value(line.text),
-              opacity: alpha);
+              value: value?.floorToDouble(),
+              opacity: enter * (1 - leave));
+          canvas.restore();
           y += body + _gap * 2;
-        case (
-            RecapOdometer big,
-            RecapOdometer small,
-            RecapWords under,
-            RecapWords beside
-          ):
-          final body = big.height * RecapDimens.headerBody;
-          big.paint(canvas,
-              centre: 112,
-              top: y - big.height * RecapDimens.headerLead + rise,
-              theme: colours,
-              value: value(line.text),
-              opacity: alpha);
-          small.paint(canvas,
-              centre: 252,
-              top: y +
-                  body -
-                  small.height *
-                      (RecapDimens.headerLead + RecapDimens.headerBody) +
-                  rise,
-              theme: colours,
-              value: value(line.other),
-              opacity: alpha * 0.6);
-          y += body + _gap * 2;
-          words(under, 108, line.at, 1);
-          words(beside, 250, line.at, 0.7);
-          y += under.height + _gap;
-        case List<RecapWords> months:
-          _paintMonth(canvas, t, line, months, y, theme, leave);
-          y += months.first.height + _gap;
+        case List<RecapWords> words when line.style == RecapStyle.months:
+          _paintMonth(canvas, t, line, words, y, theme, leave);
+          y += words.first.height + _gap;
+        case List<RecapWords> words:
+          final swapped = line.swap != null && t >= line.swap!;
+          final alpha = line.style == RecapStyle.small ? 0.85 : 1.0;
+          words[swapped ? words.length - 1 : 0].paint(canvas, t,
+              left: centre,
+              top: y,
+              at: swapped ? line.swap! : line.at,
+              color: theme.ink,
+              opacity: alpha * (1 - leave),
+              masked: true);
+          y += words.map((w) => w.height).reduce(max) + _gap;
       }
     }
   }
@@ -557,7 +513,7 @@ class RecapJourneyView {
       List<RecapWords> months, double top, RecapTheme theme, double leave) {
     final since = t - line.at;
     if (since < 0) return;
-    const every = RecapContestLine.monthEvery, flip = RecapContestLine.flip;
+    const every = RecapTimings.monthEvery, flip = RecapContestLine.flip;
     final now = min(months.length - 1, since ~/ every);
     final p = recapSpan(since - now * every, 0, flip);
     // The old one folds away, then the new one unfolds.
@@ -579,31 +535,23 @@ class RecapJourneyView {
     canvas.restore();
   }
 
-  void dispose() {
+  void _disposeText() {
     for (final item in _text) {
       switch (item) {
-        case RecapWords words:
-          words.dispose();
         case RecapOdometer number:
           number.dispose();
-        case (
-            RecapOdometer big,
-            RecapOdometer small,
-            RecapWords under,
-            RecapWords beside
-          ):
-          big.dispose();
-          small.dispose();
-          under.dispose();
-          beside.dispose();
-        case List<RecapWords> months:
-          for (final month in months) {
-            month.dispose();
+        case List<RecapWords> words:
+          for (final word in words) {
+            word.dispose();
           }
       }
     }
     _text = const [];
     _textScale = 0;
+  }
+
+  void dispose() {
+    _disposeText();
     _scenery.dispose();
   }
 }
