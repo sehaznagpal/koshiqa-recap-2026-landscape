@@ -207,6 +207,35 @@ abstract final class RecapColors {
   static const Color post = Color(0xFF74401A);
   static const Color bridgeRope = Color(0xFFDFCDB0);
 
+  /// The contest lands and what stands in them.
+  static const Color sandGround = Color(0xFFDDB36A);
+  static const Color sandLip = Color(0xFFF2D38F);
+  static const Color sandFleck = Color(0xFFC4934C);
+  static const Color wetGround = Color(0xFF1F5F3A);
+  static const Color wetLip = Color(0xFF3F8F4E);
+  static const Color wetFleck = Color(0xFF17492D);
+  static const Color ochreGround = Color(0xFFB9722C);
+  static const Color ochreLip = Color(0xFFDB9A3E);
+  static const Color ochreFleck = Color(0xFF945620);
+  static const Color farCity = Color(0xFFC3A0C0);
+  static const Color sandHill = Color(0xFFE8C996);
+  static const Color farHill = Color(0xFF8FB0CC);
+  static const Color nearHill = Color(0xFF6F97B4);
+  static const Color teaLight = Color(0xFF4FA845);
+  static const Color teaDark = Color(0xFF2F7D46);
+  static const Color rhino = Color(0xFF55667A);
+  static const Color sandstoneFar = Color(0xFFD9A071);
+  static const Color sandstone = Color(0xFFC07E4C);
+  static const Color tiger = Color(0xFFE8791E);
+  static const Color tigerStripe = Color(0xFF2B1A12);
+  static const Color kettle = Color(0xFF3C4652);
+  static const Color kiteRed = Color(0xFFDB3A2E);
+  static const Color kiteBlue = Color(0xFF2F7FDB);
+  static const Color kiteGold = Color(0xFFF6C945);
+  static const Color riverDeep = Color(0xFF2F7FDB);
+  static const Color bamboo = Color(0xFFC9B458);
+  static const Color bambooDark = Color(0xFF8A7A2E);
+
   static const Color opaque = Color(0xFFFFFFFF);
   static const Color navy = Color(0xFF15162F);
   static const Color cream = Color(0xFFFFF4E0);

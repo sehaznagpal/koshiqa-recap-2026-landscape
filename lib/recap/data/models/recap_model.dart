@@ -24,11 +24,18 @@ class RecapModel {
         streakDays: _int(data['streakDays']),
         streakRank: _int(data['streakRank']),
         medals: _int(data['medals']),
+        homeState: _string(data['homeState']) ?? '',
         contests: [
           if (contests is List)
             for (final item in contests.whereType<Map>())
               if (_string(item['name']) case final name?)
-                RecapContestEntity(name: name, joined: item['joined'] == true),
+                RecapContestEntity(
+                  name: name,
+                  joined: item['joined'] == true,
+                  month: _int(item['month']).clamp(1, 12),
+                  days: _int(item['days']),
+                  hitDays: _int(item['hitDays']),
+                ),
         ],
         firstContestDays: _int(data['firstContestDays']),
         firstContestLength: _int(data['firstContestLength']),

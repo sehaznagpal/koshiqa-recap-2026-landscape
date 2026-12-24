@@ -26,7 +26,7 @@ abstract final class RecapTextStyles {
 
   /// The one big statement of a screen, and a label under a number.
   static TextStyle get statement => GoogleFonts.spaceGrotesk(
-      fontSize: 42,
+      fontSize: 48,
       height: 1.08,
       fontWeight: FontWeight.w700,
       color: RecapColors.opaque);

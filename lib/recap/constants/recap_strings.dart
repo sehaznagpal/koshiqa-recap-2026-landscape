@@ -33,30 +33,34 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String intoShell =
       "Into the shell it goes. Let's see what else is out there.";
 
-  static const String bigOnes = 'Then came the big ones.';
-  static String place(String name) => '${_keep(name)}.';
-  static String landDone(String name) => '${_keep(name)},\u00A0done.';
-  static String nextStop(String name) => 'Next stop, ${_keep(name)}.';
-  static const String satOut = 'You sat this one out.';
-  static const String notForLong = 'But not for long.';
-  static const String firstLead =
-      'Your first contest ever. You hit 10K\u00A0on';
+  // The walk across the contest lands.
+  static String welcome(String place) => 'Welcome to $place';
+  static String firstEver(String month) => '$month. Your first contest ever.';
+  static String sureWhyNot(int days) => '$days days? Sure, why not.';
+  static const String hitOn = 'You hit 10K\u00A0on';
+  static String firstTry(int days) =>
+      'of those $days days. Quite the first try.';
+  static const String newRoad = 'New season, new road.';
+  static const String chaiReady = 'The chai was ready.';
+  static const String youWerent = "You weren't.";
+  static const String rainAndAll = 'Rain and all, you hit 10K\u00A0on';
   static String ofDays(int days) => 'of $days days.';
+  static const String neverAway = 'You never stay away for long.';
   static const String missedOne = 'You missed one.';
   static const String cameBack = 'Then came right back.';
-  static String tookHome(String name) => '${landDone(name)} You took home';
+  static const String tookHome = 'You crossed all that and took home';
   static const String medalsAfter =
-      'medals, and moved up from the 10K\u00A0Club to the 12K\u00A0Club.';
+      'medals, and moved from the 10K\u00A0Club to the 12K\u00A0Club.';
   static const String contestLead =
-      'Contests bring out something in you. You hit 10K\u00A0on';
+      'Something about a contest gets you moving. You hit 10K\u00A0on';
   static const String percent = '%';
   static const String contestDays = 'of contest days';
   static const String otherDays = 'of other days';
-  static const String ranked = 'You ranked';
-  static String rank(int place) => '#$place';
-  static const String inState = 'in all of Telangana.';
+  static String ranked(String state) => state.isEmpty
+      ? 'You ranked'
+      : 'Back home in $state, you ranked';
+  static const String rankMark = '#';
   static const String pleaseWave = 'Please wave, your majesty.';
-  static String _keep(String text) => text.replaceAll(' ', '\u00A0');
 
   static const String evenings = 'EVENINGS';
   static const String yourTime = 'were your time.';

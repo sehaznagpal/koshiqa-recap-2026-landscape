@@ -25,8 +25,30 @@ class _Word {
 
 /// A wrapped paragraph whose words rise in one after another.
 class RecapWords {
+  /// With [maxLines], text that wraps to more, or has a word wider than
+  /// [maxWidth], is set smaller until it fits.
   RecapWords(String text, TextStyle style,
-      {required double maxWidth, double textScale = 1, this.centred = true}) {
+      {required double maxWidth,
+      double textScale = 1,
+      this.centred = true,
+      int? maxLines}) {
+    var sized = style;
+    while (true) {
+      _wrap(text, sized, maxWidth, textScale);
+      if (maxLines == null ||
+          (_lines.length <= maxLines && _lines.every((w) => w <= maxWidth)) ||
+          sized.fontSize! < 10) {
+        return;
+      }
+      dispose();
+      _words.clear();
+      _lines.clear();
+      sized = sized.copyWith(fontSize: sized.fontSize! * 0.92);
+    }
+  }
+
+  void _wrap(
+      String text, TextStyle style, double maxWidth, double textScale) {
     final space = RecapTextImage(' .', style, textScale: textScale);
     final dot = RecapTextImage('.', style, textScale: textScale);
     final gap = space.width - dot.width;
@@ -56,7 +78,8 @@ class RecapWords {
   int get count => _words.length;
 
   /// [left] is the centre when centred. With [whole] the text fades in at
-  /// once, without moving.
+  /// once, without moving. With [masked] each word rises from behind the foot
+  /// of its own line.
   void paint(Canvas canvas, double time,
       {required double left,
       required double top,
@@ -64,7 +87,8 @@ class RecapWords {
       required Color color,
       double? exit,
       double opacity = 1,
-      bool whole = false}) {
+      bool whole = false,
+      bool masked = false}) {
     final leave = recapLeave(exit);
     final drift = -leave * RecapTimings.textDrift;
     for (var i = 0; i < _words.length; i++) {
@@ -72,6 +96,17 @@ class RecapWords {
       final enter = recapEnter(
           time, whole ? at : at + i * RecapTimings.wordStagger);
       final start = centred ? left - _lines[word.line] / 2 : left;
+      if (masked) {
+        if (enter <= 0) continue;
+        final at = Offset(start + word.x, top + word.line * lineHeight);
+        canvas.save();
+        canvas.clipRect(
+            Rect.fromLTWH(at.dx - 6, at.dy, word.image.width + 12, lineHeight));
+        word.image.paint(canvas, at + Offset(0, (1 - enter) * lineHeight),
+            color, (1 - leave) * opacity);
+        canvas.restore();
+        continue;
+      }
       word.image.paint(
         canvas,
         Offset(

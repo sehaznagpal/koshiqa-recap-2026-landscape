@@ -15,62 +15,41 @@ import 'package:koshiqa/recap/presentation/motion/recap_odometer.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_scenery.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
-
-/// (art, size, which of the land's stops, left edge on screen there).
-typedef _Prop = (String, Size, int, double);
-
-class _Look {
-  const _Look(this.land, this.surface, this.cloud, this.cloudSize, this.props);
-  final String land, cloud;
-  final double surface;
-  final Size cloudSize;
-  final List<_Prop> props;
-}
-
-const Map<RecapSeason, _Look> _looks = {
-  RecapSeason.openSky: _Look('open_land', 20, 'open_cloud', Size(96, 33), [
-    ('land_charminar', Size(160, 192), 0, 160),
-    ('land_boulders', Size(144, 80), 0, 390),
-  ]),
-  RecapSeason.monsoon:
-      _Look('monsoon_land', 20, 'monsoon_cloud', Size(96, 33), [
-    ('land_teagarden', Size(288, 104), 0, -10),
-    ('land_stilthouse', Size(136, 128), 0, 196),
-  ]),
-  RecapSeason.autumn: _Look('autumn_land', 28, 'autumn_cloud', Size(44, 16), [
-    ('land_fort', Size(240, 144), 0, 110),
-    ('land_saltree', Size(112, 208), 0, 370),
-    ('land_saltree', Size(112, 208), 1, 210),
-    ('land_saltree', Size(84, 156), 1, 300),
-  ]),
-};
 
 /// Draws one screen of the walk: the world at this moment of it, Torty, the
 /// items and the screen's own words.
 class RecapJourneyView {
-  RecapJourneyView(this.journey, this.index, this.stage);
+  RecapJourneyView(this.journey, this.index, this.stage)
+      : _scenery = RecapScenery(journey, stage);
 
   final RecapJourney journey;
   final int index;
   final RecapStage stage;
+  final RecapScenery _scenery;
 
   RecapStep get _step => journey.steps[index];
 
   static const double _w = RecapDimens.designWidth;
   static const double _home = RecapDimens.tortyLeft + 48;
   static const double _textWidth = _w - RecapDimens.margin * 2;
-  static const double _textAt = 0.17;
-  static const double _gap = 8;
+  static const double _textAt = 0.15;
+  static const double _gap = 10;
 
-  final Paint _flat = Paint()..isAntiAlias = false;
+  /// Text leaves faster than it came.
+  static const double _exit = 0.22;
+
+  /// How far back the camera goes over a bridge.
+  static const double _wide = 0.56;
   double _previous = 0;
   double _textScale = 0;
   List<Object> _text = const [];
 
   String get label => [
         for (final line in _step.lines)
-          '${line.text}${line.suffix} ${line.other}',
+          '${line.prefix}${line.text}${line.suffix} ${line.other}'
+              '${line.months.join(', ')}',
       ].join(' ');
 
   /// Which side of the river the sky has got to: two lands and the blend.
@@ -104,9 +83,14 @@ class RecapJourneyView {
     journey.follow(dt);
     final (from, to, mix) = _sky(journey.camera(at));
     final season = mix < 0.5 ? from : to;
+    // What falls changes as he passes the middle of a bridge.
+    var falling = journey.lands.first.season;
+    for (var i = 0; i < journey.halfway.length; i++) {
+      if (at >= journey.halfway[i]) falling = journey.lands[i + 1].season;
+    }
     stage.world.advance(dt,
         sky: season,
-        falling: season,
+        falling: falling,
         targetSpeed: !resting && _moving(at) ? RecapTimings.walkSpeed : 0,
         blend: blend);
     stage.world.dawn = null;
@@ -124,6 +108,16 @@ class RecapJourneyView {
   /// The camera stops once the screen is over.
   double get _end => _step.duration + RecapTimings.textLeave;
 
+  /// How far the camera has pulled back to show everything, 0 to 1.
+  double _overview(double t) {
+    double eased(double p) => Curves.easeInOut.transform(p);
+    if (_step.overview) return eased(recapSpan(t, 0, 0.9));
+    if (index > 0 && journey.steps[index - 1].overview) {
+      return 1 - eased(recapSpan(t, 0, 0.7));
+    }
+    return 0;
+  }
+
   void paint(Canvas canvas, double t, double height, double leaveAt,
       {required double shift,
       required double textScale,
@@ -138,30 +132,60 @@ class RecapJourneyView {
     final feet = RecapStage.feet(height);
     double screen(double x) => x - camera + _home;
 
-    _paintSky(canvas, height, theme, share, camera);
-    _paintRiver(canvas, height);
-    for (final land in journey.lands) {
-      _paintLand(canvas, height, land, screen, camera);
-    }
-    _paintMist(canvas, feet, share(RecapSeason.monsoon));
-    for (final bridge in journey.bridges) {
-      _paintBridge(canvas, feet, screen(bridge), back: true);
-    }
-    for (final bridge in journey.bridges) {
-      _paintBridge(canvas, feet, screen(bridge), back: false);
-    }
-    stage.weather(canvas, height);
-
-    var drop = 0.0;
+    var drop = 0.0, over = 0.0, onBridge = 0.0;
     for (final bridge in journey.bridges) {
       final u = (camera - bridge) / RecapJourney.bridgeLength;
-      if (u > 0 && u < 1) drop = _sag(u) + 4 * sin(u * pi);
+      if (u > 0 && u < 1) {
+        drop = RecapScenery.drop(u);
+        onBridge = sin(u * pi);
+      }
+      // Back from a little before the bridge to a little after it.
+      final wide = (camera - bridge + 40) / (RecapJourney.bridgeLength + 80);
+      if (wide > 0 && wide < 1) over = sin(wide * pi);
+    }
+    final overview = _overview(t);
+
+    // Pulled back, the bridge's middle of the walk sits in mid-screen.
+    final zoom = 1 - (1 - _wide) * over - 0.3 * overview;
+    final focus = _home + (_w / 2 - _home) * over;
+    final view = Rect.fromLTRB(_home - focus / zoom, feet - feet / zoom,
+        _home + (_w - focus) / zoom, feet + (height - feet) / zoom);
+
+    _paintSky(canvas, height, theme, share, camera);
+    canvas.save();
+    canvas.translate(focus, feet);
+    canvas.scale(zoom);
+    canvas.translate(-_home, -feet);
+    _scenery.far(canvas, view, feet, camera, share);
+    _scenery.middle(canvas, view, feet, camera, share);
+    _scenery.river(canvas, view, height);
+    if (journey.bridges.isNotEmpty) {
+      _scenery.boat(canvas, screen(journey.bridges.first), height);
+    }
+    for (final land in journey.lands) {
+      _scenery.ground(canvas, view, feet, camera, land);
+    }
+    for (final back in const [true, false]) {
+      for (final (i, bridge) in journey.bridges.indexed) {
+        _scenery.bridge(canvas, feet, screen(bridge), i,
+            back: back, fallen: i == 0 ? at - journey.halfway[i] : null);
+      }
     }
     final hold = RecapHoldPoint(
         _home + shift, RecapStage.headTop(height) + drop, feet + drop);
     final away = recapLeave(t - leaveAt);
+    canvas.save();
+    // He sways for balance.
+    canvas.translate(hold.x, hold.feet);
+    canvas.rotate(sin(at * 9) * 0.07 * onBridge);
+    canvas.translate(-hold.x, -hold.feet);
     _paintTorty(canvas, height, at, hold, shift, drop - breath, resting);
+    canvas.restore();
     _paintItems(canvas, at, camera, hold, away, screen);
+    canvas.restore();
+
+    stage.weather(canvas, height);
+    if (overview > 0) _paintOverview(canvas, height, theme, overview);
     _paintText(canvas, t, height, leaveAt, theme, textScale);
   }
 
@@ -173,127 +197,97 @@ class RecapJourneyView {
           ..shader = ui.Gradient.linear(
               Offset.zero, Offset(0, height), theme.sky, RecapColors.skyStops));
     stage.vector(canvas, 'open_sun', const Rect.fromLTWH(274, 40, 52, 52),
-        share(RecapSeason.openSky));
-    for (final MapEntry(key: season, value: look) in _looks.entries) {
+        share(RecapSeason.spring));
+    const clouds = {
+      RecapSeason.spring: ('open_cloud', Size(96, 33)),
+      RecapSeason.monsoon: ('monsoon_cloud', Size(96, 33)),
+      RecapSeason.autumn: ('autumn_cloud', Size(44, 16)),
+    };
+    for (final MapEntry(key: season, value: (art, size)) in clouds.entries) {
       final alpha = share(season);
       if (alpha <= 0) continue;
       final travel = stage.world.clock * 1.6 + camera * 0.04;
       for (final (x, y) in const [(20.0, 44.0), (240.0, 76.0)]) {
-        final size = look.cloudSize;
         final left =
             (x - travel + size.width) % (_w + size.width + 60) - size.width;
-        stage.vector(canvas, look.cloud, Offset(left, y) & size, alpha);
+        stage.vector(canvas, art, Offset(left, y) & size, alpha);
       }
     }
+    _scenery.kites(canvas, share(RecapSeason.spring));
   }
 
-  void _paintRiver(Canvas canvas, double height) {
-    final flow = (stage.world.clock * 14) % 192;
-    for (var x = -flow; x < _w; x += 192) {
-      stage.vector(canvas, 'river', Rect.fromLTWH(x, height - 32, 192.5, 32));
-    }
-  }
+  /// Every land and bridge in one view, a missed one faded.
+  void _paintOverview(
+      Canvas canvas, double height, RecapTheme theme, double shown) {
+    final whole = Rect.fromLTWH(0, 0, _w, height);
+    canvas.saveLayer(
+        whole, Paint()..color = RecapColors.opaque.withValues(alpha: shown));
+    canvas.drawRect(
+        whole,
+        Paint()
+          ..shader = ui.Gradient.linear(
+              Offset.zero, Offset(0, height), theme.sky, RecapColors.skyStops));
+    final paint = Paint()..isAntiAlias = false;
+    void box(Rect rect, Color colour) =>
+        canvas.drawRect(rect, paint..color = colour);
 
-  /// The land's tiles, cut into stepped cliffs where it meets the river, with
-  /// its landmarks standing on it.
-  void _paintLand(Canvas canvas, double height, RecapLand land,
-      double Function(double) screen, double camera) {
-    final look = _looks[land.season]!;
-    final left = screen(land.from), right = screen(land.to);
-    if (right < -100 || left > _w + 100) return;
-    final feet = RecapStage.feet(height);
-    final top = feet - look.surface;
-    double step(double y) => ((y - top) / 2 / 4).floor() * 4;
-    final shape = Path()..moveTo(left, 0);
-    shape.lineTo(right, 0);
-    shape.lineTo(right, top);
-    for (var y = top; y < height; y += 8) {
-      shape
-        ..lineTo(right - step(y), y)
-        ..lineTo(right - step(y), y + 8);
-    }
-    for (var y = height; y > top; y -= 8) {
-      final edge = left + step(y - 8);
-      shape
-        ..lineTo(edge, y)
-        ..lineTo(edge, y - 8);
-    }
-    shape
-      ..lineTo(left, top)
-      ..close();
-
-    canvas.save();
-    canvas.clipPath(shape, doAntiAlias: false);
-    for (final (art, size, stop, x) in look.props) {
-      if (land.stands.isEmpty) break;
-      final stand = land.stands[min(stop, land.stands.length - 1)];
-      final at = screen(stand) - _home + x;
-      if (at > _w || at + size.width < 0) continue;
-      stage.vector(canvas, art, Offset(at, feet - 16 - size.height) & size);
-    }
-    final image = stage.art.vector[look.land]!;
-    final tile = Size(image.width / 3, image.height / 3);
-    for (var x = -(camera % tile.width); x < _w; x += tile.width) {
-      stage.image(
-          canvas, image, Rect.fromLTWH(x, top, tile.width + 0.5, tile.height));
-    }
-    _flat.color = RecapColors.dim.withValues(alpha: 0.25);
-    for (var y = top; y < height; y += 8) {
-      canvas.drawRect(Rect.fromLTWH(right - step(y) - 6, y, 6, 8), _flat);
-      canvas.drawRect(Rect.fromLTWH(left + step(y), y, 6, 8), _flat);
-    }
-    canvas.restore();
-  }
-
-  /// A few thin bands drifting over the tea garden.
-  void _paintMist(Canvas canvas, double feet, double alpha) {
-    if (alpha <= 0) return;
-    _flat.color = RecapColors.opaque.withValues(alpha: 0.16 * alpha);
-    for (var i = 0; i < 4; i++) {
-      final x = (stage.world.clock * (6 + i * 2) + i * 130) % (_w + 200) - 180;
-      canvas.drawRect(Rect.fromLTWH(x, feet - 100 + i * 22, 180, 10), _flat);
-    }
-  }
-
-  static double _sag(double u) => 8 * sin(u * pi);
-
-  /// Planks and ropes: the hand rail behind him, the deck under him. It gives
-  /// a little where he stands.
-  void _paintBridge(Canvas canvas, double feet, double left,
-      {required bool back}) {
-    const length = RecapJourney.bridgeLength;
-    if (left > _w || left + length < 0) return;
-    double deck(double x) {
-      final near = max(0.0, 1 - (x + left - _home).abs() / 70);
-      return feet + _sag(x / length) + 4 * near * sin(x / length * pi);
-    }
-
-    void box(double x, double y, double w, double h, Color colour) {
-      _flat.color = colour;
-      canvas.drawRect(Rect.fromLTWH(left + x, y.roundToDouble(), w, h), _flat);
-    }
-
-    if (back) {
-      for (var x = 16.0; x < length - 16; x += 4) {
-        box(x, deck(x) - 32, 4, 4, RecapColors.bridgeRope);
-        if (x % 32 == 16) {
-          box(x, deck(x) - 28, 4, 28, RecapColors.bridgeRope);
+    final count = journey.lands.length;
+    const gap = 26.0;
+    final wide = (_w - 24 - gap * (count - 1)) / count;
+    final top = height - 150;
+    box(Rect.fromLTWH(0, top + 44, _w, height - top), RecapColors.riverDeep);
+    for (final (i, land) in journey.lands.indexed) {
+      final left = 12 + i * (wide + gap);
+      final (art, size, base, lip) = switch (land.season) {
+        RecapSeason.monsoon => (
+            'land_stilthouse',
+            const Size(136, 128),
+            RecapColors.wetGround,
+            RecapColors.wetLip
+          ),
+        RecapSeason.autumn => (
+            'land_fort',
+            const Size(240, 144),
+            RecapColors.ochreGround,
+            RecapColors.ochreLip
+          ),
+        _ => (
+            'land_charminar',
+            const Size(160, 192),
+            RecapColors.sandGround,
+            RecapColors.sandLip
+          ),
+      };
+      final missed = !land.contest.joined;
+      canvas.saveLayer(
+          null,
+          Paint()
+            ..color = RecapColors.opaque.withValues(alpha: missed ? 0.45 : 1));
+      final fit = min(wide / size.width, 130 / size.height);
+      stage.vector(
+          canvas,
+          art,
+          Rect.fromLTWH(left + (wide - size.width * fit) / 2,
+              top - size.height * fit, size.width * fit, size.height * fit));
+      box(Rect.fromLTWH(left, top, wide, 60), base);
+      box(Rect.fromLTWH(left, top, wide, 6), lip);
+      canvas.restore();
+      if (i < count - 1) {
+        for (var x = 0.0; x < gap; x += 6) {
+          final sag = 6 * sin(x / gap * pi);
+          box(Rect.fromLTWH(left + wide + x, top + sag, 4, 6),
+              RecapColors.plank);
+          box(Rect.fromLTWH(left + wide + x, top - 14 + sag, 6, 3),
+              RecapColors.bridgeRope);
         }
       }
-      return;
     }
-    for (var x = 16.0; x < length - 16; x += 16) {
-      final y = deck(x + 6);
-      box(x, y, 12, 4, RecapColors.plankLight);
-      box(x, y + 4, 12, 4, RecapColors.plank);
-      box(x, y + 8, 12, 4, RecapColors.plankShade);
-    }
-    for (final x in const [0.0, length - 16]) {
-      box(x, feet - 48, 16, 4, RecapColors.plankLight);
-      box(x, feet - 44, 4, 60, RecapColors.plank);
-      box(x + 4, feet - 44, 8, 60, RecapColors.plankShade);
-      box(x + 12, feet - 44, 4, 60, RecapColors.post);
-    }
+    stage.image(
+        canvas,
+        stage.art.torty[RecapPose.cheer.index],
+        Rect.fromLTWH(
+            12 + (count - 1) * (wide + gap) + wide / 2 - 20, top - 46, 40, 50));
+    canvas.restore();
   }
 
   /// The latest pickup to have begun, with the seconds since.
@@ -373,38 +367,49 @@ class RecapJourneyView {
     }
   }
 
+  RecapWords _words(String text, TextStyle style, double textScale,
+          [double width = _textWidth]) =>
+      RecapWords(text, style,
+          maxWidth: width, textScale: textScale, maxLines: 3);
+
   void _prepare(double textScale) {
     if (_textScale == textScale) return;
     dispose();
     _textScale = textScale;
-    RecapOdometer number(String text, double size, String suffix) =>
+    RecapOdometer number(
+            RecapContestLine line, String text, double size, double width) =>
         RecapOdometer(text, RecapTextStyles.number.copyWith(fontSize: size),
-            maxWidth: 240, suffix: suffix);
+            maxWidth: width, prefix: line.prefix, suffix: line.suffix);
     _text = [
       for (final line in _step.lines)
         switch (line.style) {
-          RecapStyle.small => RecapWords(line.text, RecapTextStyles.bodySmall,
-              maxWidth: _textWidth, textScale: textScale),
-          RecapStyle.big => RecapWords(line.text, RecapTextStyles.statement,
-              maxWidth: _textWidth, textScale: textScale),
-          RecapStyle.number => number(line.text, 170, line.suffix),
+          RecapStyle.small =>
+            _words(line.text, RecapTextStyles.caption, textScale),
+          RecapStyle.big =>
+            _words(line.text, RecapTextStyles.statement, textScale),
+          RecapStyle.number => number(line, line.text, 176, 240),
           RecapStyle.compare => (
-              number(line.text, 110, line.suffix),
-              number(line.other, 74, line.suffix),
-              RecapWords(RecapStrings.contestDays, RecapTextStyles.caption,
-                  maxWidth: 150, textScale: textScale),
-              RecapWords(RecapStrings.otherDays, RecapTextStyles.caption,
-                  maxWidth: 140, textScale: textScale),
+              number(line, line.text, 112, 148),
+              number(line, line.other, 74, 100),
+              _words(RecapStrings.contestDays, RecapTextStyles.caption,
+                  textScale, 130),
+              _words(RecapStrings.otherDays, RecapTextStyles.caption, textScale,
+                  120),
             ),
+          RecapStyle.months => [
+              for (final month in line.months)
+                _words(month, RecapTextStyles.statement, textScale),
+            ],
         },
     ];
   }
 
-  /// Lines rise and fade in one by one in the open sky, and leave upward.
+  /// Words rise from behind a mask in the open sky, and leave upward.
   void _paintText(Canvas canvas, double t, double height, double leaveAt,
       RecapTheme theme, double textScale) {
     _prepare(textScale);
-    final leave = recapLeave(t - min(_step.textUntil, leaveAt));
+    final gone = t - min(_step.textUntil, leaveAt);
+    final leave = Curves.easeIn.transform(recapSpan(gone, 0, _exit));
     if (leave >= 1) return;
     final colours = RecapTheme(
       sky: theme.sky,
@@ -417,7 +422,15 @@ class RecapJourneyView {
       headerShine: theme.ink,
     );
     const centre = _w / 2;
-    var y = height * _textAt - leave * 32;
+    var y = height * _textAt - leave * 48;
+    void words(RecapWords text, double x, double at, double alpha) =>
+        text.paint(canvas, t,
+            left: x,
+            top: y,
+            at: at,
+            color: theme.ink,
+            opacity: alpha * (1 - leave),
+            masked: true);
     for (var i = 0; i < _text.length; i++) {
       final line = _step.lines[i];
       final enter = recapEnter(t, line.at);
@@ -428,29 +441,18 @@ class RecapJourneyView {
       double? value(String text) =>
           line.count ? (int.tryParse(text) ?? 0) * count : null;
       switch (_text[i]) {
-        case RecapWords words:
-          words.paint(canvas, t,
-              left: centre,
-              top: y + rise,
-              at: line.at,
-              color: theme.ink,
-              opacity: alpha * (line.style == RecapStyle.small ? 0.85 : 1),
-              whole: true);
-          y += words.height + _gap;
+        case RecapWords text:
+          words(
+              text, centre, line.at, line.style == RecapStyle.small ? 0.85 : 1);
+          y += text.height + _gap;
         case RecapOdometer number:
           final body = number.height * RecapDimens.headerBody;
-          final grow = line.pop ? 0.6 + 0.4 * enter : 1.0;
-          canvas.save();
-          canvas.translate(centre, y + body / 2);
-          canvas.scale(grow);
-          canvas.translate(-centre, -(y + body / 2));
           number.paint(canvas,
               centre: centre,
               top: y - number.height * RecapDimens.headerLead + rise,
               theme: colours,
               value: value(line.text),
               opacity: alpha);
-          canvas.restore();
           y += body + _gap * 2;
         case (
             RecapOdometer big,
@@ -476,21 +478,41 @@ class RecapJourneyView {
               value: value(line.other),
               opacity: alpha * 0.6);
           y += body + _gap * 2;
-          for (final (words, x, faded) in [
-            (under, 112.0, 1.0),
-            (beside, 252.0, 0.7)
-          ]) {
-            words.paint(canvas, t,
-                left: x,
-                top: y + rise,
-                at: line.at,
-                color: theme.ink,
-                opacity: alpha * faded,
-                whole: true);
-          }
+          words(under, 108, line.at, 1);
+          words(beside, 250, line.at, 0.7);
           y += under.height + _gap;
+        case List<RecapWords> months:
+          _paintMonth(canvas, t, line, months, y, theme, leave);
+          y += months.first.height + _gap;
       }
     }
+  }
+
+  /// One month at a time, each flipping over the last like a calendar.
+  void _paintMonth(Canvas canvas, double t, RecapContestLine line,
+      List<RecapWords> months, double top, RecapTheme theme, double leave) {
+    final since = t - line.at;
+    if (since < 0) return;
+    const every = RecapContestLine.monthEvery, flip = RecapContestLine.flip;
+    final now = min(months.length - 1, since ~/ every);
+    final p = recapSpan(since - now * every, 0, flip);
+    // The old one folds away, then the new one unfolds.
+    final showing = p < 0.5 && now > 0 ? now - 1 : now;
+    final open = now == 0 ? p : (p < 0.5 ? 1 - p * 2 : p * 2 - 1);
+    final month = months[showing];
+    final middle = top + month.lineHeight / 2;
+    canvas.save();
+    canvas.translate(0, middle);
+    canvas.scale(1, max(0.02, open));
+    canvas.translate(0, -middle);
+    month.paint(canvas, t,
+        left: _w / 2,
+        top: top,
+        at: -1,
+        color: theme.ink,
+        opacity: 1 - leave,
+        whole: true);
+    canvas.restore();
   }
 
   void dispose() {
@@ -510,9 +532,14 @@ class RecapJourneyView {
           small.dispose();
           under.dispose();
           beside.dispose();
+        case List<RecapWords> months:
+          for (final month in months) {
+            month.dispose();
+          }
       }
     }
     _text = const [];
     _textScale = 0;
+    _scenery.dispose();
   }
 }

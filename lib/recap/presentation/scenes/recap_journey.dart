@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/animation.dart';
+import 'package:intl/intl.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
@@ -12,32 +13,49 @@ import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
 /// One dominant element to a screen; [small] lines stay clearly second.
-enum RecapStyle { small, big, number, compare }
+enum RecapStyle { small, big, number, compare, months }
 
 class RecapContestLine {
   const RecapContestLine(this.style, this.text,
       {this.at = 0,
+      this.prefix = '',
       this.suffix = '',
       this.other = '',
-      this.count = false,
-      this.pop = false});
+      this.months = const [],
+      this.count = false});
   final RecapStyle style;
-  final String text, suffix;
+  final String text, prefix, suffix;
 
   /// The smaller, faded number of a comparison.
   final String other;
 
+  /// The months a calendar flips through.
+  final List<String> months;
+
   /// Seconds into the screen.
   final double at;
 
-  /// A number that counts up, or one that scales in.
-  final bool count, pop;
+  /// A number that rolls up.
+  final bool count;
 
-  double get landed =>
-      at + (count ? RecapTimings.countUp : RecapTimings.wordEnter);
+  /// Between one month and the next, and the flip itself.
+  static const double monthEvery = 0.6, flip = 0.24;
+
+  double get landed {
+    if (count) return at + RecapTimings.countUp;
+    if (months.isNotEmpty) return at + (months.length - 1) * monthEvery + flip;
+    return at +
+        RecapTimings.wordEnter +
+        (text.split(' ').length - 1) * RecapTimings.wordStagger;
+  }
 
   RecapContestLine after(double time) => RecapContestLine(style, text,
-      at: at + time, suffix: suffix, other: other, count: count, pop: pop);
+      at: at + time,
+      prefix: prefix,
+      suffix: suffix,
+      other: other,
+      months: months,
+      count: count);
 }
 
 /// What one screen of the walk says.
@@ -48,6 +66,7 @@ class RecapStep {
       required this.duration,
       required this.lines,
       required this.textUntil,
+      this.overview = false,
       this.cues = const []});
 
   final int land;
@@ -56,6 +75,9 @@ class RecapStep {
   final double start;
   final double duration, textUntil;
   final List<RecapContestLine> lines;
+
+  /// The camera pulls back to show every land.
+  final bool overview;
 
   /// Anything Torty says.
   final List<RecapCue> cues;
@@ -71,8 +93,8 @@ class RecapLand {
   /// Where its ground starts and ends.
   double from = -1e6, to = 1e6;
 
-  /// Where he stops to look or celebrate, which its landmarks stand by.
-  final List<double> stands = [];
+  /// Where the camera is as he steps onto it.
+  double get arrival => from < -1e5 ? 0 : from;
 }
 
 enum RecapGait { walk, run, stand, look }
@@ -95,11 +117,16 @@ class RecapJourney {
 
   /// Where each bridge starts; bridge i leads out of land i.
   final List<double> bridges = [];
+
+  /// When he is halfway over each.
+  final List<double> halfway = [];
   final List<_Move> _moves = [];
 
   static const double bridgeLength = 312, overlap = 40;
-  static const double _walk = RecapTimings.walkSpeed, _crossing = 80;
-  static const double _hold = 1.5, _stagger = 0.2;
+
+  /// Two and a half screens, the least a land may be.
+  static const double landWidth = 900;
+  static const double _walk = 60, _hold = 1.5, _stagger = 0.2;
 
   double _time = 0, _x = 0;
 
@@ -146,7 +173,10 @@ class RecapJourney {
   /// Ends a screen: [lines] stay [_hold] after the last has landed, and he
   /// keeps [then] until the screen is over.
   void _step(int land, double start, List<RecapContestLine> lines,
-      {RecapGait then = RecapGait.walk, double atLeast = 0, String? talk}) {
+      {RecapGait then = RecapGait.walk,
+      double atLeast = 0,
+      bool overview = false,
+      String? talk}) {
     var landed = 0.0;
     for (final line in lines) {
       landed = max(landed, line.landed);
@@ -170,6 +200,7 @@ class RecapJourney {
         duration: duration,
         lines: lines,
         textUntil: until,
+        overview: overview,
         cues: cues));
   }
 
@@ -189,7 +220,6 @@ class RecapJourney {
     _go(approach, _walk * approach, RecapGait.walk);
     _go(RecapPickup.curious, 0, RecapGait.stand);
     _go(RecapPickup.run, RecapPickup.runFor, RecapGait.run, Curves.easeInOut);
-    lands[land].stands.add(_x);
     _step(land, start, [for (final l in lines) l.after(RecapPickup.held)],
         then: RecapGait.stand,
         atLeast: RecapPickup.held + celebration.length,
@@ -197,10 +227,13 @@ class RecapJourney {
   }
 
   static const Map<String, RecapSeason> _skies = {
-    'Hyderabad': RecapSeason.openSky,
+    'Hyderabad': RecapSeason.spring,
     'Assam': RecapSeason.monsoon,
     'Madhya Pradesh': RecapSeason.autumn,
   };
+
+  static String _month(int month) =>
+      DateFormat.MMMM().format(DateTime(2026, month));
 
   factory RecapJourney.from(RecapDataEntity data) {
     final journey = RecapJourney._();
@@ -208,7 +241,7 @@ class RecapJourney {
     final last = data.contests.lastIndexWhere((c) => c.joined);
     for (final contest in data.contests.take(last + 1)) {
       journey.lands
-          .add(RecapLand(contest, _skies[contest.name] ?? RecapSeason.openSky));
+          .add(RecapLand(contest, _skies[contest.name] ?? RecapSeason.spring));
     }
     var first = true, missed = false;
     for (var i = 0; i < journey.lands.length; i++) {
@@ -218,22 +251,23 @@ class RecapJourney {
             0,
             journey._time,
             _staggered([
-              const RecapContestLine(RecapStyle.small, RecapStrings.bigOnes),
+              RecapContestLine(RecapStyle.small,
+                  RecapStrings.firstEver(_month(contest.month))),
               RecapContestLine(
-                  RecapStyle.big, RecapStrings.place(contest.name)),
+                  RecapStyle.big, RecapStrings.sureWhyNot(contest.days)),
             ]));
       } else {
-        journey._cross(i, data);
+        journey._cross(i);
       }
       if (!contest.joined) {
         journey._missed(i);
       } else if (first) {
         journey._find(i, RecapItem.rocket, const RecapLiftOff(), [
-          const RecapContestLine(RecapStyle.small, RecapStrings.firstLead),
+          const RecapContestLine(RecapStyle.small, RecapStrings.hitOn),
           RecapContestLine(RecapStyle.number, '${data.firstContestDays}',
               at: 0.2, count: true),
           RecapContestLine(
-              RecapStyle.small, RecapStrings.ofDays(data.firstContestLength),
+              RecapStyle.small, RecapStrings.firstTry(data.firstContestLength),
               at: 0.4),
         ]);
         first = false;
@@ -244,6 +278,17 @@ class RecapJourney {
           RecapContestLine(RecapStyle.big, RecapStrings.cameBack,
               at: RecapYoYo.back),
         ]);
+      } else if (i > 0) {
+        journey._step(
+            i,
+            journey._time,
+            _staggered([
+              const RecapContestLine(RecapStyle.small, RecapStrings.rainAndAll),
+              RecapContestLine(RecapStyle.number, '${contest.hitDays}',
+                  count: true),
+              RecapContestLine(
+                  RecapStyle.small, RecapStrings.ofDays(contest.days)),
+            ]));
       }
       missed = !contest.joined;
     }
@@ -251,41 +296,48 @@ class RecapJourney {
     return journey;
   }
 
-  /// Over the river to land [to], saying where from and where next.
-  void _cross(int to, RecapDataEntity data) {
+  /// To the end of the land, then over to land [to] while the months turn.
+  void _cross(int to) {
     final start = _time;
-    final before = lands[to - 1].contest, next = lands[to].contest;
+    final leaving = lands[to - 1];
+    final short = leaving.arrival + landWidth - (_x + 60 + overlap);
+    if (short > 0) _go(short / 110, short, RecapGait.walk);
+    final waited = _time - start;
     final bridge = _x + 60;
     bridges.add(bridge);
-    lands[to - 1].to = bridge + overlap;
+    leaving.to = bridge + overlap;
     lands[to].from = bridge + bridgeLength - overlap;
-    const distance = 60 + bridgeLength + 30;
-    _go(distance / _crossing, distance, RecapGait.walk);
-    _step(
-        to - 1,
-        start,
-        _staggered([
-          RecapContestLine(
-              RecapStyle.small,
-              before.joined
-                  ? RecapStrings.landDone(before.name)
-                  : RecapStrings.notForLong),
-          RecapContestLine(RecapStyle.big, RecapStrings.nextStop(next.name)),
-        ]));
+    halfway.add(_time + 1.55);
+    if (to == 1) {
+      // The plank goes and he hurries.
+      _go(1.55, 216, RecapGait.walk);
+      _go(1.1, 186, RecapGait.run);
+    } else {
+      _go(1.55, 216, RecapGait.walk);
+      _go(1.3, 186, RecapGait.walk);
+    }
+    final month = lands[to].contest.month;
+    _step(to - 1, start, [
+      RecapContestLine(RecapStyle.months, '', at: waited + 0.1, months: [
+        for (var back = 2; back >= 0; back--)
+          _month((month - back - 1) % 12 + 1),
+      ]),
+      RecapContestLine(RecapStyle.small,
+          to == 1 ? RecapStrings.newRoad : RecapStrings.neverAway,
+          at: waited + 0.4),
+    ]);
   }
 
   /// He slows, stops and looks around.
   void _missed(int land) {
     final start = _time;
-    _go(1.6, _walk * 0.8, RecapGait.walk, Curves.easeOut);
-    lands[land].stands.add(_x);
+    _go(1.4, _walk * 0.7, RecapGait.walk, Curves.easeOut);
     _step(
         land,
         start,
-        _staggered([
-          RecapContestLine(
-              RecapStyle.big, RecapStrings.place(lands[land].contest.name)),
-          const RecapContestLine(RecapStyle.small, RecapStrings.satOut),
+        _staggered(const [
+          RecapContestLine(RecapStyle.small, RecapStrings.chaiReady),
+          RecapContestLine(RecapStyle.big, RecapStrings.youWerent),
         ]),
         then: RecapGait.look,
         atLeast: 3.6);
@@ -299,11 +351,12 @@ class RecapJourney {
           land,
           _time,
           _staggered([
-            RecapContestLine(RecapStyle.small,
-                RecapStrings.tookHome(lands[land].contest.name)),
+            const RecapContestLine(RecapStyle.small, RecapStrings.tookHome),
             RecapContestLine(RecapStyle.number, '${data.medals}', count: true),
             const RecapContestLine(RecapStyle.small, RecapStrings.medalsAfter),
-          ]));
+          ]),
+          then: RecapGait.stand,
+          overview: true);
     }
     _step(
         land,
@@ -321,13 +374,13 @@ class RecapJourney {
           RecapItem.queencrown,
           const RecapCrowning(),
           [
-            const RecapContestLine(RecapStyle.small, RecapStrings.ranked,
-                at: RecapCrowning.settled),
             RecapContestLine(
-                RecapStyle.number, RecapStrings.rank(data.stateRank),
-                at: RecapCrowning.settled + 0.2, pop: true),
-            const RecapContestLine(RecapStyle.small, RecapStrings.inState,
-                at: RecapCrowning.settled + 0.4),
+                RecapStyle.small, RecapStrings.ranked(data.homeState),
+                at: RecapCrowning.settled),
+            RecapContestLine(RecapStyle.number, '${data.stateRank}',
+                prefix: RecapStrings.rankMark,
+                at: RecapCrowning.settled + 0.2,
+                count: true),
           ],
           talk: RecapStrings.pleaseWave);
     }

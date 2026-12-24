@@ -29,10 +29,18 @@ class RecapEarnedStickerEntity {
 }
 
 class RecapContestEntity {
-  const RecapContestEntity({required this.name, required this.joined});
+  const RecapContestEntity(
+      {required this.name,
+      required this.joined,
+      this.month = 1,
+      this.days = 0,
+      this.hitDays = 0});
 
   final String name;
   final bool joined;
+
+  /// The month it began, its length and the days they hit 10K in it.
+  final int month, days, hitDays;
 }
 
 class RecapDataEntity {
@@ -47,6 +55,7 @@ class RecapDataEntity {
     this.streakRank = 0,
     this.medals = 0,
     this.contests = const [],
+    this.homeState = '',
     this.firstContestDays = 0,
     this.firstContestLength = 0,
     this.contestHitRate = 0,
@@ -90,6 +99,7 @@ class RecapDataEntity {
 
   /// In the order they were run.
   final List<RecapContestEntity> contests;
+  final String homeState;
 
   final int medals, firstContestDays, firstContestLength;
 

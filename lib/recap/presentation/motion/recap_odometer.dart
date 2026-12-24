@@ -20,7 +20,7 @@ class _Glyph {
 class RecapOdometer {
   /// [formatted] is the final text, such as 43,12,480, and [suffix] follows it.
   RecapOdometer(this.formatted, TextStyle style,
-      {required double maxWidth, String suffix = ''}) {
+      {required double maxWidth, String suffix = '', this.prefix = ''}) {
     var sized = style;
     _build(sized, suffix);
     if (_fullWidth > maxWidth) {
@@ -31,9 +31,9 @@ class RecapOdometer {
     }
   }
 
-  final String formatted;
+  final String formatted, prefix;
   final Map<String, _Glyph> _glyphs = {};
-  _Glyph? _suffix;
+  _Glyph? _suffix, _prefix;
   double _column = 0;
   double height = 0;
 
@@ -57,13 +57,14 @@ class RecapOdometer {
     }
     if (!_isNumber) _glyphs[formatted] = _Glyph(formatted, style);
     _suffix = suffix.isEmpty ? null : _Glyph(suffix, style);
+    _prefix = prefix.isEmpty ? null : _Glyph(prefix, style);
     _column = [for (var i = 0; i < 10; i++) _glyphs['$i']!.fill.width]
         .reduce((a, b) => a > b ? a : b);
     height = _glyphs['0']!.fill.height;
   }
 
   double get _fullWidth {
-    var width = _suffix?.fill.width ?? 0;
+    var width = (_suffix?.fill.width ?? 0) + (_prefix?.fill.width ?? 0);
     if (!_isNumber) return width + _glyphs[formatted]!.fill.width;
     for (final char in formatted.split('')) {
       width += char == ',' ? _glyphs[',']!.fill.width : _column;
@@ -81,7 +82,7 @@ class RecapOdometer {
       double opacity = 1}) {
     if (opacity <= 0) return;
     final cells = _cells(value);
-    var width = _suffix?.fill.width ?? 0;
+    var width = (_suffix?.fill.width ?? 0) + (_prefix?.fill.width ?? 0);
     for (final cell in cells) {
       width += cell.$2;
     }
@@ -145,6 +146,10 @@ class RecapOdometer {
       double opacity,
       RecapTextImage Function(_Glyph) layer) {
     var left = x;
+    if (_prefix != null) {
+      layer(_prefix!).paint(canvas, Offset(left, y), color, opacity);
+      left += _prefix!.fill.width;
+    }
     for (final (chars, width, roll) in cells) {
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(left - 4, y, width + 8, height));
@@ -171,5 +176,6 @@ class RecapOdometer {
     }
     _glyphs.clear();
     _suffix?.dispose();
+    _prefix?.dispose();
   }
 }
