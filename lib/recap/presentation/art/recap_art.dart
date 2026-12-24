@@ -24,7 +24,10 @@ enum RecapPose {
   walk4('walk4'),
   walk5('walk5'),
   walk6('walk6'),
-  walk7('walk7');
+  walk7('walk7'),
+  suspicious('suspicious'),
+  starstruck('starstruck'),
+  proud('proud');
 
   const RecapPose(this.file);
   final String file;

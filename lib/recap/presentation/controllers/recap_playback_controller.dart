@@ -21,6 +21,9 @@ class RecapPlaybackController extends ChangeNotifier {
   /// Since the last tap moved the story, how far the next beat was then, and
   /// how long the user has left the screen alone.
   double _since = 0, _span = 0, _idle = 0;
+
+  /// Seconds of the way to the next beat that are never hurried.
+  double _steady = 0;
   bool _tapped = false;
   int _beats = 0;
 
@@ -61,10 +64,17 @@ class RecapPlaybackController extends ChangeNotifier {
   /// How fast the clock runs, so the next beat is in soon enough.
   double get rate {
     if (_ready || _since < RecapTimings.textLeave) return 1;
+    final steady = timeline?.steady ?? const <(double, double)>[];
+    if (steady.any((w) => _time >= w.$1 && _time < w.$2)) return 1;
     return max(
         1,
         (_span - RecapTimings.textLeave) /
-            (RecapTimings.entranceMax - RecapTimings.textLeave - 0.1));
+            max(
+                0.6,
+                RecapTimings.entranceMax -
+                    RecapTimings.textLeave -
+                    0.1 -
+                    _steady));
   }
 
   double get progress =>
@@ -91,18 +101,28 @@ class RecapPlaybackController extends ChangeNotifier {
 
   /// Scene time from here to the next beat, across any scenes between.
   void _measure() {
-    var span = 0.0, from = _time, passed = _passed;
+    var span = 0.0, steady = 0.0, from = _time, passed = _passed;
+    void add(RecapTimeline scene, double to) {
+      var own = 0.0;
+      for (final (a, b) in scene.steady) {
+        own += max(0.0, min(b, to) - max(a, from));
+      }
+      steady += own;
+      span += to - from - own;
+    }
+
     for (var i = _index; i < _timelines.length; i++) {
       final scene = _timelines[i];
       if (passed < scene.stops.length) {
-        span += scene.stops[passed].rest - from;
+        add(scene, scene.stops[passed].rest);
         break;
       }
-      span += scene.leaveAt + scene.outro - from;
+      add(scene, scene.leaveAt + scene.outro);
       from = 0;
       passed = 0;
     }
     _span = span;
+    _steady = steady;
   }
 
   void tick(double seconds) {

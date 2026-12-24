@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_reaction.dart';
 
 /// Where things are while he holds an item.
 class RecapHoldPoint {
@@ -32,46 +33,56 @@ abstract class RecapCelebration {
   RecapPose pose(double s) => RecapPose.cheer;
 }
 
-/// Found, run to, bent for and held up: the same for every item. All times are
-/// seconds from [start].
+/// Found, taken and held up. How he takes it is each pickup's [reaction]. All
+/// times are seconds from [start].
 class RecapPickup {
   const RecapPickup(this.item, this.celebration,
-      {required this.start, required this.x});
+      {required this.start,
+      required this.x,
+      this.reaction = RecapReaction.plain});
 
   final RecapItem item;
   final RecapCelebration celebration;
+  final RecapReaction reaction;
 
-  /// When the pickup begins, and where in the world the item lies.
+  /// When the pickup begins, and where in the world the item first lies.
   final double start, x;
 
-  static const double approach = 0.9, curious = 0.7, run = 1.4;
-  static const double bend = 0.45, lift = 0.35;
+  /// The walk before he notices it.
+  static const double approach = 0.9;
 
-  /// How far he runs, and how far in front of him the item is picked up.
-  static const double runFor = 190, reach = 50;
+  /// How far in front of him the item is picked up.
+  static const double reach = 50;
   static const double size = 64;
 
-  static const double spot = approach;
-  static const double arrive = approach + curious + run;
-  static const double grab = arrive + bend / 2;
-  static const double held = arrive + bend + lift;
+  double get spot => approach;
+  double get grab => spot + reaction.leadSeconds;
+  double get held => grab + reaction.liftSeconds;
 
   /// 0 upright, 1 bent right over.
-  double bending(double s) =>
-      sin(pi * recapSpan(s, arrive, arrive + bend)).clamp(0.0, 1.0);
+  double bending(double s) => reaction.bend
+      ? sin(pi * recapSpan(s, grab - 0.2, grab + 0.25)).clamp(0.0, 1.0)
+      : 0;
 
   /// The item before it is celebrated: waiting on the ground, then lifted.
   void paintWaiting(Canvas canvas, RecapStage stage, RecapHoldPoint hold,
       double left, double s, double clock) {
     if (s >= held) return;
     final rising = Curves.easeInOutCubic.transform(recapSpan(s, grab, held));
-    final bob = s < grab ? (sin(clock * 3) * 2).roundToDouble() : 0.0;
-    final ground = Offset(left, hold.feet - size / 2 + 2 - 3 + bob);
+    final rolled = Curves.easeOut.transform(
+        recapSpan(s, spot + reaction.rollAt, spot + reaction.rollAt + 0.3));
+    final bob = s < spot ? (sin(clock * 3) * 2).roundToDouble() : 0.0;
+    final ground = Offset(
+        left + reaction.roll * rolled, hold.feet - size / 2 + 2 - 3 + bob);
     final centre = Offset.lerp(ground, hold.overhead, rising)!;
+    canvas.save();
+    canvas.translate(centre.dx, centre.dy);
+    canvas.rotate(reaction.roll == 0 ? 0 : rolled * pi / 3 * (1 - rising));
     stage.image(canvas, stage.art.items[item]!,
-        Rect.fromCenter(center: centre, width: size, height: size));
+        Rect.fromCenter(center: Offset.zero, width: size, height: size));
+    canvas.restore();
     final glint = (clock % 1.2) / 0.35;
-    if (s < spot + curious && glint < 1) {
+    if (s < grab && glint < 1) {
       final side = 12 + 12 * sin(glint * pi);
       stage.vector(
           canvas,

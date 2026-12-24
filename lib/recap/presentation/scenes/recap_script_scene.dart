@@ -17,7 +17,6 @@ import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_ending_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey_view.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 
@@ -79,7 +78,7 @@ class RecapScriptScene extends RecapScene {
       }
       for (final pickup in journey.pickups) {
         if (pickup.start != step.start) continue;
-        rest = max(rest, RecapPickup.held + pickup.celebration.length);
+        rest = max(rest, pickup.held + pickup.celebration.length);
       }
       if (step.cues.isEmpty) return [RecapStop(rest, step.textUntil)];
       final talk = step.cues.first;
@@ -108,11 +107,32 @@ class RecapScriptScene extends RecapScene {
     ];
   }
 
+  /// Stretches never hurried, so each expression can be read: an item's
+  /// first three seconds, and any other face along the walk.
+  List<(double, double)> get _steady {
+    if (spec.leg case (final journey, final index)) {
+      final step = journey.steps[index];
+      final windows = [
+        for (final pickup in journey.pickups)
+          if (pickup.start == step.start) (pickup.spot, pickup.spot + 3),
+      ];
+      if (windows.isNotEmpty) return windows;
+      final end = step.duration + RecapTimings.textLeave;
+      return [
+        for (final act in journey.acts)
+          if (act.to > step.start && act.from < step.start + end)
+            (max(0, act.from - step.start), min(end, act.to - step.start)),
+      ];
+    }
+    return const [];
+  }
+
   @override
   late final RecapTimeline timeline = RecapTimeline(
         intro: spec.duration,
         hold: 0,
         stops: _stops,
+        steady: _steady,
         outro: spec.ending == RecapEnding.card
             ? 0
             : RecapTimings.textLeave +

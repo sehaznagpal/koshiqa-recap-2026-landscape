@@ -17,9 +17,14 @@ class RecapTimeline {
       {required this.intro,
       this.hold = 3,
       this.outro = 0,
-      this.stops = const []});
+      this.stops = const [],
+      this.steady = const []});
 
   final List<RecapStop> stops;
+
+  /// Stretches, in scene time, that always play at their own speed. They must
+  /// not overlap.
+  final List<(double, double)> steady;
 
   final double intro, hold, outro;
 

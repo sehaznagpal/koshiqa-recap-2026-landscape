@@ -19,7 +19,7 @@ void _item(Canvas canvas, RecapStage stage, RecapItem item, Offset centre,
 class RecapLiftOff extends RecapCelebration {
   const RecapLiftOff();
 
-  static const double _from = 0.25, _flight = 1.5;
+  static const double _from = 0.5, _flight = 1.5;
 
   @override
   double get length => _from + _flight;
@@ -57,17 +57,20 @@ class RecapYoYo extends RecapCelebration {
   const RecapYoYo();
 
   /// When it leaves his hand and when it is back.
-  static const double drop = 0.4, back = 1.9;
+  static const double drop = 0.05, back = 0.5;
 
   @override
   double get length => back + 0.2;
 
   @override
+  RecapPose pose(double s) => s < back ? RecapPose.happy : RecapPose.laugh;
+
+  @override
   void paint(Canvas canvas, RecapStage stage, RecapItem item,
       RecapHoldPoint hold, double s, double away) {
     final hand = Offset(hold.x + 44, hold.head + 36);
-    final down = Curves.easeIn.transform(recapSpan(s, drop, drop + 0.45)) -
-        Curves.easeInCubic.transform(recapSpan(s, back - 0.25, back));
+    final down = Curves.easeIn.transform(recapSpan(s, drop, drop + 0.2)) -
+        Curves.easeInCubic.transform(recapSpan(s, back - 0.15, back));
     final moved = Curves.easeOut.transform(recapSpan(s, 0, drop));
     final held = Offset.lerp(hold.overhead, hand, moved)!;
     final centre = held + Offset(0, (hold.feet - 12 - hand.dy) * down);
@@ -89,14 +92,15 @@ class RecapYoYo extends RecapCelebration {
 class RecapCrowning extends RecapCelebration {
   const RecapCrowning();
 
-  static const double settled = 0.7;
+  static const double settled = 0.4, _proud = 1.1;
 
   @override
-  double get length => settled + 0.4;
+  double get length => _proud;
 
   @override
   RecapPose pose(double s) {
-    if (s < settled) return RecapPose.cheer;
+    if (s < settled) return RecapPose.blink;
+    if (s < _proud) return RecapPose.proud;
     return (s / RecapTimings.waveFrame).floor().isEven
         ? RecapPose.wave
         : RecapPose.happy;

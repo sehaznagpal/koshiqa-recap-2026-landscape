@@ -15,6 +15,7 @@ import 'package:koshiqa/recap/presentation/motion/recap_odometer.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_reaction.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scenery.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
@@ -97,10 +98,10 @@ class RecapJourneyView {
     if (time < _previous) _previous = time;
     for (final pickup in journey.pickups) {
       final now = at - pickup.start, before = now - (time - _previous);
-      if (before < RecapPickup.grab && now >= RecapPickup.grab) {
+      if (before < pickup.grab && now >= pickup.grab) {
         keys.cue(RecapKey.o);
       }
-      if (before < RecapPickup.held && now >= RecapPickup.held) keys.buzz();
+      if (before < pickup.held && now >= pickup.held) keys.buzz();
     }
     _previous = time;
   }
@@ -179,7 +180,10 @@ class RecapJourneyView {
     canvas.translate(hold.x, hold.feet);
     canvas.rotate(sin(at * 9) * 0.07 * onBridge);
     canvas.translate(-hold.x, -hold.feet);
-    _paintTorty(canvas, height, at, hold, shift, drop - breath, resting);
+    // While it rests on a missed contest he carries on waiting.
+    final waiting = resting && _step.waiting ? _waiting : null;
+    _paintTorty(canvas, height, at, hold, shift, drop - breath, resting,
+        waiting ?? journey.act(at));
     canvas.restore();
     _paintItems(canvas, at, camera, hold, away, screen);
     canvas.restore();
@@ -299,16 +303,28 @@ class RecapJourneyView {
     return null;
   }
 
+  /// Turn and turn about: a look round, then a sip.
+  RecapAct get _waiting {
+    final beat = stage.world.clock % 3;
+    if (beat < 1) {
+      return const RecapAct(0, 0, RecapPose.thinking, leaf: true);
+    }
+    if (beat < 1.6) {
+      return const RecapAct(0, 0, RecapPose.side, flip: true, leaf: true);
+    }
+    return const RecapAct(0, 0, RecapPose.proud, cup: true, leaf: true);
+  }
+
   RecapPose _pose(double at, double shift) {
     RecapPose walking(double distance, double stride) => RecapPose
         .values[RecapPose.walk0.index + (distance.abs() ~/ stride) % 8];
     if (shift != 0) return walking(shift, RecapDimens.stride);
+    if (journey.act(at) case final act?) return act.pose;
     final found = _finding(at);
     // Celebrating, until his screen is over.
     if (found case (final pickup, final s)
-        when s >= RecapPickup.arrive && journey.gait(at) == RecapGait.stand) {
-      if (s < RecapPickup.held) return RecapPose.happy;
-      return pickup.celebration.pose(s - RecapPickup.held);
+        when s >= pickup.held && journey.gait(at) == RecapGait.stand) {
+      return pickup.celebration.pose(s - pickup.held);
     }
     final gait = journey.gait(at);
     if (gait == RecapGait.walk) {
@@ -317,34 +333,82 @@ class RecapJourneyView {
     if (gait == RecapGait.run) {
       return walking(journey.camera(at), RecapDimens.sprintStride);
     }
-    if (gait == RecapGait.look) {
-      return const [
-        RecapPose.thinking,
-        RecapPose.side,
-        RecapPose.frontQuarter,
-        RecapPose.happy,
-      ][(at / 0.8).floor() % 4];
-    }
-    if (found case (_, final s) when s < RecapPickup.arrive) {
-      return RecapPose.thinking;
-    }
     return RecapPose.happy;
   }
 
+  /// A small squash as one face gives way to the next, 0 to 1.
+  double _squash(double at, double shift) {
+    const lasts = 0.14;
+    bool face(RecapPose p) =>
+        p.index < RecapPose.walk0.index || p.index > RecapPose.walk7.index;
+    bool waving(RecapPose a, RecapPose b) =>
+        {a, b}.containsAll(const [RecapPose.wave, RecapPose.happy]);
+    final now = _pose(at, shift);
+    if (!face(now)) return 0;
+    for (var since = 0.02; since < lasts; since += 0.02) {
+      final before = _pose(at - since, shift);
+      if (before != now) {
+        return waving(before, now) ? 0 : sin(pi * since / lasts);
+      }
+    }
+    return 0;
+  }
+
   void _paintTorty(Canvas canvas, double height, double at, RecapHoldPoint hold,
-      double shift, double drop, bool resting) {
+      double shift, double drop, bool resting, RecapAct? act) {
     final found = _finding(at);
     final bend = found == null ? 0.0 : found.$1.bending(found.$2);
+    // The rocket pulls him up onto his toes before it goes.
+    final tug = found != null && found.$1.reaction.tug
+        ? sin(pi * recapSpan(found.$2, found.$1.held, found.$1.held + 0.5))
+        : 0.0;
+    var pose = act?.pose ?? _pose(at, shift);
+    // Standing still at rest, not caught mid stride.
+    if (act == null && resting && shift == 0 && _moving(at)) {
+      pose = RecapPose.happy;
+    }
+    final squash = resting ? 0.0 : _squash(at, shift);
+    final bob =
+        act != null && _moving(at) && (at * 8).floor().isOdd ? 2.0 : 0.0;
     canvas.save();
     canvas.translate(hold.x, hold.feet);
-    canvas.rotate(0.22 * bend);
-    canvas.scale(1 + 0.06 * bend, 1 - 0.2 * bend);
+    canvas.rotate(0.22 * bend + (act?.lean ?? 0) + (act?.tilt ?? 0));
+    canvas.scale(
+        (act?.flip ?? false ? -1 : 1) *
+            (1 + 0.06 * bend + 0.04 * squash - 0.03 * tug),
+        1 - 0.2 * bend - 0.07 * squash + 0.07 * tug);
     canvas.translate(-hold.x, -hold.feet);
-    var pose = _pose(at, shift);
-    // Standing still at rest, not caught mid stride.
-    if (resting && shift == 0 && _moving(at)) pose = RecapPose.happy;
-    stage.torty(canvas, height, pose, lift: -drop, shift: shift);
+    stage.torty(canvas, height, pose,
+        lift: -drop + bob + 6 * tug, shift: shift);
     canvas.restore();
+    if (act != null) _paintHeld(canvas, hold, act);
+  }
+
+  /// The leaf over his head and the cup at his mouth.
+  void _paintHeld(Canvas canvas, RecapHoldPoint hold, RecapAct act) {
+    final paint = Paint()..isAntiAlias = false;
+    void box(double x, double y, double w, double h, Color colour) =>
+        canvas.drawRect(
+            Rect.fromLTWH((hold.x + x).roundToDouble(),
+                (hold.head + y).roundToDouble(), w, h),
+            paint..color = colour);
+    if (act.leaf) {
+      box(34, 0, 4, 66, RecapColors.teaDark);
+      const half = [16.0, 32.0, 44.0, 48.0, 40.0];
+      for (var row = 0; row < half.length; row++) {
+        box(-half[row] + 4, -22.0 + row * 5, half[row] * 2, 5,
+            row < 2 ? RecapColors.teaLight : RecapColors.teaDark);
+      }
+      box(-40, -9, 80, 2, RecapColors.wetLip);
+    }
+    if (act.cup) {
+      box(-8, 40, 16, 12, RecapColors.lanternCream);
+      box(8, 42, 4, 6, RecapColors.lanternCream);
+      box(-8, 40, 16, 3, RecapColors.plankShade);
+      final rise = (stage.world.clock * 1.4) % 1;
+      box(-2 + sin(rise * 6) * 3, 36 - rise * 16, 4, 4,
+          RecapColors.opaque.withValues(alpha: 1 - rise));
+    }
   }
 
   void _paintItems(Canvas canvas, double at, double camera, RecapHoldPoint hold,
@@ -352,7 +416,7 @@ class RecapJourneyView {
     for (final pickup in journey.pickups) {
       final s = at - pickup.start;
       final left = screen(pickup.x);
-      if (s < RecapPickup.held) {
+      if (s < pickup.held) {
         if (left > _w + RecapPickup.size) continue;
         pickup.paintWaiting(
             canvas, stage, hold, left, max(0, s), stage.world.clock);
@@ -361,8 +425,8 @@ class RecapJourneyView {
       // Its own screen, or a crown he goes on wearing.
       final own = _step.start == pickup.start;
       if (own || pickup == journey.pickups.last) {
-        pickup.celebration.paint(canvas, stage, pickup.item, hold,
-            s - RecapPickup.held, own ? away : 1);
+        pickup.celebration.paint(
+            canvas, stage, pickup.item, hold, s - pickup.held, own ? away : 1);
       }
     }
   }
