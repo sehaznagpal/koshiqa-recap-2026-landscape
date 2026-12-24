@@ -158,7 +158,7 @@ class RecapSideView {
   }
 
   Color _inkAt(double level) => _skyAt(level).first.computeLuminance() > 0.22
-      ? const Color(0xFF2A1458)
+      ? const Color(0xFF14235C)
       : RecapColors.opaque;
 
   double _ease(double t, double from, double to) =>

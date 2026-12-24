@@ -207,23 +207,6 @@ class RecapScenery {
     });
   }
 
-  /// Soft clouds filling a gap below the road, set from its right-hand ledge.
-  void clouds(Canvas canvas, double left, double right, double height) {
-    if (right <= left) return;
-    canvas.save();
-    canvas.clipRect(Rect.fromLTRB(left, 0, right, height));
-    final soft = Paint()
-      ..color = RecapColors.opaque.withValues(alpha: 0.92);
-    final from = max(left, -60.0);
-    canvas.drawRect(Rect.fromLTRB(from, height - 30, right, height + 40), soft);
-    var i = 0;
-    for (var x = right - 16; x > from - 40; x -= 34, i++) {
-      final y = height - 36 + (i.isOdd ? 10 : 0) + sin(_clock * 0.8 + i) * 3;
-      canvas.drawCircle(Offset(x, y), i.isOdd ? 20 : 27, soft);
-    }
-    canvas.restore();
-  }
-
   /// A small boat drifting under the first bridge.
   void boat(Canvas canvas, double left, double height) {
     final x = left + 190 + sin(_clock * 0.5) * 30;

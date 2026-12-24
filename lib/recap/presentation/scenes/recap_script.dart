@@ -55,7 +55,7 @@ class RecapStat {
       this.unit,
       this.closing,
       this.pill,
-      this.swaps = const [],
+      this.list = const [],
       this.laterLead,
       this.laterClosing,
       this.suffix = '',
@@ -71,6 +71,7 @@ class RecapStat {
       this.mirror = false,
       this.small = false,
       this.grows = false,
+      this.tight = false,
       this.ink});
   final RecapStatLayout layout;
   final String lead;
@@ -84,8 +85,8 @@ class RecapStat {
   /// A small detail in a tilted pill.
   final String? pill;
 
-  /// Words taking one slot in turn before [closing].
-  final List<String> swaps;
+  /// Lines that build up and stay, in place of [closing] on screen.
+  final List<String> list;
 
   /// At [swapAt] these take over, and the number climbs from [from].
   final String? laterLead, laterClosing;
@@ -108,6 +109,9 @@ class RecapStat {
   /// A lockup starting on the right, a quiet hero set small, and a number
   /// that grows from its baseline.
   final bool mirror, small, grows;
+
+  /// A lockup kept as one left aligned group, its punchline on one line.
+  final bool tight;
 
   /// Set where the sky behind is not the world's.
   final Color? ink;
@@ -447,20 +451,21 @@ List<RecapScreenSpec> _totals(
         RecapStat(RecapStrings.daysLead,
             layout: RecapStatLayout.highlight,
             big: RecapStrings.days(number.format(data.activeDays)),
-            swaps: RecapStrings.daysSwaps,
+            list: RecapStrings.daysList,
             closing: RecapStrings.daysAll,
             numberAt: 0.6,
             closingAt: 1.8),
         0,
         null,
       ),
-    ], RecapStrings.daysAll, 3.6, seasons: winter),
+    ], RecapStrings.daysList.last, 2.85, seasons: winter),
     // 4. Biggest day: the one change of season, with the trophy ahead
     if (best != null)
       _stat([
         (
           RecapStat(RecapStrings.bestAsk,
               layout: RecapStatLayout.lockup,
+              tight: true,
               pill: DateFormat('d MMMM').format(best.date),
               number: number.format(best.steps),
               unit: RecapStrings.bestUnit,
@@ -484,7 +489,7 @@ List<RecapScreenSpec> _totals(
       trophy: RecapTrophy(drop: drop, card: card),
       speeds: const [
         (0, 0),
-        (RecapTrophy.walk, RecapTrophy.ground / 1.4),
+        (RecapTrophy.walk, RecapTrophy.ground / (RecapTrophy.arrive - RecapTrophy.walk)),
         (RecapTrophy.arrive, 0),
       ],
       cues: [

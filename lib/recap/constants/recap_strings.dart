@@ -16,7 +16,12 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
 
   static const String daysLead = 'You showed up on';
   static String days(String n) => '$n days.';
-  static const List<String> daysSwaps = ['Rain,', 'weddings,', 'Mondays'];
+  static const List<String> daysList = [
+    'Rain,',
+    'weddings,',
+    'Mondays',
+    'and all.'
+  ];
   static const String daysAll = 'Rain, weddings, Mondays and all.';
 
   // A no-break space (\u00A0) keeps a date, place or "10K" on its line.
@@ -28,7 +33,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String streakAfter = 'days in a row.';
   static String streakBoard(int rank) => '#$rank on the streak board';
   static const String intoShell =
-      "Into the shell it goes. Now, let's jump into different states.";
+      "Into the shell it goes. Now, let's cross over into different states.";
 
   // The walk across the contest lands.
   static String joinedIn(String month) => 'In $month, you joined';

@@ -204,12 +204,10 @@ class RecapScriptScene extends RecapScene {
     }
     final next = _onward;
     final gone = next == null ? -1.0 : time - leaveAt;
-    // The sky turns while he is in the air.
-    final onward = next != null && gone >= RecapTimings.leapFrom
+    // The sky turns and the petals thin as he crosses.
+    final onward = next != null && gone > 0
         ? next.journey.lands.first.season
         : null;
-    final running = gone > 0 && gone < RecapTimings.runEnds;
-    final leaping = gone > 0 && !running;
     final turning = spec.blend == RecapTimings.seasonTurn;
     stage.world.advance(
       dt,
@@ -219,9 +217,7 @@ class RecapScriptScene extends RecapScene {
           : RecapScreenSpec.at(spec.seasons, time + lead),
       // The world waits while he walks out of it.
       // At rest he stands; a tap sets him off at once.
-      targetSpeed: running
-          ? RecapTimings.runUp
-          : leaping || resting || _off(time, leaveAt) != null
+      targetSpeed: onward != null || resting || _off(time, leaveAt) != null
           ? 0
           : leaving &&
                   spec.poses.isEmpty &&
@@ -230,10 +226,12 @@ class RecapScriptScene extends RecapScene {
               ? max(
                   RecapTimings.walkSpeed, RecapScreenSpec.at(spec.speeds, time))
               : RecapScreenSpec.at(spec.speeds, time),
-      blend: onward != null
-          ? RecapTimings.leapTo - RecapTimings.leapFrom
-          : spec.blend,
-      fade: turning ? spec.blend : RecapTimings.weatherFade,
+      blend: onward != null ? RecapTimings.handOff : spec.blend,
+      fade: onward != null
+          ? RecapTimings.handOff
+          : turning
+              ? spec.blend
+              : RecapTimings.weatherFade,
       glimmer: spec.glimmer,
       ground: _land(time),
     );
@@ -415,7 +413,22 @@ class RecapScriptScene extends RecapScene {
     _steps?.paint(canvas, t, height, leaveAt, stage.world.theme.sky[1]);
   }
 
-  /// The trophy screen, and after its last tap the road into the next walk:
+  /// How far into the crossing, 0 to 1: a brisk walk that eases off and in.
+  static double _across(double gone) {
+    const whole = RecapTimings.handOff, ease = 0.3;
+    final t = gone.clamp(0.0, whole);
+    const cruise = 1 / (whole - ease);
+    if (t < ease) return cruise * t * t / (2 * ease);
+    if (t > whole - ease) {
+      return 1 - cruise * (whole - t) * (whole - t) / (2 * ease);
+    }
+    return cruise * (t - ease / 2);
+  }
+
+  /// The ground he covers, enough to carry the whole bridge past him.
+  static const double _crossing = 660;
+
+  /// The trophy screen, and after its last tap the bridge into the next walk:
   /// this land leaves on the left as that one comes in on the right.
   void _paintTrophy(Canvas canvas, RecapFrame frame, RecapTrophy trophy) {
     final t = frame.time;
@@ -424,20 +437,9 @@ class RecapScriptScene extends RecapScene {
     final whole = Rect.fromLTWH(0, 0, width, height);
     final onward = _onward;
     final gone = onward == null ? -1.0 : t - frame.leaveAt;
-    double span(double from, double to) => recapSpan(gone, from, to);
-    // The road ahead ends in a ledge; then the next one comes to meet him.
-    final near = Curves.easeInOut.transform(span(0.1, RecapTimings.runEnds));
-    final e = Curves.easeInOut
-        .transform(span(RecapTimings.leapFrom, RecapTimings.leapTo));
-    const ledge = RecapDimens.tortyX + 34;
-    // Where the next road begins, once he is on it.
-    const landing = RecapDimens.tortyX - 53;
-    double lerp(double a, double b, double p) => a + (b - a) * p;
-    final leaving = e > 0
-        ? lerp(ledge, -90, e)
-        : lerp(width + 60, ledge, near);
-    // Never closer than the gap between them.
-    final road = lerp(width + 60, landing, e), behind = lerp(width + 60, 0, e);
+    final p = _across(gone);
+    // How far short of where the next chapter begins.
+    final short = _crossing * (1 - p);
 
     final soft = trophy.blur(t);
     canvas.save();
@@ -453,39 +455,42 @@ class RecapScriptScene extends RecapScene {
       stage.paint(canvas, height);
       stage.weather(canvas, height);
     } else {
+      final journey = onward!.journey;
       stage.paint(canvas, height, ground: false, decor: false);
-      onward!.paintArrivingSky(canvas, height, e);
-      final moved = e > 0 ? leaving - ledge : 0.0;
+      onward.paintArrivingSky(canvas, height, p);
+      onward.paintRiver(canvas, height);
+      // This land ends where the bridge begins.
+      final edge = journey.entry +
+          RecapJourney.overlap +
+          short +
+          RecapDimens.tortyX;
+      final moved = -_crossing * p;
       canvas.save();
-      canvas.clipPath(_ledge(leaving, height), doAntiAlias: false);
+      canvas.clipPath(_ledge(edge, height), doAntiAlias: false);
       canvas.translate(moved, 0);
       stage.land(canvas, height, extra: -moved);
       canvas.restore();
-      if (e > 0) {
-        canvas.save();
-        canvas.clipRect(Rect.fromLTRB(behind, 0, width, height));
-        canvas.translate(road - landing, 0);
-        onward.paint(canvas, 0, height, double.infinity,
-            shift: 0,
-            textScale: frame.textScale,
-            resting: false,
-            breath: 0,
-            sky: false,
-            walker: false);
-        canvas.restore();
-      }
-      onward.paintGap(canvas, leaving, e > 0 ? road : width + 60, height);
-      if (e <= 0) {
-        stage.weather(canvas, height);
-      } else {
-        onward.paintWeather(canvas, height, cleared: e);
-      }
+      // The next land slides in from the right.
+      canvas.save();
+      canvas.clipRect(Rect.fromLTRB(
+          max(0, short + journey.entry + RecapDimens.tortyX), 0, width, height));
+      canvas.translate(short, 0);
+      onward.paint(canvas, 0, height, double.infinity,
+          shift: 0,
+          textScale: frame.textScale,
+          resting: false,
+          breath: 0,
+          sky: false,
+          walker: false);
+      canvas.restore();
+      onward.paintEntry(canvas, height, -short);
+      onward.paintWeather(canvas, height, cleared: p);
     }
     if (soft > 0.01) canvas.restore();
     canvas.restore();
 
     if (gone > 0) {
-      _paintLeap(canvas, height, gone);
+      _paintCrossing(canvas, height, gone, short);
     } else {
       final bend = trophy.bend(t);
       // With no walk to hand over to, he leaves the screen as usual.
@@ -530,55 +535,19 @@ class RecapScriptScene extends RecapScene {
       ..close();
   }
 
-  /// He runs up, crouches, leaps in one arc and lands with a puff of dust,
-  /// [gone] seconds after the tap. He stays in the middle as the lands move.
-  void _paintLeap(Canvas canvas, double height, double gone) {
-    double span(double from, double to) => recapSpan(gone, from, to);
-    const x = RecapDimens.tortyX;
-    const from = RecapTimings.leapFrom, to = RecapTimings.leapTo;
-    final feet = RecapStage.feet(height);
-    final air = span(from, to);
-    final flying = air > 0 && air < 1;
-    final squash = flying
-        ? 0.0
-        : (span(RecapTimings.runEnds, RecapTimings.runEnds + 0.2) -
-                    span(from - 0.05, from))
-                .clamp(0.0, 1.0) +
-            0.7 * sin(pi * span(to, to + 0.22));
-    final bounce = 12 * sin(pi * span(to + 0.22, RecapTimings.bounceEnds));
-    final lift = 115 * 4 * air * (1 - air) + bounce;
-    final RecapPose pose;
-    if (gone < RecapTimings.runEnds) {
-      pose = RecapPose.values[RecapPose.walk0.index +
-          (gone * RecapTimings.runUp ~/ RecapDimens.sprintStride) % 8];
-    } else if (flying || (gone > to + 0.22 && gone < RecapTimings.bounceEnds)) {
-      pose = RecapPose.laugh;
-    } else if (gone >= RecapTimings.bounceEnds) {
-      // The first frame of the walk that follows.
-      pose = RecapPose.walk0;
-    } else {
-      pose = RecapPose.happy;
-    }
-    canvas.save();
-    canvas.translate(x, feet);
-    canvas.scale(1 + 0.12 * squash, 1 - 0.18 * squash);
-    canvas.translate(-x, -feet);
-    stage.torty(canvas, height, pose,
-        lift: lift, shadow: !flying);
-    canvas.restore();
-
-    final dust = span(to, to + 0.5);
-    if (dust <= 0 || dust >= 1) return;
-    final paint = Paint()
-      ..color = RecapColors.paper.withValues(alpha: 0.9 * (1 - dust));
-    for (final side in const [-1.0, 1.0]) {
-      for (var i = 0; i < 3; i++) {
-        canvas.drawCircle(
-            Offset(x + side * (30 + i * 12 + 26 * dust), feet - 3 - i * 4 * dust),
-            (7 - i * 1.5) * (0.6 + dust),
-            paint);
-      }
-    }
+  /// He walks over the bridge, the deck giving under him, and steps off in
+  /// the first frame of the walk that follows.
+  void _paintCrossing(
+      Canvas canvas, double height, double gone, double short) {
+    final journey = _onward!.journey;
+    final u = (-short - journey.entry) / RecapJourney.bridgeLength;
+    final over = u > 0 && u < 1;
+    final drop = over ? RecapScenery.drop(u) : 0.0;
+    final hop = over ? 4 * sin(gone * 9).abs() : 0.0;
+    final step = -(short ~/ RecapDimens.stride) % 8;
+    stage.torty(
+        canvas, height, RecapPose.values[RecapPose.walk0.index + step],
+        lift: hop - drop, shadow: !over);
   }
 
   /// He walks off, the land sinks and the album page fills.

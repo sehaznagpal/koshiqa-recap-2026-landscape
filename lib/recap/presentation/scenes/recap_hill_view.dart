@@ -254,7 +254,7 @@ class RecapHillView {
 
     // White on the night, deep purple once the sky is light.
     _text.paint(canvas, t, height, leaveAt,
-        ink: Color.lerp(RecapColors.opaque, const Color(0xFF2A1458),
+        ink: Color.lerp(RecapColors.opaque, const Color(0xFF14235C),
             recapSpan(dawn, 0.35, 0.7)));
     _dialog?.paint(canvas, t, height, leaveAt,
         foot: _peak(height) - RecapDimens.torty.height * _small - 26);

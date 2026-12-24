@@ -432,23 +432,23 @@ class RecapTrophyPlate {
     _rows = [
       ..._wrapped(lead, support, at: 1.3, maxWidth: _inner),
       RecapRow([_number], at: _counts),
-      ..._wrapped(after, support, at: 4.2, maxWidth: _inner),
+      ..._wrapped(after, support, at: 2.8, maxWidth: _inner),
     ];
     _rank = RecapRow(
         [
           RecapInkLine(board, type.bodyAt(RecapLayout.statement),
               maxWidth: _inner)
         ],
-        at: 5.6);
+        at: 3.6);
   }
 
   /// Seconds from the trophy coming forward to the next cue.
-  static const double settles = 6.9;
+  static const double settles = 4.8;
 
-  static const double _counts = 1.8;
+  static const double _counts = 1.5;
 
   /// When the count lands and is pressed into the metal.
-  static const double press = 3.6;
+  static const double press = 2.4;
 
   late final int _total;
   late final String _days;
@@ -456,7 +456,7 @@ class RecapTrophyPlate {
   static const double _width = RecapDimens.designWidth * 0.84;
   static const double _pad = 24;
   static const double _inner = _width - _pad * 2;
-  static const double _trophy = 130;
+  static const double _trophy = 130, _smallest = 96, _tightPad = 18;
   static const Color _brown = Color(0xFF3A2208);
   static const Color _brass = Color(0xFFD9AE55);
 
@@ -472,11 +472,22 @@ class RecapTrophyPlate {
       required Offset shell}) {
     if (s < 0) return;
     const centre = RecapDimens.designWidth / 2;
-    final plateTall = recapStackHeight(_rows) + _pad * 2;
-    final rankTall = _rank.height + _pad * 2;
-    final total = _trophy + plateTall + RecapLayout.gap + rankTall;
-    final top = max(8.0, (_horizon(height) - total) / 2);
-    final home = Offset(centre, top + _trophy / 2);
+    // The #41 plate ends 24 above his raised hands, which reach the top of
+    // his sprite. If short of room the trophy shrinks, then the padding.
+    final limit = RecapStage.headTop(height) - 24;
+    final words = recapStackHeight(_rows) + _rank.height + RecapLayout.gap;
+    final over = _trophy + words + _pad * 4 - (limit - 8);
+    final trophy = _trophy - over.clamp(0.0, _trophy - _smallest);
+    final pad = over > _trophy - _smallest ? _tightPad : _pad;
+    final plateTall = recapStackHeight(_rows) + pad * 2;
+    final rankTall = _rank.height + pad * 2;
+    final total = trophy + plateTall + RecapLayout.gap + rankTall;
+    // Shorter still, the whole group is drawn smaller.
+    final fit = min(1.0, (limit - 8) / total);
+    final top = fit < 1
+        ? 8.0
+        : max(8.0, min((_horizon(height) - total) / 2, limit - total));
+    final home = Offset(centre, top + trophy * fit / 2);
     final alone = Offset(centre, _horizon(height) / 2);
 
     final come = Curves.easeOutCubic.transform(recapSpan(s, 0, 0.5));
@@ -491,26 +502,29 @@ class RecapTrophyPlate {
       canvas.translate(0, -16 * gone);
       canvas.saveLayer(null,
           Paint()..color = RecapColors.opaque.withValues(alpha: 1 - gone));
-      final y = top + _trophy - (1 - up) * plateTall * 0.6;
+      canvas.translate(centre, top);
+      canvas.scale(fit);
+      canvas.translate(-centre, -top);
+      final y = top + trophy - (1 - up) * plateTall * 0.6;
       final plate = Rect.fromLTWH(
           (RecapDimens.designWidth - _width) / 2, y, _width, plateTall);
       _sparks(canvas, plate, s);
       _plate(canvas, y, plateTall, up);
-      if (s >= 1.2) _engrave(canvas, y + _pad, s);
+      if (s >= 1.2) _engrave(canvas, y + pad, s);
       _glint(canvas, plate.deflate(9), s);
-      final drop = Curves.easeOutCubic.transform(recapSpan(s, 5.4, 5.9));
+      final drop = Curves.easeOutCubic.transform(recapSpan(s, 3.4, 3.8));
       if (drop > 0) {
         final under =
-            top + _trophy + plateTall + RecapLayout.gap - (1 - drop) * 24;
+            top + trophy + plateTall + RecapLayout.gap - (1 - drop) * 24;
         _plate(canvas, under, rankTall, drop);
-        _rank.paint(canvas, s, under + _pad, _brown);
+        _rank.paint(canvas, s, under + pad, _brown);
       }
       canvas.restore();
       canvas.restore();
     }
 
     var at = Offset.lerp(Offset.lerp(from, alone, come)!, home, up)!;
-    var side = 64 + (_trophy - 64) * come;
+    var side = 64 + (trophy * fit - 64) * come;
     at = Offset.lerp(at, shell, away)!;
     side += (20 - side) * away;
     if (fallen >= 0.6) return;

@@ -218,9 +218,6 @@ class RecapJourneyView {
     }
     _scenery.rhinos(canvas, feet, camera, share(RecapSeason.monsoon));
     _scenery.river(canvas, view, height);
-    // The gap he leapt: soft clouds below the first ledge.
-    final ledge = screen(journey.lands.first.from);
-    if (sky && ledge > 0) _scenery.clouds(canvas, -400, ledge, height);
     if (journey.bridges.isNotEmpty) {
       _scenery.boat(canvas, screen(journey.bridges.first), height);
     }
@@ -230,6 +227,10 @@ class RecapJourneyView {
     for (final back in const [true, false]) {
       for (final (i, bridge) in journey.bridges.indexed) {
         _scenery.bridge(canvas, feet, screen(bridge), i, back: back);
+      }
+      // On the walk in, whoever hands over draws it.
+      if (walker) {
+        _scenery.bridge(canvas, feet, screen(journey.entry), 0, back: back);
       }
     }
     if (sky) paintWeather(canvas, height);
@@ -272,9 +273,18 @@ class RecapJourneyView {
     return 0;
   }
 
-  /// The clouds in the gap, while he is crossing it.
-  void paintGap(Canvas canvas, double left, double right, double height) =>
-      _scenery.clouds(canvas, left, right, height);
+  /// The bridge into the first land with [camera] short of where it begins.
+  void paintEntry(Canvas canvas, double height, double camera) {
+    for (final back in const [true, false]) {
+      _scenery.bridge(
+          canvas, RecapStage.feet(height), journey.entry - camera + _home, 0,
+          back: back);
+    }
+  }
+
+  /// The water under it.
+  void paintRiver(Canvas canvas, double height) =>
+      _scenery.river(canvas, Rect.fromLTWH(0, 0, _w, height), height);
 
   /// The sun, clouds and kites it opens on, for the walk into it.
   void paintArrivingSky(Canvas canvas, double height, double amount) {

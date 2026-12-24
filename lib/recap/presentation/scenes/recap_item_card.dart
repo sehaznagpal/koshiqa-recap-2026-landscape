@@ -169,8 +169,8 @@ const Map<RecapCardKind, _Look> _looks = {
     Color(0xFFFFE27A)
   ),
   RecapCardKind.trophy: (
-    Color(0xFF4E2A8C),
-    Color(0xFFD9C8FF),
+    Color(0xFF14214F),
+    Color(0xFFCDD6FF),
     Color(0xFFFFD562),
     Color(0xFFFFD562),
     Color(0xFF2B1A05)
@@ -183,13 +183,13 @@ const _Look _onNight = (
   Color(0xFFFFFFFF),
   Color(0xFFFFE27A),
   Color(0xFFFFFFFF),
-  Color(0xFF2A1458)
+  Color(0xFF14235C)
 );
 const _Look _onDay = (
   Color(0x00000000),
-  Color(0xFF2A1458),
+  Color(0xFF14235C),
   Color(0xFFA3123A),
-  Color(0xFF2A1458),
+  Color(0xFF14235C),
   Color(0xFFFFFFFF)
 );
 

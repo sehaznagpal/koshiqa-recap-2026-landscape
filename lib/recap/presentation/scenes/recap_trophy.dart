@@ -20,13 +20,13 @@ class RecapTrophy {
   final double drop;
 
   static const double notice = 0.2;
-  static const double walk = 1;
-  static const double arrive = 2.4;
-  static const double grab = 2.7;
-  static const double look = 3;
-  static const double glad = 3.8;
-  static const double rise = 4.2;
-  static const double opens = 4.3;
+  static const double walk = 0.7;
+  static const double arrive = 1.6;
+  static const double grab = 1.85;
+  static const double look = 2.1;
+  static const double glad = 2.7;
+  static const double rise = 3;
+  static const double opens = 3.1;
   static const double fall = RecapCard.fall;
 
   static const double size = 64;

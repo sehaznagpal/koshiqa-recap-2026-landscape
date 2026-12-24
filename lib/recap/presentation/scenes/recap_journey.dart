@@ -94,6 +94,9 @@ class RecapJourney {
 
   static const double bridgeLength = 312, overlap = 40;
 
+  /// Where the bridge he arrived by starts, ending at the first land.
+  double get entry => lands.first.from + overlap - bridgeLength;
+
   /// The road before and after a bridge: enough that neither it nor the next
   /// land shows while he stands.
   static const double _approach = 230, _exit = 220;
@@ -249,7 +252,7 @@ class RecapJourney {
       missed = !contest.joined;
     }
     if (journey.lands.isNotEmpty) {
-      // The first road begins at a ledge, where he lands.
+      // The first road begins at the ledge, where the bridge in ends.
       journey.lands.first.from = -53;
       journey._finish(data);
     }

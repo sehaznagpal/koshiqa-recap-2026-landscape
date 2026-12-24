@@ -29,12 +29,18 @@ class RecapDialog {
     // The breaks come from the whole sentence, so no word jumps lines.
     _lines = RecapInkLine.split(
         cue.beat.talk!, _style, RecapDimens.dialogWidth - _pad * 2);
-    final probe = TextPainter(
-        text: TextSpan(text: _lines.first, style: _style),
-        textDirection: TextDirection.ltr)
-      ..layout();
+    final probe = TextPainter(textDirection: TextDirection.ltr);
+    var widest = 0.0;
+    for (final line in _lines) {
+      probe
+        ..text = TextSpan(text: line, style: _style)
+        ..layout();
+      widest = max(widest, probe.width);
+    }
     _lineHeight = probe.height;
     probe.dispose();
+    // It hugs its longest line, wide enough for the tag, tail and arrow.
+    _width = (widest + _pad * 2).clamp(_narrow, RecapDimens.dialogWidth);
   }
 
   final RecapCue cue;
@@ -47,7 +53,9 @@ class RecapDialog {
   final List<double> _times;
   final RecapTextImage _tag;
   late final List<String> _lines;
-  late final double _lineHeight;
+  late final double _lineHeight, _width;
+
+  static const double _narrow = 130;
 
   static const double _pad = 16;
 
@@ -87,8 +95,7 @@ class RecapDialog {
     final theme = stage.world.theme;
 
     final said = time - cue.at - RecapTimings.dialogOpen;
-    final box = Size(RecapDimens.dialogWidth,
-        _pad * 2 + _lines.length * _lineHeight);
+    final box = Size(_width, _pad * 2 + _lines.length * _lineHeight);
     // The foot stays put.
     final base = foot ?? RecapStage.headTop(height) - RecapDimens.dialogGap;
 

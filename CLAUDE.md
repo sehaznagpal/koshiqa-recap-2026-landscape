@@ -14,11 +14,18 @@ Apply these to every chapter. They live in the shared widgets:
   wrapping (split with `RecapInkLine.split`, never `getLineBoundary`).
 - A finished line must make sense with everything still on screen beside it.
 - Lead, hero and punchline always differ by size, colour and treatment. Never
-  one ink for a whole screen; contrast at least 4.5:1.
+  one ink for a whole screen.
 - No two stat screens in a row share a layout.
 - Never show the same idea twice, such as a sun beside a number acting as the
   sun.
-- Gaps measured from the ink: 12 within a sentence, 32 before the punchline.
+- Gaps measured from the ink: 12 within a sentence, 32 before the punchline,
+  except inside a tight group.
+- Lines about one stat sit in one tight group with one shared edge.
+- No purple text or blocks. Chapter 1 uses navy, crimson and cream only.
+- Heroes are large and need 3:1 contrast; other text 4.5:1.
+- No number above 70, or 56 with more than 4 characters.
+- Cards and plates never touch Torty, raised hands included.
+- Walking and pickups are brisk. Only finished text gets a long hold.
 - Text block centred between the top of the screen and the horizon, above any
   welcome board. No word alone on the last line. Numbers never wrap.
 - No typewriter (except Torty's dialog), bounce or spin. Hold 1s after the last
@@ -41,7 +48,7 @@ Apply these to every chapter. They live in the shared widgets:
 
 One shared widget, `recap_dialog.dart`. Never draw his words any other way.
 
-- Fixed width, 16px padding; text, tag, arrow and tail are laid out from the
+- The box hugs its longest finished line, maximum 300 wide, 16px padding; text, tag, arrow and tail are laid out from the
   box, never from the screen.
 - Types letter by letter: 40ms a letter, a 350ms pause after `.` `?` or `,`,
   a slim blinking cursor until it ends, a soft tick on every second letter.
