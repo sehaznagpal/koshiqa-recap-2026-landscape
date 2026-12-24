@@ -323,31 +323,32 @@ class RecapJourney {
 
     if (!land.contest.joined) {
       final ready = there + 0.3;
-      const closing = 3.6;
+      const comfort = 1.7, closing = 3;
       final rest = ready +
           closing +
           _wordsIn(RecapStrings.blameRain) +
           RecapTimings.settled;
       final look = start + ready + 0.7;
-      // One small sad look to us.
+      // One small sad look to us, then a little smile.
+      final smile = start + ready + comfort;
       acts
         ..add(RecapAct(_time, look, RecapPose.side))
-        ..add(RecapAct(look, look + 1.6, RecapPose.worried))
+        ..add(RecapAct(look, smile, RecapPose.worried))
         ..add(RecapAct(
-            look + 1.6, start + rest + RecapTimings.textLeave, RecapPose.side));
+            smile, start + rest + RecapTimings.textLeave, RecapPose.happy));
       _close(to, start, rest,
           months: months,
           monthsAt: 0.3,
           monthsUntil: there,
           cues: [
             _cue(
-                RecapStat(RecapStrings.began(_month(month), land.contest.name),
+                RecapStat(RecapStrings.satOut(_month(month), land.contest.name),
                     layout: RecapStatLayout.thought,
                     accent: _warm(to),
-                    big: RecapStrings.without,
+                    big: RecapStrings.itsOkay,
                     closing: RecapStrings.blameRain,
                     leadAt: 0.1,
-                    numberAt: 1.7,
+                    numberAt: comfort,
                     closingAt: closing),
                 ready,
                 rest),
@@ -440,8 +441,8 @@ class RecapJourney {
     _go(RecapTimings.moveBetween, _walk * RecapTimings.moveBetween,
         RecapGait.walk, Curves.easeInOut);
     const hung = 1.4, closing = 2.8;
-    final rest =
-        closing + _wordsIn(RecapStrings.medalsAfter) + 0.4 + RecapTimings.settled;
+    // Room for 10 to roll up to 12 and shine.
+    const rest = closing + 2.4 + RecapTimings.settled;
     final places = [
       for (final l in lands)
         if (l.contest.joined) l.contest.name,
@@ -474,7 +475,8 @@ class RecapJourney {
     const swap = 1.9 + 1.5 + 0.8;
     _go(swap, _walk * swap, RecapGait.walk);
     _go(RecapTimings.statCount, 220, RecapGait.run, Curves.easeInOut);
-    const rest = swap + RecapTimings.statCount + 0.4 + RecapTimings.settled;
+    // Struck through and rewritten once the number lands.
+    const rest = swap + RecapTimings.statCount + 1.4 + RecapTimings.settled;
     _close(land, start, rest, cues: [
       _cue(
           RecapStat(RecapStrings.regularLead,

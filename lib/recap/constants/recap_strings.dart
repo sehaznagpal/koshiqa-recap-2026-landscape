@@ -16,7 +16,8 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
 
   static const String daysLead = 'You showed up on';
   static String days(String n) => '$n days.';
-  static const String daysAll = 'Rain, weddings, Mondays and all.';
+  static const String daysExcuses = 'Rain. Weddings. Mondays.';
+  static const String daysManaged = 'You managed it all.';
 
   // A no-break space (\u00A0) keeps a date, place or "10K" on its line.
   static const String bestAsk = 'Your biggest day?';
@@ -35,9 +36,10 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static String noPressure(int days) => '$days days of walking. No pressure.';
   static const String hitOn = 'You hit 10K\u00A0on';
   static String firstTry(int days) => 'of $days days. Quite the first try.';
-  static String began(String month, String place) => 'In $month, $place began';
-  static const String without = 'Without you.';
-  static const String blameRain = "We'll blame the rain.";
+  static String satOut(String month, String place) =>
+      'You sat out $place in\u00A0$month.';
+  static const String itsOkay = "It's okay.";
+  static const String blameRain = 'We blame the rain.';
   static String missed(String place) => 'You missed $place.';
   static const String cameBack = 'You came right back.';
   static const String cameHome = 'You came home with';

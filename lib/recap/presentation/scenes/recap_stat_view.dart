@@ -1,3 +1,4 @@
+import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
@@ -8,18 +9,35 @@ import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 class RecapStatView {
   RecapStatView(this.cue, this.stage, double textScale, {required int chapter})
       : _type = RecapType.of(chapter),
+        _leftward = chapter <= 1,
         _layout = RecapTextLayout(cue.beat.stat!, stage, chapter, textScale);
 
   final RecapCue cue;
   final RecapStage stage;
   final RecapType _type;
+
+  /// He walks right, so these words leave to the left.
+  final bool _leftward;
   final RecapTextLayout _layout;
 
   void paint(Canvas canvas, double time, double height, double leaveAt,
       {Color? ink}) {
     final exit = _exit(time, leaveAt);
     if (exit == null) return;
-    _layout.paint(canvas, time - cue.at, height, exit, _inks(ink));
+    // A tight group has an exit of its own.
+    if (!_leftward || cue.beat.stat!.tight || exit <= 0) {
+      _layout.paint(canvas, time - cue.at, height, exit, _inks(ink));
+      return;
+    }
+    final gone = Curves.easeInOutCubic
+        .transform((exit / _layout.leaves).clamp(0.0, 1.0));
+    canvas.saveLayer(
+        null,
+        Paint()
+          ..color = const Color(0xFFFFFFFF).withValues(alpha: 1 - gone));
+    canvas.translate(-160 * gone, 0);
+    _layout.paint(canvas, time - cue.at, height, -1, _inks(ink));
+    canvas.restore();
   }
 
   /// Whatever of it stands behind the land.

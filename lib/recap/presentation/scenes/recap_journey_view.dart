@@ -239,7 +239,7 @@ class RecapJourneyView {
             back: back, length: RecapJourney.entryLength);
       }
     }
-    if (sky) paintWeather(canvas, height, heavier: _downpour(t));
+    if (sky) paintWeather(canvas, height, eased: _lull(t));
     _paintBoards(canvas, height, camera);
     if (soft > 0.01) canvas.restore();
 
@@ -332,28 +332,24 @@ class RecapJourneyView {
     _scenery.kites(canvas, share(RecapSeason.spring) * kites);
   }
 
-  /// The rain thickens for a second as the last line of a missed contest
-  /// appears, 0 to 1.
-  double _downpour(double t) {
+  /// The rain eases off for a moment as a missed contest is let go, 0 to 1.
+  double _lull(double t) {
     for (final cue in _step.cues) {
       final stat = cue.beat.stat;
       if (stat == null || stat.layout != RecapStatLayout.thought) continue;
-      final since = t - cue.at - stat.closingAt;
-      return sin(pi * recapSpan(since, 0, 1.4));
+      final since = t - cue.at - stat.numberAt;
+      return sin(pi * recapSpan(since, 0, 2.2));
     }
     return 0;
   }
 
   /// Rain and leaves. [cleared] keeps them out of the very top of the sky.
   void paintWeather(Canvas canvas, double height,
-      {double cleared = 1, double heavier = 0}) {
+      {double cleared = 1, double eased = 0}) {
     final clear = 56 * cleared - 40 * (1 - cleared);
     final whole = Rect.fromLTWH(0, 0, _w, height);
     canvas.saveLayer(whole, Paint());
-    stage.weather(canvas, height);
-    if (heavier > 0.01) {
-      stage.weather(canvas, height, phase: 210, alpha: heavier);
-    }
+    stage.weather(canvas, height, alpha: 1 - 0.8 * eased);
     canvas.drawRect(
         whole,
         Paint()
@@ -376,7 +372,7 @@ class RecapJourneyView {
               pad: true);
 
   /// The welcome boards beside the path, in front of the mist, about his
-  /// height. The weather falls only thinly over them.
+  /// height. The weather falls behind them.
   void _paintBoards(Canvas canvas, double height, double camera) {
     final feet = RecapStage.feet(height);
     final flat = Paint()..isAntiAlias = false;
@@ -406,14 +402,6 @@ class RecapJourneyView {
             RecapColors.post);
         y += line.height - 3;
       }
-      final board = Rect.fromLTWH(x, top, width, tall);
-      canvas.save();
-      canvas.clipRect(board);
-      canvas.saveLayer(
-          board, Paint()..color = RecapColors.opaque.withValues(alpha: 0.2));
-      stage.weather(canvas, height);
-      canvas.restore();
-      canvas.restore();
     }
   }
 
@@ -437,7 +425,8 @@ class RecapJourneyView {
       final image = _label(months[i], 44, FontWeight.w700);
       image.paint(
           canvas,
-          Offset((_w - image.width) / 2, middle - image.height / 2 + offset),
+          Offset((_w - image.width) / 2 - _w / 2 * gone,
+              middle - image.height / 2 + offset),
           const Color(0xFF14235C),
           alpha * (1 - gone));
     }

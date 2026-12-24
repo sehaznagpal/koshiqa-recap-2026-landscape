@@ -95,7 +95,14 @@ class RecapStepsText {
 
   void paint(Canvas canvas, double t, double height, double leaveAt, Color sky) {
     final colour = RecapType.of(0).on(sky);
-    final exit = t - leaveAt;
+    // Leaving, it all slides off to the left.
+    final gone = Curves.easeInOutCubic
+        .transform(recapSpan(t - leaveAt, 0, RecapLayout.leave));
+    if (gone >= 1) return;
+    const exit = -1.0;
+    canvas.saveLayer(null,
+        Paint()..color = RecapColors.opaque.withValues(alpha: 1 - gone));
+    canvas.translate(-160 * gone, 0);
     final horizon = _horizon(height);
     recapStack(canvas, _first, t, (horizon - recapStackHeight(_first)) / 2,
         colour,
@@ -111,6 +118,7 @@ class RecapStepsText {
       }
       y += row.height;
     }
+    canvas.restore();
   }
 
   /// Each digit spins and settles in turn, from the left.
@@ -437,9 +445,9 @@ class RecapTrophyPlate {
     _total = int.tryParse(days.replaceAll(',', '')) ?? 0;
     _days = days;
     _rows = [
-      ..._wrapped(lead, support, at: 1.3, maxWidth: _inner),
-      RecapRow([_number], at: _counts),
-      ..._wrapped(after, support, at: 2.8, maxWidth: _inner),
+      ..._wrapped(lead, support, at: _engraved, maxWidth: _inner),
+      RecapRow([_number], at: _engraved),
+      ..._wrapped(after, support, at: _engraved, maxWidth: _inner),
     ];
     _rank = RecapRow(
         [
@@ -452,7 +460,7 @@ class RecapTrophyPlate {
   /// Seconds from the trophy coming forward to the next cue.
   static const double settles = 4.8;
 
-  static const double _counts = 1.5;
+  static const double _engraved = 1.2, _counts = 1.5;
 
   /// When the count lands and is pressed into the metal.
   static const double press = 2.4;
@@ -513,7 +521,8 @@ class RecapTrophyPlate {
     // The plates, the first sliding out from under the trophy.
     if (up > 0 && gone < 1) {
       canvas.save();
-      canvas.translate(0, -16 * gone);
+      canvas.translate(
+          -RecapDimens.designWidth * Curves.easeInOutCubic.transform(gone), 0);
       canvas.saveLayer(null,
           Paint()..color = RecapColors.opaque.withValues(alpha: 1 - gone));
       canvas.translate(centre, top);
@@ -708,7 +717,7 @@ class RecapTrophyPlate {
   }
 
   void _stamp(Canvas canvas, double top, double s) {
-    if (s < _counts) return;
+    if (s < _engraved) return;
     const centre = RecapDimens.designWidth / 2;
     final base = top + _number.ascent;
     final left = centre - _number.width / 2;
@@ -717,7 +726,9 @@ class RecapTrophyPlate {
       final painter = TextPainter(
           text: TextSpan(
               text: shown >= _total ? _days : '$shown',
-              style: _number.style.copyWith(color: _brown)),
+              style: _number.style.copyWith(
+                  color: _brown.withValues(
+                      alpha: recapSpan(s, _engraved, _counts)))),
           textDirection: TextDirection.ltr)
         ..layout();
       painter.paint(

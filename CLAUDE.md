@@ -4,6 +4,21 @@ Apply these to every chapter. They live in the shared widgets:
 `lib/recap/presentation/scenes/recap_stat_view.dart` (stat text block) and
 `recap_item_card.dart` (item card). Use those rather than drawing text by hand.
 
+### Chapters 1 and 2: motion
+
+1. Never hold an empty gap for something that comes later. What is visible
+   always looks like a finished, correctly spaced layout. If something arrives
+   between two things, they glide apart (0.4s, easeInOutCubic).
+2. Boxes open sized to what is in them. Only the rocket, yo-yo and crown cards
+   grow: the bottom edge glides down 0.4s and the closing line appears in the
+   new space, 32 above it. Everywhere else every line is there from the start.
+3. Movements overlap slightly and share one easing. Nothing pops, jumps or
+   blinks. No bounce on text.
+4. Torty walks right, so text always leaves to the left.
+5. Snow, rain, petals and leaves are painted behind text, never over it.
+6. Text stays in open sky: the lowest line ends at least 16 above the tallest
+   building, tree or board behind it. Move the whole group up to fit.
+
 ### Text
 
 - Fonts come only from the `RecapType` roles and sizes from `RecapLayout`, both
@@ -94,7 +109,9 @@ One shared widget, `recap_dialog.dart`. Never draw his words any other way.
   there is one, it uses the pixel outline (`recapFrame`): stepped corners, a
   light inner border and a dark outer line, around the card's own fill.
 - Order: item art breaking out of the top edge, centred; top line; hero; closing
-  line; then any graphic, 28px below the text, as support. An item being used
+  line; then any graphic, 28px below the text, as support. On a growing card
+  the closing line may sit below the graphic (the rocket), and the crown is
+  worn on the top edge. An item being used
   may move inside the card (the yo-yo hangs in its own space above the text).
 - Words are centred on one card and left aligned on the next. The closing line
   is treated differently from the lead (a solid strip). Contests cards are

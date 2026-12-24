@@ -462,13 +462,14 @@ List<RecapScreenSpec> _totals(
             layout: RecapStatLayout.highlight,
             big: RecapStrings.days(number.format(data.activeDays)),
             tight: true,
-            closing: RecapStrings.daysAll,
+            closing: RecapStrings.daysExcuses,
+            unit: RecapStrings.daysManaged,
             numberAt: 0.6,
             closingAt: 1.6),
         0,
         null,
       ),
-    ], RecapStrings.daysAll, 2.35, seasons: winter),
+    ], RecapStrings.daysManaged, 3.3, seasons: winter),
     // 4. Biggest day: the one change of season, with the trophy ahead
     if (best != null)
       _stat([
