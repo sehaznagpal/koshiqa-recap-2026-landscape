@@ -194,7 +194,7 @@ class RecapJourney {
     final from = _time;
     final rest = from -
         start +
-        RecapPickup.opens +
+        RecapPickup.opensFor(card) +
         card.settles +
         RecapTimings.settled;
     pickups.add(RecapPickup(card,
@@ -231,6 +231,9 @@ class RecapJourney {
     'Assam': RecapSeason.monsoon,
     'Madhya Pradesh': RecapSeason.autumn,
   };
+
+  /// Whether that land's sky takes crimson.
+  bool _warm(int land) => lands[land].season != RecapSeason.spring;
 
   static String _month(int month) =>
       DateFormat.MMMM().format(DateTime(2026, month));
@@ -273,8 +276,9 @@ class RecapJourney {
     _go(1.6, _walk * 1.6, RecapGait.walk, Curves.easeInOut);
     const nod = 2.4, cleared = 4.8;
     final cue = _cue(
-        RecapStat(RecapStrings.joinedIn(_month(contest.month)),
+        RecapStat(RecapStrings.joined,
             layout: RecapStatLayout.highlight,
+            pill: _month(contest.month),
             big: RecapStrings.firstContest,
             closing: RecapStrings.noPressure(contest.days),
             leadAt: 0.3,
@@ -339,6 +343,7 @@ class RecapJourney {
             _cue(
                 RecapStat(RecapStrings.began(_month(month), land.contest.name),
                     layout: RecapStatLayout.thought,
+                    accent: _warm(to),
                     big: RecapStrings.without,
                     closing: RecapStrings.blameRain,
                     leadAt: 0.1,
@@ -360,11 +365,7 @@ class RecapJourney {
               ? _rocket(data)
               : RecapCard.yoyo(
                   lead: RecapStrings.missed(before.name),
-                  hero: RecapStrings.cameBack,
-                  places: [
-                  for (final l in lands.sublist(max(0, to - 2), to + 1))
-                    l.contest.name,
-                ]),
+                  hero: RecapStrings.cameBack),
           noticed: first ? RecapPose.starstruck : RecapPose.suspicious,
           reacts: first ? RecapPose.starstruck : RecapPose.suspicious,
           lifts: first ? RecapPose.cheer : RecapPose.laugh,
@@ -385,6 +386,7 @@ class RecapJourney {
           _cue(
               RecapStat(RecapStrings.rainAndAll,
                   layout: RecapStatLayout.lockup,
+                  accent: _warm(to),
                   number: '${land.contest.hitDays}',
                   unit: RecapStrings.ofDays(land.contest.days),
                   mirror: to.isOdd,
@@ -450,6 +452,7 @@ class RecapJourney {
       _cue(
           RecapStat(RecapStrings.cameHome,
               layout: RecapStatLayout.highlight,
+              accent: _warm(land),
               big: RecapStrings.medals(data.medals),
               closing: RecapStrings.medalsAfter,
               pill: RecapStrings.club,
@@ -467,7 +470,8 @@ class RecapJourney {
   /// one as he breaks into a run.
   void _rates(RecapDataEntity data, int land) {
     final start = _time;
-    const swap = 1.9 + 1.5;
+    // The question holds a moment before the number moves.
+    const swap = 1.9 + 1.5 + 0.8;
     _go(swap, _walk * swap, RecapGait.walk);
     _go(RecapTimings.statCount, 220, RecapGait.run, Curves.easeInOut);
     const rest = swap + RecapTimings.statCount + 0.4 + RecapTimings.settled;
@@ -475,6 +479,7 @@ class RecapJourney {
       _cue(
           RecapStat(RecapStrings.regularLead,
               layout: RecapStatLayout.count,
+              accent: _warm(land),
               number: '${data.contestHitRate}',
               suffix: RecapStrings.percent,
               closing: RecapStrings.ofTheTime,

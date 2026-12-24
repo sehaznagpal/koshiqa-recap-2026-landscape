@@ -40,6 +40,12 @@ class RecapPickup {
   static const double held = 4;
   static const double opens = 4.1;
 
+  /// How long he plays with the yo-yo before its card opens.
+  static const double play = 1.8;
+
+  static double opensFor(RecapCard card) =>
+      opens + (card.kind == RecapCardKind.yoyo ? play : 0);
+
   static const double size = 64;
 
   /// How far in front of him it lies when he takes it.
@@ -54,6 +60,8 @@ class RecapPickup {
     if (s < arrive) return null;
     if (s < react) return RecapPose.happy;
     if (s < lift) return reacts;
+    // A hand up, to play with it.
+    if (card.kind == RecapCardKind.yoyo && s >= held) return RecapPose.wave;
     return lifts;
   }
 
@@ -65,13 +73,40 @@ class RecapPickup {
   /// screen; [x], [head] and [feet] are where he is.
   void paint(Canvas canvas, RecapStage stage, double s, double left,
       {required double x, required double head, required double feet}) {
-    if (s >= opens) return;
+    if (s >= opensFor(card)) return;
+    final yoyo = card.kind == RecapCardKind.yoyo;
+    // His raised hand in the waving pose.
+    final hand = Offset(x - 39, head + (feet - head) * 0.3);
+    if (yoyo && s >= held) {
+      // Twice down to the ground, spinning, and snapped back up.
+      final p = ((s - held) % (play / 2)) / (play / 2);
+      final down = s >= held + play
+          ? 0.0
+          : p < 0.65
+              ? Curves.easeIn.transform(p / 0.65)
+              : 1 - Curves.easeOut.transform((p - 0.65) / 0.35);
+      final at = Offset(hand.dx, hand.dy + 16 + (feet - 18 - hand.dy - 16) * down);
+      canvas.drawLine(
+          hand,
+          at,
+          Paint()
+            ..strokeWidth = 1.5
+            ..color = const Color(0xFF14235C));
+      canvas.save();
+      canvas.translate(at.dx, at.dy);
+      canvas.rotate((s - held) * 16);
+      stage.image(canvas, stage.art.items[item]!,
+          Rect.fromCenter(center: Offset.zero, width: 36, height: 36));
+      canvas.restore();
+      return;
+    }
     double ease(double from, double to) =>
         Curves.easeInOutCubic.transform(recapSpan(s, from, to));
     if (s < grab) stage.depth.shadow(canvas, left, feet + 2, size);
     var centre = Offset.lerp(Offset(left, feet - size / 2 + 2),
         Offset(x + 28, feet - 58), ease(grab, react))!;
-    centre = Offset.lerp(centre, Offset(x, head - 22), ease(lift, held))!;
+    centre = Offset.lerp(
+        centre, yoyo ? hand : Offset(x, head - 22), ease(lift, held))!;
     stage.image(canvas, stage.art.items[item]!,
         Rect.fromCenter(center: centre, width: size, height: size));
   }

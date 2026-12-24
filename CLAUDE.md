@@ -14,13 +14,13 @@ Apply these to every chapter. They live in the shared widgets:
   wrapping (split with `RecapInkLine.split`, never `getLineBoundary`).
 - A finished line must make sense with everything still on screen beside it.
 - Lead, hero and punchline always differ by size, colour and treatment. Never
-  one ink for a whole screen.
+  one ink for a whole screen, except in Contests (see below).
 - No two stat screens in a row share a layout.
 - Never show the same idea twice, such as a sun beside a number acting as the
   sun.
 - Gaps are optical: baseline to the next line's x-height or cap height,
   ignoring commas and descenders (`optical` on `RecapRow`). Usually 12 within a
-  sentence and 32 before the punchline.
+  sentence (18 in Contests) and 32 before the punchline.
 - Each screen has one hero. Supporting details are clearly smaller, not nearly
   the same size.
 - Two screens in a row never use the same treatment, such as a filled block.
@@ -35,9 +35,11 @@ Apply these to every chapter. They live in the shared widgets:
 - Walking and pickups are brisk. Only finished text gets a long hold.
 - Text block centred between the top of the screen and the horizon, above any
   welcome board. No word alone on the last line. Numbers never wrap.
-- No typewriter (except Torty's dialog), bounce or spin. Hold 1s after the last
+- No typewriter (except Torty's dialog), bounce or spin, except an item doing
+  what it does (the crown bounces on, the yo-yo spins). Hold 1s after the last
   line.
-- Solid blocks, strips and pills behind text are part of the layouts.
+- Solid blocks, strips and pills behind text are part of the layouts, except
+  in Contests.
 - No clouds, sun, kites or board behind text.
 - Whenever Torty stops, his centre is at 24% of the screen width, fully
   visible, in every scene and behind every card (`RecapDimens.tortyX`). Fit
@@ -45,6 +47,17 @@ Apply these to every chapter. They live in the shared widgets:
   overlapping); never move the camera or Torty to make room.
 - One story = one tap. Related lines play by themselves.
 - Picked-up items get the item card. Normal stats never do.
+
+### Contests (chapter 2)
+
+- Uses chapter 1's fonts, navy text and centred layouts. No maroon text
+  anywhere. Crimson is the only accent, never on Hyderabad's sky (the first
+  contest's date sticker excepted).
+- No blocks, strips, side bars or underlines on text in this chapter.
+- Items are shown doing what they do: a rocket launches, a yo-yo is played
+  with.
+- Closing lines use `RecapType.aside` and stay on one line whenever they fit at
+  14 or larger.
 
 ### Stickers
 
@@ -75,6 +88,8 @@ One shared widget, `recap_dialog.dart`. Never draw his words any other way.
   there is one, it uses the pixel outline (`recapFrame`): stepped corners, a
   light inner border and a dark outer line, around the card's own fill.
 - Order: item art breaking out of the top edge, centred; top line; hero; closing
-  line; then any graphic, 28px below the text, as support.
+  line; then any graphic, 28px below the text, as support. An item being used
+  may move inside the card (the yo-yo hangs in its own space above the text).
 - Words are centred on one card and left aligned on the next. The closing line
-  is treated differently from the lead (a solid strip).
+  is treated differently from the lead (a solid strip). Contests cards are
+  always centred, with no strip.

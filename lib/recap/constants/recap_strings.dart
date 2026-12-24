@@ -36,8 +36,8 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
       "Into the shell it goes. Now, let's cross over into different states.";
 
   // The walk across the contest lands.
-  static String joinedIn(String month) => 'In $month, you joined';
-  static const String firstContest = 'Your first contest.';
+  static const String joined = 'You joined your';
+  static const String firstContest = 'first contest.';
   static String noPressure(int days) => '$days days of walking. No pressure.';
   static const String hitOn = 'You hit 10K\u00A0on';
   static String firstTry(int days) => 'of $days days. Quite the first try.';

@@ -52,13 +52,13 @@ class RecapCard {
         after = '',
         count = 0,
         places = const [];
-  const RecapCard.yoyo(
-      {required this.lead, required this.hero, required this.places})
+  const RecapCard.yoyo({required this.lead, required this.hero})
       : kind = RecapCardKind.yoyo,
         tail = '',
         after = '',
         count = 0,
-        total = 0;
+        total = 0,
+        places = const [];
   const RecapCard.crown(
       {required this.lead, required this.hero, required this.after})
       : kind = RecapCardKind.crown,
@@ -193,16 +193,14 @@ const _Look _onDay = (
   Color(0xFFFFFFFF)
 );
 
-enum _Role { lead, hero, punch }
+/// [support] and [closing] are the contest cards' plain lines, with no strip.
+enum _Role { lead, hero, punch, support, closing }
 
 /// The card that rises out of a picked-up item. Every card has the same width
 /// and top, and is as tall as what is in it: the item over the top edge, the
 /// top line, the hero, the closing line and, below them, any graphic.
 class RecapItemCard {
-  RecapItemCard(this.card, this.stage, {this.ink, bool? left})
-      : left = left ??
-            (card.kind == RecapCardKind.rocket ||
-                card.kind == RecapCardKind.crown);
+  RecapItemCard(this.card, this.stage, {this.ink, this.left = false});
 
   /// Whether its words are set from the left; cards take turns.
   final bool left;
@@ -263,12 +261,27 @@ class RecapItemCard {
             .copyWith(letterSpacing: RecapLayout.kicker * 0.1),
         _Role.hero => _type.displayAt(size),
         _Role.punch => _type.bodyAt(RecapLayout.support),
+        _Role.support => _type.subAt(RecapLayout.support),
+        _Role.closing => RecapType.aside().copyWith(fontSize: 18),
       };
 
   List<RecapInkLine> _lines(String value, _Role role, double size) =>
-      _cache['$value|$role|$size'] ??= RecapInkLine.wrap(
-          role == _Role.lead ? value.toUpperCase() : value, _face(role, size),
-          maxWidth: role == _Role.punch ? _inner - 20 : _inner);
+      _cache['$value|$role|$size'] ??= role == _Role.closing
+          ? _closing(value)
+          : RecapInkLine.wrap(
+              role == _Role.lead ? value.toUpperCase() : value,
+              _face(role, size),
+              maxWidth: role == _Role.punch ? _inner - 20 : _inner);
+
+  /// On one line, unless that takes it under 14.
+  List<RecapInkLine> _closing(String value) {
+    final style = _face(_Role.closing, 0);
+    final one = RecapInkLine(value, style, maxWidth: _inner);
+    if (one.style.fontSize! >= 14) return [one];
+    one.dispose();
+    return RecapInkLine.wrap(value, style.copyWith(fontSize: 14),
+        maxWidth: _inner);
+  }
 
   TextPainter _painter(String value) => _text[value] ??= TextPainter(
       text: TextSpan(
@@ -318,7 +331,7 @@ class RecapItemCard {
               at,
               y + line.ascent,
               switch (role) {
-                _Role.lead => _look.$2,
+                _Role.lead || _Role.support || _Role.closing => _look.$2,
                 _Role.hero => _look.$3,
                 _Role.punch => _look.$5,
               });
@@ -687,106 +700,131 @@ class RecapItemCard {
     }
   }
 
-  /// The number, then the dots it counts, 60% of the card across.
+  /// The number, the dots it counts, and below them the rocket that flies up
+  /// through them and out over the top.
   double _rocket(Canvas? canvas, double s) {
-    var y = _lead(canvas, s);
-    final fly = Curves.easeInOut.transform(recapSpan(s, 1, 2.8));
-    final lit = (card.count * fly).round();
-    y = _hero(canvas, '$lit', '${card.count}', y, s - 1);
-    y = _tail(canvas, card.tail, y, s - 2.9);
+    const big = _art * 0.7, pad = 84.0;
+    // Lift off after a rumble, past the top, then back to rest on the edge.
+    const rumbles = 1.0, leaves = 1.4, peaks = 2.6, settled = 3.0;
+    final stop = card.tail.indexOf('. ');
+    var y = _lead(canvas, s) + 6;
+    final fly = Curves.easeInCubic.transform(recapSpan(s, leaves, peaks));
     const columns = 10, across = width * 0.6, gap = across / columns;
     final rows = (card.total / columns).ceil();
+    final lit = (card.count * recapSpan(fly, 0.1, 0.8)).round();
+    y = _hero(canvas, '$lit', '${card.count}', y, s - 0.8);
+    y = _say(canvas, card.tail.substring(0, stop + 1), y + 18, s - 1);
+    y = _say(canvas, card.tail.substring(stop + 2), y + RecapLayout.punch,
+        s - 2.9,
+        role: _Role.closing);
     final top = y + _below;
     final end = top + rows * gap;
-    if (canvas != null) {
-      final seen = recapSpan(s, 0.7, 1);
-      for (var i = 0; i < card.total; i++) {
-        // Lit from the bottom row up, as it passes.
-        final x = _mid + (i % columns - (columns - 1) / 2) * gap;
-        final dot = top + (rows - 1 - i ~/ columns) * gap + gap / 2;
-        canvas.drawCircle(
-            Offset(x, dot),
-            gap * 0.32,
-            Paint()
-              ..color = (i < lit
-                      ? const Color(0xFFFFC93C)
-                      : const Color(0xFF3A4880))
-                  .withValues(alpha: seen));
-      }
-      // Up through the dots to its place over the edge.
-      if (s <= 1) {
-        _item(canvas, Offset(_mid, end), _art * recapSpan(s, 0, 1) * 0.7);
-      } else {
-        _item(canvas, Offset(_mid, end * (1 - fly)),
-            _art * (0.7 + 0.3 * fly));
-      }
-    }
-    return end + _pad;
-  }
-
-  /// Three stops on one line, which dips where the walk was missed. The end
-  /// labels sit above their dots and the middle one below, clear of the line.
-  double _yoyo(Canvas? canvas, double s) {
-    var y = _lead(canvas, s);
-    y = _say(canvas, card.hero, y, s - 2.7, role: _Role.hero);
-    const dot = 7.0, apart = 10.0, edge = 20.0, tall = 13 * 1.3, dip = 26.0;
-    final labels = [
-      for (final place in card.places.take(3))
-        _painter(place),
-    ];
-    final row = y + _below + tall + apart + dot;
-    final foot = row + dip + dot + apart + tall;
-    final height = foot + _pad;
+    // The launch space closes up once it has gone.
+    final open = 1 - Curves.easeInOut.transform(recapSpan(s, peaks, settled + 0.4));
+    final height = end + _pad + pad * open;
     if (canvas == null) return height;
 
-    // Far enough in that no label comes near an edge.
-    final first = max(width * 0.19, edge + labels.first.width / 2);
-    final last = min(width * 0.81, width - edge - labels.last.width / 2);
-    Offset on(double p) =>
-        Offset(first + (last - first) * p, row + dip * sin(pi * p));
-
-    final seen = recapSpan(s, 0.4, 0.8);
-    final line = Path()..moveTo(first, row);
-    for (var p = 0.05; p <= 1.001; p += 0.05) {
-      line.lineTo(on(p).dx, on(p).dy);
-    }
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..color = RecapColors.opaque.withValues(alpha: 0.6 * seen);
-    canvas.drawPath(line, stroke);
-    for (var i = 0; i < labels.length; i++) {
-      final at = on(i / 2);
-      // The missed one is hollow.
+    final seen = recapSpan(s, 0.5, 0.8);
+    for (var i = 0; i < card.total; i++) {
+      // Lit from the bottom row up, as it passes.
+      final x = _mid + (i % columns - (columns - 1) / 2) * gap;
+      final dot = top + (rows - 1 - i ~/ columns) * gap + gap / 2;
       canvas.drawCircle(
-          at,
-          dot,
+          Offset(x, dot),
+          gap * 0.32,
           Paint()
-            ..color = (i == 1 ? _looks[card.kind]!.$1 : RecapColors.opaque)
+            ..color = (i < lit
+                    ? const Color(0xFFFFC93C)
+                    : const Color(0xFF3A4880))
                 .withValues(alpha: seen));
-      if (i == 1) {
-        canvas.drawCircle(at, dot,
-            stroke..color = RecapColors.opaque.withValues(alpha: seen));
-      }
-      if (seen > 0) {
-        final top = i == 1
-            ? at.dy + dot + apart
-            : at.dy - dot - apart - labels[i].height;
-        labels[i].paint(canvas, Offset(at.dx - labels[i].width / 2, top));
+    }
+
+    final start = end + pad * 0.45;
+    const over = -26.0;
+    double heightAt(double time) => time < peaks
+        ? start +
+            (over - start) *
+                Curves.easeInCubic.transform(recapSpan(time, leaves, peaks))
+        : over * (1 - Curves.easeInOut.transform(recapSpan(time, peaks, settled)));
+    void pixel(double x, double y, double side, Color colour, double alpha) =>
+        canvas.drawRect(
+            Rect.fromCenter(center: Offset(x, y), width: side, height: side),
+            Paint()
+              ..isAntiAlias = false
+              ..color = colour.withValues(alpha: alpha.clamp(0, 1)));
+    const smoke = Color(0xFFCDD6FF);
+
+    // Small puffs at the pad while it rumbles.
+    for (var i = 0; i < 6; i++) {
+      final age = recapSpan(s, rumbles + i * 0.07, rumbles + 0.5 + i * 0.07);
+      if (age <= 0 || age >= 1) continue;
+      final way = i.isEven ? -1.0 : 1.0;
+      pixel(_mid + way * (8 + 34 * age), start + big * 0.45 - 10 * age,
+          6 + 8 * age, smoke, 0.6 * (1 - age));
+    }
+    // A short trail that fades behind it.
+    for (var i = 1; i <= 10; i++) {
+      final then = s - i * 0.05;
+      if (then < leaves || then > peaks) continue;
+      pixel(_mid + (i.isEven ? 3 : -3), heightAt(then) + big * 0.5,
+          6 + i * 0.8, smoke, 0.5 * (1 - i / 11));
+    }
+
+    final grown = recapSpan(s, 0.2, 0.7);
+    if (grown <= 0) return height;
+    final shake = s >= rumbles && s < leaves ? sin(s * 90) * 2.5 : 0.0;
+    final at = Offset(_mid + shake, heightAt(s));
+    if (s >= rumbles) {
+      final tick = (stage.world.clock * 14).floor().isEven;
+      const flames = [Color(0xFFFFE27A), Color(0xFFFF9B3D), Color(0xFFE5484D)];
+      for (var i = 0; i < 3; i++) {
+        pixel(at.dx, at.dy + big * 0.44 + i * 7, 12.0 - i * 3 + (tick ? 2 : 0),
+            flames[i], 1);
       }
     }
-    // Along the line, then up to the top edge like the other items.
-    final down = Curves.easeInOut.transform(recapSpan(s, 0.7, 1.2));
-    final along = Curves.easeInOut.transform(recapSpan(s, 1.2, 2.4));
-    final home = Curves.easeInOut.transform(recapSpan(s, 2.4, 3));
-    var at = Offset.lerp(const Offset(_mid, 0), on(0), down)!;
-    if (s >= 1.2) at = on(along) - const Offset(0, 8);
-    at = Offset.lerp(at, const Offset(_mid, 0), home)!;
-    final small = down * (1 - home);
+    _item(canvas, at, big * grown);
+
+    // A few pixel stars as it bursts out.
+    final burst = recapSpan(s, peaks - 0.2, settled + 0.3);
+    if (burst > 0 && burst < 1) {
+      for (var i = 0; i < 7; i++) {
+        final angle = -pi * (i + 0.5) / 7;
+        final far = 34 + 58 * Curves.easeOut.transform(burst);
+        final star = Offset(cos(angle), sin(angle) * 0.7) * far;
+        for (final (dx, dy) in const [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]) {
+          pixel(star.dx + _mid + dx * 4, star.dy + dy * 4, 4,
+              const Color(0xFFFFE27A), 1 - burst);
+        }
+      }
+    }
+    return height;
+  }
+
+  /// A yo-yo on a string from the top edge, played in its own space above the
+  /// words.
+  double _yoyo(Canvas? canvas, double s) {
+    const zone = 100.0, side = 40.0, low = zone - side / 2 - 2;
+    var y = _say(canvas, card.lead, zone + 12, s - 1.5, role: _Role.support);
+    y = _say(canvas, card.hero, y + 18, s - 2.4, role: _Role.hero);
+    final height = y + _pad;
+    if (canvas == null) return height;
+    // Slowly down, spinning there, snapped up, then a gentle bob.
+    final down = Curves.easeInOut.transform(recapSpan(s, 0.5, 1.5));
+    final up = Curves.easeInCubic.transform(recapSpan(s, 2.1, 2.4));
+    final bobbing = recapSpan(s, 2.4, 2.8);
+    final at = 24 +
+        (low - 24) * down * (1 - up) +
+        bobbing * (12 - 12 * cos(stage.world.clock * 2.6));
+    canvas.drawLine(
+        const Offset(_mid, 6),
+        Offset(_mid, at),
+        Paint()
+          ..strokeWidth = 2
+          ..color = RecapColors.opaque);
     canvas.save();
-    canvas.translate(at.dx, at.dy);
-    canvas.rotate((along + home) * pi * 4);
-    _item(canvas, Offset.zero, _art + (52 - _art) * small);
+    canvas.translate(_mid, at);
+    canvas.rotate(s < 2.4 ? s * 14 : 2.4 * 14);
+    _item(canvas, Offset.zero, side);
     canvas.restore();
     return height;
   }
@@ -798,7 +836,7 @@ class RecapItemCard {
     final top = lead + _gap + side * (_crownFoot - 0.04);
     final number = _lines(card.hero, _Role.hero, RecapLayout.number).first;
     final crown = Offset(
-        left ? _pad + number.width / 2 : _mid,
+        _mid,
         -40 +
             (top - side * (_crownFoot - 0.5) + 40) *
                 Curves.bounceOut.transform(recapSpan(s, 1.3, 2.2)));
@@ -807,7 +845,7 @@ class RecapItemCard {
             card.after,
             top + number.ascent + number.descent + RecapLayout.punch,
             0,
-            role: _Role.punch) +
+            role: _Role.closing) +
         _pad;
     final rays = recapSpan(s, 2, 2.6);
     if (canvas != null && rays > 0) {
@@ -836,7 +874,7 @@ class RecapItemCard {
     }
     final foot = _hero(canvas, card.hero, card.hero, top, s - 0.9);
     _say(canvas, card.after, foot + RecapLayout.punch, s - 2.9,
-        role: _Role.punch);
+        role: _Role.closing);
     if (canvas != null && s > 1.3) _item(canvas, crown, side);
     return height;
   }

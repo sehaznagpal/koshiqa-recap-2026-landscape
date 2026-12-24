@@ -20,6 +20,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_reaction.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scenery.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
 /// Where he is while he handles an item.
@@ -148,8 +149,8 @@ class RecapJourneyView {
     if (found == null) return 0;
     final (i, s) = found;
     final drop = journey.pickups[i].drop;
-    return Curves.easeInOut.transform(
-            recapSpan(s, RecapPickup.opens, RecapPickup.opens + 0.6)) -
+    final opens = RecapPickup.opensFor(journey.pickups[i].card);
+    return Curves.easeInOut.transform(recapSpan(s, opens, opens + 0.6)) -
         Curves.easeInOut.transform(recapSpan(at, drop, drop + RecapCard.fall));
   }
 
@@ -203,7 +204,11 @@ class RecapJourneyView {
             ..imageFilter = ui.ImageFilter.blur(
                 sigmaX: 5 * soft, sigmaY: 5 * soft, tileMode: TileMode.clamp));
     }
-    if (sky) _paintSky(canvas, height, theme, share, camera);
+    if (sky) {
+      // No kites while there are words on screen.
+      _paintSky(canvas, height, theme, share, camera,
+          kites: _step.cues.isEmpty ? 1 : 1 - recapSpan(t, 0, 0.3));
+    }
     for (final (i, slide) in lands) {
       final season = journey.lands[i].season;
       stage.depth.back(canvas, view, height, camera, _set(season), theme,
@@ -234,7 +239,7 @@ class RecapJourneyView {
             back: back, length: RecapJourney.entryLength);
       }
     }
-    if (sky) paintWeather(canvas, height);
+    if (sky) paintWeather(canvas, height, heavier: _downpour(t));
     _paintBoards(canvas, height, camera);
     if (soft > 0.01) canvas.restore();
 
@@ -251,14 +256,15 @@ class RecapJourneyView {
         resting);
     _paintItems(canvas, at, camera, hold, screen, height);
     if (t < leaveAt + RecapTimings.textLeave) {
-      _paintMonths(canvas, t, height, leaveAt, theme);
+      _paintMonths(canvas, t, height, leaveAt);
     }
     words?.call();
     for (final (i, pickup) in journey.pickups.indexed) {
       final s = at - pickup.start;
-      if (s < RecapPickup.opens) continue;
+      final opens = RecapPickup.opensFor(pickup.card);
+      if (s < opens) continue;
       _cards[i].paint(canvas, height,
-          s: s - RecapPickup.opens,
+          s: s - opens,
           fallen: at - pickup.drop,
           from: hold.overhead,
           shell: Offset(hold.x - 12, hold.head + RecapDimens.shellDepth));
@@ -298,7 +304,7 @@ class RecapJourneyView {
   /// The sun and clouds keep to the very top, clear of the words.
   void _paintSky(Canvas canvas, double height, RecapTheme theme,
       double Function(RecapSeason) share, double camera,
-      {bool colours = true}) {
+      {bool colours = true, double kites = 1}) {
     if (colours) {
       canvas.drawRect(
           Rect.fromLTWH(0, 0, _w, height),
@@ -323,15 +329,31 @@ class RecapJourneyView {
         stage.vector(canvas, art, Offset(left, y) & size, alpha);
       }
     }
-    _scenery.kites(canvas, share(RecapSeason.spring));
+    _scenery.kites(canvas, share(RecapSeason.spring) * kites);
+  }
+
+  /// The rain thickens for a second as the last line of a missed contest
+  /// appears, 0 to 1.
+  double _downpour(double t) {
+    for (final cue in _step.cues) {
+      final stat = cue.beat.stat;
+      if (stat == null || stat.layout != RecapStatLayout.thought) continue;
+      final since = t - cue.at - stat.closingAt;
+      return sin(pi * recapSpan(since, 0, 1.4));
+    }
+    return 0;
   }
 
   /// Rain and leaves. [cleared] keeps them out of the very top of the sky.
-  void paintWeather(Canvas canvas, double height, {double cleared = 1}) {
+  void paintWeather(Canvas canvas, double height,
+      {double cleared = 1, double heavier = 0}) {
     final clear = 56 * cleared - 40 * (1 - cleared);
     final whole = Rect.fromLTWH(0, 0, _w, height);
     canvas.saveLayer(whole, Paint());
     stage.weather(canvas, height);
+    if (heavier > 0.01) {
+      stage.weather(canvas, height, phase: 210, alpha: heavier);
+    }
     canvas.drawRect(
         whole,
         Paint()
@@ -396,8 +418,8 @@ class RecapJourneyView {
   }
 
   /// One month at a time, rolling up like a calendar.
-  void _paintMonths(Canvas canvas, double t, double height, double leaveAt,
-      RecapTheme theme) {
+  void _paintMonths(
+      Canvas canvas, double t, double height, double leaveAt) {
     final months = _step.months;
     final since = t - _step.monthsAt;
     if (months.isEmpty || since < 0) return;
@@ -416,7 +438,7 @@ class RecapJourneyView {
       image.paint(
           canvas,
           Offset((_w - image.width) / 2, middle - image.height / 2 + offset),
-          theme.ink,
+          const Color(0xFF14235C),
           alpha * (1 - gone));
     }
 

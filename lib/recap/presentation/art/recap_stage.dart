@@ -225,23 +225,25 @@ class RecapStage {
     vector(canvas, 'night_moon', const Rect.fromLTWH(274, 54, 52, 52), night);
   }
 
-  void weather(Canvas canvas, double height) {
+  /// [phase] sets a second fall between the first.
+  void weather(Canvas canvas, double height,
+      {double phase = 0, double alpha = 1}) {
     canvas.save();
     canvas.clipRect(
         Rect.fromLTRB(0, 0, _w, height));
     for (final MapEntry(key: season, value: look) in _seasons.entries) {
-      final alpha = world.weather[season]!;
-      if (alpha <= 0 || look.fall == 0) continue;
-      final fallen = (world.clock * look.fall) % 844;
-      final left = -((world.scroll * 0.2) % 392);
+      final shown = world.weather[season]! * alpha;
+      if (shown <= 0 || look.fall == 0) continue;
+      final fallen = (world.clock * look.fall + phase) % 844;
+      final left = -((world.scroll * 0.2 + phase) % 392);
       for (var y = fallen - 844; y < height; y += 844) {
         for (var x = left; x < _w; x += 392) {
           vector(canvas, '${look.name}_falling',
-              Rect.fromLTWH(x, y, 392, 844), alpha);
+              Rect.fromLTWH(x, y, 392, 844), shown);
         }
       }
     }
-    if (world.fireflies > 0.01) {
+    if (phase == 0 && world.fireflies > 0.01) {
       final sway = sin(world.clock * 0.6) * 10;
       vector(
           canvas,

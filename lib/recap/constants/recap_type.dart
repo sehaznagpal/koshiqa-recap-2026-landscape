@@ -40,7 +40,6 @@ class RecapType {
   static const Color light = Color(0xFFFFF6DC);
   static const Color accent = Color(0xFFFFDF8A);
   static const Color _navy = Color(0xFF14235C);
-  static const Color _maroon = Color(0xFF48120D);
 
   /// Set while the system asks for reduced motion.
   static bool calm = false;
@@ -115,13 +114,15 @@ class RecapType {
             axes: [FontVariation('ELSH', 20)]),
         _Face('RType_Newsreader', 66, -5, 100),
         _Face('RType_Geist', 16, -1, 140)),
+    // Contests: chapter 1's faces, in navy.
     RecapType._(
         RecapMove.weigh,
-        _maroon,
-        _maroon,
-        8,
-        _Face('RType_Newsreader', 30, -3, 106, weight: 300, italic: true),
-        _Face('RType_Newsreader', 72, -5, 100, weight: 500),
+        _navy,
+        _navy,
+        12,
+        _Face('RType_GeistPixel', 28, -6, 86,
+            axes: [FontVariation('ELSH', 20)]),
+        _Face('RType_Newsreader', 66, -5, 100),
         _Face('RType_Geist', 16, -1, 140)),
     RecapType._(
         RecapMove.letters,

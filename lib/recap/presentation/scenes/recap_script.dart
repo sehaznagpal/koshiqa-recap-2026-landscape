@@ -72,6 +72,7 @@ class RecapStat {
       this.small = false,
       this.grows = false,
       this.tight = false,
+      this.accent = false,
       this.ink});
   final RecapStatLayout layout;
   final String lead;
@@ -112,6 +113,9 @@ class RecapStat {
 
   /// A lockup kept as one left aligned group, its punchline on one line.
   final bool tight;
+
+  /// Whether crimson may be used: not on Hyderabad's sky.
+  final bool accent;
 
   /// Set where the sky behind is not the world's.
   final Color? ink;
