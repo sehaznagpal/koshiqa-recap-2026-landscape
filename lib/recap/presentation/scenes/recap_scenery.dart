@@ -90,7 +90,6 @@ class RecapScenery {
   /// The far silhouettes.
   void far(Canvas canvas, Rect view, double feet, double camera,
       double Function(RecapSeason) share) {
-    final travel = camera * _far;
     final assam = share(RecapSeason.monsoon);
     if (assam > 0) {
       final first = journey.lands
