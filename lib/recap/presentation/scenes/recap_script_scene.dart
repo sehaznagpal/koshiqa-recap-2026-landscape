@@ -13,7 +13,6 @@ import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_block_view.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_climb_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_crowd_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_ending_view.dart';
@@ -24,6 +23,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_journey_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pattern_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scenery.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_side_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_stat_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_trophy.dart';
@@ -71,8 +71,6 @@ class RecapScriptScene extends RecapScene {
   RecapItemView? _item;
   late final RecapCrowdView? _crowd =
       spec.crowd == null ? null : RecapCrowdView(spec.crowd!, stage);
-  late final RecapClimbView? _climb =
-      spec.climb == null ? null : RecapClimbView(spec.climb!, stage);
   late final RecapJourneyView? _journey = switch (spec.leg) {
     (final journey, final step) => RecapJourneyView(journey, step, stage),
     null => null,
@@ -82,6 +80,7 @@ class RecapScriptScene extends RecapScene {
     null => null,
   };
   RecapPatternView? _pattern;
+  RecapSideView? _side;
   List<RecapStatView> _stats = const [];
   late final RecapItemCard? _card =
       spec.trophy == null ? null : RecapItemCard(spec.trophy!.card, stage);
@@ -133,6 +132,7 @@ class RecapScriptScene extends RecapScene {
   String get semanticsLabel => [
         if (_journey case final journey?) journey.label,
         if (_pattern case final pattern?) pattern.label,
+        if (_side case final side?) side.label,
         for (final cue in spec.cues) ...[
           if (cue.beat.talk case final talk?) talk,
           if (cue.beat.stat case final stat?) stat.label,
@@ -181,6 +181,12 @@ class RecapScriptScene extends RecapScene {
       _previous = time;
       return;
     }
+    if (spec.side != null) {
+      _prepare(_textScale == 0 ? 1 : _textScale);
+      _side!.advance(time, leaveAt, dt, keys);
+      _previous = time;
+      return;
+    }
     final next = _onward;
     final gone = next == null ? -1.0 : time - leaveAt;
     // The sky turns while he is in the air.
@@ -203,7 +209,6 @@ class RecapScriptScene extends RecapScene {
           : leaping || resting || _off(time, leaveAt) != null
           ? 0
           : leaving &&
-                  spec.climb == null &&
                   spec.poses.isEmpty &&
                   spec.lying == null &&
                   spec.trophy == null
@@ -227,9 +232,6 @@ class RecapScriptScene extends RecapScene {
     bool crossed(double? at) =>
         at != null && _previous < at && time >= at && at < leaveAt;
     if (crossed(spec.pressAt)) keys.cue(RecapKey.o);
-    for (final (at, key) in spec.climb?.keys ?? const <(double, RecapKey)>[]) {
-      if (crossed(at)) keys.cue(key);
-    }
     if (spec.trophy case final trophy?) {
       if (crossed(RecapTrophy.grab) ||
           (_previous < trophy.drop && time >= trophy.drop)) {
@@ -263,16 +265,30 @@ class RecapScriptScene extends RecapScene {
       for (final cue in spec.cues)
         if (cue.beat.talk != null) RecapDialog(cue, stage, textScale),
     ];
+    if (spec.side case final step?) {
+      _side = RecapSideView(step, data, stage, textScale);
+    }
     if (spec.pattern case final beat?) {
       _pattern = RecapPatternView(beat, data, stage, textScale);
     }
     if (spec.moment case final moment?) {
-      _item = RecapItemView(moment, stage, textScale, climb: _climb);
+      _item = RecapItemView(moment, stage, textScale);
     }
   }
 
   @override
   void paint(Canvas canvas, RecapFrame frame) {
+    _paintScene(canvas, frame);
+    if (spec.fromDark && frame.time < 0.9) {
+      canvas.drawRect(
+          Rect.fromLTWH(0, 0, RecapDimens.designWidth, frame.height),
+          Paint()
+            ..color = const Color(0xFF1B1733)
+                .withValues(alpha: 1 - recapSpan(frame.time, 0, 0.9)));
+    }
+  }
+
+  void _paintScene(Canvas canvas, RecapFrame frame) {
     _prepare(frame.textScale);
     final t = frame.time;
     final height = frame.height;
@@ -318,10 +334,10 @@ class RecapScriptScene extends RecapScene {
       return;
     }
 
-    final climb = _climb;
-    if (climb == null) {
+    if (_side case final side?) {
       final road = _road;
-      stage.paint(canvas, height,
+      side.paint(canvas, t, height, leaveAt,
+          breath: frame.resting ? _breath : 0,
           behind: road == null
               ? null
               : () => road.middle(
@@ -330,10 +346,20 @@ class RecapScriptScene extends RecapScene {
                   RecapStage.feet(height),
                   stage.world.scroll,
                   (_) => 0));
-      stage.weather(canvas, height);
-    } else {
-      climb.paintWorld(canvas, t, height);
+      return;
     }
+
+    final road = _road;
+    stage.paint(canvas, height,
+        behind: road == null
+            ? null
+            : () => road.middle(
+                canvas,
+                Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
+                RecapStage.feet(height),
+                stage.world.scroll,
+                (_) => 0));
+    stage.weather(canvas, height);
     _crowd?.paint(canvas, t, height, leaveAt, _shift(t, leaveAt));
     // Only the world dims: Torty and the item are drawn after.
     final dim = item?.dim(t, leaveAt) ?? 0;
@@ -347,18 +373,11 @@ class RecapScriptScene extends RecapScene {
           RecapTrophy.lies + RecapTimings.walkSpeed * max(0, lying - t));
     }
     final shift = _shift(t, leaveAt);
-    if (climb == null) {
-      stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
-          lift: shift != 0
-              ? 0
-              : _bob(t) + (item?.dip(t) ?? 0) + (frame.resting ? _breath : 0),
-          shift: shift);
-    } else {
-      canvas.save();
-      canvas.translate(0, frame.resting ? -_breath : 0);
-      climb.paintTorty(canvas, t, height, pose: item?.pose(t), shift: shift);
-      canvas.restore();
-    }
+    stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
+        lift: shift != 0
+            ? 0
+            : _bob(t) + (item?.dip(t) ?? 0) + (frame.resting ? _breath : 0),
+        shift: shift);
     item?.paintPanel(canvas, t, height, leaveAt);
     for (final block in _blocks) {
       block.paint(canvas, t, height, leaveAt: leaveAt, pressAt: spec.pressAt);
@@ -372,11 +391,8 @@ class RecapScriptScene extends RecapScene {
 
     if (item != null) {
       // Found items go into the shell on his back.
-      final (x, head) = climb?.anchor(height) ??
-          (
-            RecapDimens.tortyLeft + RecapDimens.torty.width / 2,
-            RecapStage.headTop(height),
-          );
+      const x = RecapDimens.tortyX;
+      final head = RecapStage.headTop(height);
       item.paintItem(canvas, t, height,
           Offset(x - 12, head + RecapDimens.shellDepth), leaveAt);
     }
@@ -658,6 +674,8 @@ class RecapScriptScene extends RecapScene {
     _onward?.dispose();
     _pattern?.dispose();
     _pattern = null;
+    _side?.dispose();
+    _side = null;
     _card?.dispose();
     _item?.dispose();
     _journey?.dispose();

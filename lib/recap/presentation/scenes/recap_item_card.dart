@@ -13,7 +13,18 @@ import 'package:koshiqa/recap/presentation/motion/recap_balance.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_box.dart';
 
-enum RecapCardKind { shoe, rocket, yoyo, crown, trophy }
+enum RecapCardKind {
+  shoe,
+  rocket,
+  yoyo,
+  crown,
+  trophy,
+  whistle,
+  gloves,
+  bullseye,
+  clock,
+  backpack
+}
 
 /// What one picked-up item's card says.
 class RecapCard {
@@ -26,6 +37,14 @@ class RecapCard {
         hero = '',
         after = '',
         places = const [];
+  const RecapCard.side(this.kind,
+      {required this.lead,
+      required this.tail,
+      this.hero = '',
+      this.total = 0,
+      this.count = 0,
+      this.places = const []})
+      : after = '';
   const RecapCard.shoe(
       {required this.lead, required this.total, required this.tail})
       : kind = RecapCardKind.shoe,
@@ -68,12 +87,17 @@ class RecapCard {
         RecapCardKind.crown => RecapItem.queencrown,
         RecapCardKind.trophy => RecapItem.trophy,
         RecapCardKind.shoe => RecapItem.shoe,
+        RecapCardKind.whistle => RecapItem.whistle,
+        RecapCardKind.gloves => RecapItem.gloves,
+        RecapCardKind.bullseye => RecapItem.bingo,
+        RecapCardKind.clock => RecapItem.clock,
+        RecapCardKind.backpack => RecapItem.backpack,
       };
 
   String get label => [
         lead,
-        if (count > 0) '$count',
-        if (kind == RecapCardKind.shoe) '$total',
+        if (kind == RecapCardKind.rocket) '$count',
+        if (kind != RecapCardKind.rocket && total > 0) '$total',
         hero,
         ...places,
         tail,
@@ -87,6 +111,7 @@ class RecapCard {
         RecapCardKind.crown => 3.4,
         RecapCardKind.trophy => 3.7,
         RecapCardKind.shoe => RecapItemCard.shoeSettles,
+        _ => RecapItemCard.settleOf(kind),
       };
 
   /// How long the item takes to drop into his shell after the tap.
@@ -97,6 +122,11 @@ typedef _Look = (Color, Color);
 
 const Map<RecapCardKind, _Look> _looks = {
   RecapCardKind.rocket: (Color(0xFF14214F), Color(0xFFFFFFFF)),
+  RecapCardKind.whistle: (Color(0x00000000), Color(0xFFFFFFFF)),
+  RecapCardKind.gloves: (Color(0xFFD9363E), Color(0xFFFFFFFF)),
+  RecapCardKind.bullseye: (Color(0x00000000), Color(0xFFFFFFFF)),
+  RecapCardKind.clock: (Color(0x00000000), Color(0xFFFFFFFF)),
+  RecapCardKind.backpack: (Color(0xFF1668E3), Color(0xFFFFFFFF)),
   RecapCardKind.shoe: (Color(0xFFF7923A), Color(0xFF2B1205)),
   RecapCardKind.yoyo: (Color(0xFF1668E3), Color(0xFFFFFFFF)),
   RecapCardKind.crown: (Color(0xFFF7C63F), Color(0xFF2B1A05)),
@@ -107,7 +137,23 @@ const Map<RecapCardKind, _Look> _looks = {
 /// and top, and is as tall as what is in it: the item over the top edge, the
 /// top line, the hero, the closing line and, below them, any graphic.
 class RecapItemCard {
-  RecapItemCard(this.card, this.stage);
+  RecapItemCard(this.card, this.stage, {this.ink});
+
+  /// Set for a card with no box, straight on the sky.
+  final Color? ink;
+
+  bool get _bare =>
+      card.kind == RecapCardKind.whistle ||
+      card.kind == RecapCardKind.bullseye ||
+      card.kind == RecapCardKind.clock;
+
+  static double settleOf(RecapCardKind kind) => switch (kind) {
+        RecapCardKind.whistle => 4,
+        RecapCardKind.gloves => 3.6,
+        RecapCardKind.bullseye => 4,
+        RecapCardKind.clock => 3.6,
+        _ => 4.2,
+      };
 
   final RecapCard card;
   final RecapStage stage;
@@ -129,7 +175,7 @@ class RecapItemCard {
       _text['$value|$size'] ??= recapBalanced(
           value,
           RecapTextStyles.card(size, weight)
-              .copyWith(color: _looks[card.kind]!.$2),
+              .copyWith(color: ink ?? _looks[card.kind]!.$2),
           _inner);
 
   /// Sets [value] with its capitals starting at [capTop], [t] seconds into
@@ -175,7 +221,166 @@ class RecapItemCard {
         RecapCardKind.crown => _crown(canvas, s),
         RecapCardKind.trophy => _trophy(canvas, s),
         RecapCardKind.shoe => _shoe(canvas, s),
+        RecapCardKind.whistle => _whistle(canvas, s),
+        RecapCardKind.gloves => _gloves(canvas, s),
+        RecapCardKind.bullseye => _bullseye(canvas, s),
+        RecapCardKind.clock => _clock(canvas, s),
+        RecapCardKind.backpack => _backpack(canvas, s),
       };
+
+  /// The top line, a number at [value] and the closing line from [at].
+  double _counted(Canvas? canvas, double s, int value, double at) {
+    var y = _lead(canvas, s);
+    y = _say(canvas, '$value', y, s - 0.5, size: 64, weight: FontWeight.w700);
+    return _say(canvas, card.tail, y + _gap, s - at);
+  }
+
+  /// Four rings of sound, the number up with each.
+  double _whistle(Canvas? canvas, double s) {
+    var rung = 0;
+    for (var i = 0; i < 4; i++) {
+      final p = recapSpan(s, 0.8 + i * 0.6, 2 + i * 0.6);
+      if (p > 0) rung++;
+      if (canvas == null || p <= 0 || p >= 1) continue;
+      canvas.drawCircle(
+          const Offset(_mid, 110),
+          30 + 220 * p,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 5
+            ..color = (ink ?? RecapColors.opaque)
+                .withValues(alpha: 0.6 * (1 - p)));
+    }
+    final end = _counted(canvas, s, (card.total * rung / 4).ceil(), 3.4);
+    return end + _pad;
+  }
+
+  /// The gloves punch in and bump, then a bar fills to the matches won.
+  double _gloves(Canvas? canvas, double s) {
+    final fill = Curves.easeInOut.transform(recapSpan(s, 1.2, 2.8));
+    final end = _counted(canvas, s, (card.total * fill).round(), 2.4);
+    final top = end + _below;
+    final height = top + 16 + _pad;
+    if (canvas == null) return height;
+    final track = Rect.fromLTWH(_pad, top, _inner, 16);
+    canvas.drawRect(
+        track, Paint()..color = const Color(0x55000000));
+    final share = card.count == 0 ? 0.0 : card.total / card.count;
+    canvas.drawRect(Rect.fromLTWH(_pad, top, _inner * share * fill, 16),
+        Paint()..color = const Color(0xFFFFD562));
+    final punch = Curves.easeInCubic.transform(recapSpan(s, 0.2, 0.7));
+    if (s < 0.9) {
+      for (final way in const [-1.0, 1.0]) {
+        canvas.save();
+        canvas.translate(_mid + way * (30 + 170 * (1 - punch)), 0);
+        canvas.scale(-way, 1);
+        _item(canvas, Offset.zero, 72);
+        canvas.restore();
+      }
+    } else {
+      _item(canvas, const Offset(_mid, 0), _art);
+    }
+    return height;
+  }
+
+  /// A target below the words, a dart and a step of the number at a time.
+  double _bullseye(Canvas? canvas, double s) {
+    var landed = 0;
+    for (var i = 0; i < 4; i++) {
+      if (s >= 0.8 + i * 0.6) landed++;
+    }
+    final end = _counted(canvas, s, (card.total * landed / 4).ceil(), 3.2);
+    const radius = 66.0;
+    final centre = Offset(_mid, end + _below + radius);
+    final height = centre.dy + radius + _pad;
+    if (canvas == null) return height;
+    final seen = recapSpan(s, 0.2, 0.6);
+    for (var i = 0; i < 4; i++) {
+      canvas.drawCircle(
+          centre,
+          radius * (1 - i * 0.27),
+          Paint()
+            ..color = (i.isEven
+                    ? const Color(0xFFE5484D)
+                    : const Color(0xFFFFF4DF))
+                .withValues(alpha: seen));
+    }
+    const hits = [
+      Offset(-26, 14),
+      Offset(20, -22),
+      Offset(14, 16),
+      Offset(0, 0)
+    ];
+    for (var i = 0; i < 4; i++) {
+      final p = recapSpan(s, 0.55 + i * 0.6, 0.8 + i * 0.6);
+      if (p <= 0) continue;
+      final tip = centre + hits[i] + const Offset(60, 70) * (1 - p);
+      canvas.drawLine(
+          tip,
+          tip + const Offset(14, 17),
+          Paint()
+            ..strokeWidth = 4
+            ..color = const Color(0xFF2B1A05));
+      canvas.drawCircle(tip + const Offset(14, 17), 5,
+          Paint()..color = const Color(0xFF1668E3));
+      canvas.drawCircle(tip, 3, Paint()..color = const Color(0xFF2B1A05));
+    }
+    return height;
+  }
+
+  double _clock(Canvas? canvas, double s) {
+    final count = Curves.easeInOut.transform(recapSpan(s, 0.6, 3));
+    return _counted(canvas, s, (card.total * count).round(), 2.8) + _pad;
+  }
+
+  /// The pack opens and what he tried settles in rows.
+  double _backpack(Canvas? canvas, double s) {
+    var y = _lead(canvas, s);
+    y = _say(canvas, card.hero, y, s - 0.8,
+        size: 36, weight: FontWeight.w700);
+    y = _say(canvas, card.tail, y + _gap, s - 1.6);
+    const tall = 24.0, space = 6.0;
+    final labels = [
+      for (final place in card.places) _painter(place, 13, FontWeight.w500),
+    ];
+    final rows = <List<int>>[[]];
+    var across = 0.0;
+    for (var i = 0; i < labels.length; i++) {
+      final wide = labels[i].width + 16;
+      if (rows.last.isNotEmpty && across + space + wide > _inner) {
+        rows.add([]);
+        across = 0;
+      }
+      across += (rows.last.isEmpty ? 0 : space) + wide;
+      rows.last.add(i);
+    }
+    final top = y + _below;
+    final height = top + rows.length * (tall + space) - space + _pad;
+    if (canvas == null) return height;
+    for (var r = 0; r < rows.length; r++) {
+      final wide = rows[r].fold(-space, (w, i) => w + labels[i].width + 16 + space);
+      var x = _mid - wide / 2;
+      for (final i in rows[r]) {
+        final chip = labels[i].width + 16;
+        final p = Curves.easeOutBack
+            .transform(recapSpan(s, 2 + i * 0.25, 2.5 + i * 0.25));
+        if (p > 0) {
+          // Out of the pack and down to its place.
+          final home = Offset(x + chip / 2, top + r * (tall + space) + tall / 2);
+          final at = Offset.lerp(const Offset(_mid, 0), home, p)!;
+          canvas.drawRect(
+              Rect.fromCenter(center: at, width: chip, height: tall),
+              Paint()..color = const Color(0x40FFFFFF));
+          labels[i].paint(
+              canvas,
+              at - Offset(labels[i].width / 2, labels[i].height / 2));
+        }
+        x += chip + space;
+      }
+    }
+    _item(canvas, const Offset(_mid, 0), _art);
+    return height;
+  }
 
   /// Seconds until everything on the shoe's card is in.
   static const double shoeSettles = 3.7;
@@ -233,14 +438,29 @@ class RecapItemCard {
         min(1.0, (RecapStage.headTop(height) - 12 - _top) / tall);
     final rest = Offset(centre, _top + tall * fit / 2);
 
+    if (_bare) {
+      // No box to rise: the words are simply there.
+      final stay = 1 - recapSpan(fallen, 0, RecapCard.fall);
+      canvas.saveLayer(Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
+          Paint()..color = RecapColors.opaque.withValues(alpha: stay));
+      canvas.translate(centre - width / 2, 72);
+      _content(canvas, s);
+      canvas.restore();
+      return;
+    }
+
     final up = Curves.easeOutCubic.transform(recapSpan(s, 0, 0.55));
     final away =
         Curves.easeInCubic.transform(recapSpan(fallen, 0, RecapCard.fall));
     final middle = Offset.lerp(Offset.lerp(from, rest, up)!, shell, away)!;
     final scale = fit * (0.12 + 0.88 * up) * (1 - 0.92 * away);
 
+    // The gloves' bump gives the box one small shake.
+    final bump = card.kind == RecapCardKind.gloves
+        ? sin(recapSpan(s, 0.7, 1.1) * pi * 4) * 5 * (1 - recapSpan(s, 0.7, 1.1))
+        : 0.0;
     canvas.save();
-    canvas.translate(middle.dx, middle.dy);
+    canvas.translate(middle.dx + bump, middle.dy);
     canvas.scale(scale);
     canvas.translate(-width / 2, -tall / 2);
     recapFrame(canvas, Size(width, tall),

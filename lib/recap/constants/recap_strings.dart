@@ -165,4 +165,28 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static String streakBroke(int n) => 'Your streak broke $n times.';
   static String patched(int n) => 'You patched it $n times.';
   static const String goodAsNew = 'Good as new.';
+
+  // Side stuff, on the clouds.
+  static const String cameToHour = 'You came to Torty\u00A0Hour';
+  static const String noticed = 'times. I noticed.';
+  static const String youWon = 'You won';
+  static String ofMatches(int played) =>
+      "of $played Step\u00A0Matches. Who's next?";
+  static const String youFinished = 'You finished';
+  static const String bullseye = 'Bingo Challenges. Bullseye.';
+  static const String upFor = 'You were up for';
+  static const String sunKnows =
+      'Sun-kissed Mornings. The sun knows you by name.';
+  static const String youTried = 'You tried';
+  static const String everything = 'Everything.';
+  static const String buildMore = 'We need to build more.';
+  static const List<String> tried = [
+    'Contests',
+    'Habits',
+    'Bingo',
+    'Step Match',
+    'Referrals',
+    'Teams',
+    'Trees',
+  ];
 }

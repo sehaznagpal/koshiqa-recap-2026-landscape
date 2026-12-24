@@ -29,6 +29,7 @@ const List<String> _shared = [
   'tail_panel', 'next_arrow', 'sparkle', 'puff_pink_large', 'puff_pink_tall',
   'puff_pink_long', 'puff_pink_small', 'puff_peach_large', 'puff_peach_tall',
   'puff_peach_long', 'puff_peach_small', 'fireflies', 'round_tree',
+  'cloud_step', 'tunnel_entrance', 'tunnel_inside', 'lantern',
 ];
 
 /// Art only the walk across the contest lands draws.
@@ -67,7 +68,8 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
     'open',
     for (final spec in specs)
       for (final (_, season) in spec.seasons) _prefix(season),
-    if (specs.any((spec) => spec.climb != null)) 'golden',
+    // The way in starts in the evening.
+    if (number == 4) ...['golden', 'night', 'spring'],
     // Your pattern begins on the last contest road.
     if (number == 3) ...['autumn', 'golden'],
   };
@@ -75,6 +77,13 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
   final album = specs.any((spec) => spec.ending != null);
   final pattern = specs.any((spec) => spec.pattern != null);
   final found = {
+    if (specs.any((spec) => spec.side != null)) ...[
+      RecapItem.whistle,
+      RecapItem.gloves,
+      RecapItem.bingo,
+      RecapItem.clock,
+      RecapItem.backpack,
+    ],
     if (pattern) ...[RecapItem.bolt, RecapItem.shoe, RecapItem.bandage],
     for (final spec in specs)
       if (spec.moment case final RecapMoment moment) moment.item,

@@ -124,7 +124,13 @@ def hug(box):
     box(30, 29, 4, 2, TONGUE)
     box(EYES[0] - 1, 24, 2, 4, TEAR)
 
-for name, draw in (("suspicious", suspicious), ("starstruck", starstruck),
+def wink(box):
+    box(EYES[0], 17, 6, 7, EYE)
+    box(EYES[0] + 1, 18, 2, 2, WHITE)
+    arc(box, EYES[1], 20, True)
+    box(29, 28, 6, 2, MOUTH)
+
+for name, draw in (("wink", wink), ("suspicious", suspicious), ("starstruck", starstruck),
                    ("proud", proud), ("yawn", yawn), ("curious", curious),
                    ("zapped", zapped), ("dizzy", dizzy), ("sniff", sniff),
                    ("scrunch", scrunch), ("teary", teary), ("hug", hug)):

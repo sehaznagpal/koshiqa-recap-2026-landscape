@@ -5,6 +5,7 @@ import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pattern_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script_scene.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_side_view.dart';
 
 /// Turns the script into scenes sharing one world.
 abstract final class RecapSceneRegistry {
@@ -33,8 +34,13 @@ abstract final class RecapSceneRegistry {
           carried: carried,
           segment: all.indexOf(i),
           segments: all.length,
-          behind: spec.chapter == 2 ? walk : null));
+          behind:
+              spec.chapter == 2 || spec.chapter == 3 ? walk : null));
       if (spec.moment != null || spec.trophy != null) carried++;
+      if (spec.side case final step?
+          when step < recapSideItems(story.data).length) {
+        carried++;
+      }
       carried += switch (spec.pattern) {
         RecapBeatOfDay.bolt => 1,
         RecapBeatOfDay.shoe => 2,

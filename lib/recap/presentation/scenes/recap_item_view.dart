@@ -14,13 +14,12 @@ import 'package:koshiqa/recap/presentation/motion/recap_odometer.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_text_image.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_box.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_climb_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 
 /// The new item moment: how the item arrives, the panel that opens behind it
 /// and its flight into the shell.
 class RecapItemView {
-  RecapItemView(this.moment, this.stage, double textScale, {this.climb})
+  RecapItemView(this.moment, this.stage, double textScale)
       : _tag = RecapTextImage(RecapStrings.newItem, RecapTextStyles.tag),
         _name = RecapOdometer(moment.name, RecapTextStyles.number,
             maxWidth: _textWidth - 10),
@@ -32,13 +31,9 @@ class RecapItemView {
   final RecapMoment moment;
   final RecapStage stage;
 
-  /// Set on the cloud bars, where he and the item are elsewhere.
-  final RecapClimbView? climb;
-
   /// His middle and the top of his head.
   (double, double) _torty(double height) =>
-      climb?.anchor(height) ??
-      (RecapDimens.tortyLeft + 48, RecapStage.headTop(height));
+      (RecapDimens.tortyX, RecapStage.headTop(height));
   final RecapTextImage _tag;
   final RecapOdometer _name;
   final RecapWords _stat, _message;
@@ -288,14 +283,12 @@ class RecapItemView {
     }
     // Its shadow, while it lies on the path.
     final foot = RecapStage.feet(height) + 2;
-    if (climb == null && (centre.dy + size / 2 - foot).abs() < 6) {
+    if ((centre.dy + size / 2 - foot).abs() < 6) {
       stage.depth.shadow(canvas, centre.dx, foot, size);
     }
     canvas.save();
     canvas.translate(centre.dx, centre.dy);
     canvas.rotate(turn);
-    final flip = climb?.flip(t) ?? 1;
-    canvas.scale(1, flip);
     stage.image(canvas, stage.art.items[moment.item]!,
         Rect.fromCenter(center: Offset.zero, width: size, height: size), stay);
     canvas.restore();
@@ -345,20 +338,6 @@ class RecapItemView {
     const found = RecapDimens.itemFound;
     final overhead = Offset(torty, head - 24);
     switch (moment.arrival) {
-      case RecapArrival.clock ||
-            RecapArrival.bingo ||
-            RecapArrival.gloves ||
-            RecapArrival.whistle ||
-            RecapArrival.backpack:
-        final place = climb!.arrive(t, height);
-        if (place == null) return null;
-        final (centre, size, turn) = place;
-        final held = _held(t);
-        return (
-          Offset.lerp(centre, overhead, held)!,
-          size + (found - size) * held,
-          turn * (1 - held),
-        );
       case RecapArrival.ahead:
         // Lies on the land, nearing as he walks, until he picks it up.
         final near = recapSpan(t, 0, moment.notice);

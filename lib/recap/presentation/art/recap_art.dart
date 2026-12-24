@@ -35,7 +35,8 @@ enum RecapPose {
   sniff('sniff'),
   scrunch('scrunch'),
   teary('teary'),
-  hug('hug');
+  hug('hug'),
+  wink('wink');
 
   const RecapPose(this.file);
   final String file;
@@ -154,6 +155,7 @@ class RecapArt {
     'fireflies', 'round_tree',
     'river', 'land_charminar', 'land_boulders', 'land_teagarden',
     'land_stilthouse', 'land_fort', 'land_saltree', //
+    'cloud_step', 'tunnel_entrance', 'tunnel_inside', 'lantern',
   ];
 
   static Future<RecapArt> load() async {

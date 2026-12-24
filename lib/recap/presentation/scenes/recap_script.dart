@@ -5,10 +5,10 @@ import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
-import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pattern_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_side_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_trophy.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
@@ -166,11 +166,6 @@ class RecapCue {
 enum RecapArrival { ahead, bolt,
   flame,
   bandage,
-  clock,
-  bingo,
-  gloves,
-  whistle,
-  backpack,
   torch
 }
 
@@ -214,38 +209,6 @@ class RecapMoment {
   double get walkOn => close + RecapTimings.modalClose;
 }
 
-enum RecapClimbPart { rise, bar, descend }
-
-/// A screen on the cloud bars instead of the land.
-class RecapClimb {
-  const RecapClimb(this.part,
-      {required this.bars,
-      this.bar = 0,
-      this.bingoBar,
-      this.jumpAt,
-      this.itemFrom = 0,
-      this.rideFrom = 0,
-      this.afterToot = false,
-      this.moment,
-      this.keys = const []});
-  final RecapClimbPart part;
-
-  /// One bar per item; [bar] is the one this screen is on.
-  final int bars, bar;
-  final int? bingoBar;
-
-  /// When he leaps up from the bar below, if he does.
-  final double? jumpAt;
-  final double itemFrom, rideFrom;
-
-  /// The clouds were just blown away.
-  final bool afterToot;
-  final RecapMoment? moment;
-
-  /// Keys that light as he hops.
-  final List<(double, RecapKey)> keys;
-}
-
 enum RecapCrowdKind { join, trio, grove, release, rise, drift, forest }
 
 /// What keeps him company, from [from] on.
@@ -277,7 +240,8 @@ class RecapScreenSpec {
     this.pressAt,
     this.moment,
     this.leg,
-    this.climb,
+    this.side,
+    this.fromDark = false,
     this.crowd,
     this.glimmer = 0,
     this.walkOff = true,
@@ -323,7 +287,11 @@ class RecapScreenSpec {
   final bool walkOff;
   final double? tail;
 
-  final RecapClimb? climb;
+  /// Which of Side stuff's screens this is.
+  final int? side;
+
+  /// Whether it opens out of the dark of the tunnel before it.
+  final bool fromDark;
 
   final int chapter;
 
@@ -649,6 +617,8 @@ List<RecapScreenSpec> _community(RecapDataEntity data) {
     // Alone, then a team
     RecapScreenSpec(
       chapter: 4,
+      walkIn: false,
+      fromDark: true,
       duration: end,
       seasons: const [(0, RecapSeason.dusk)],
       speeds: const [(0, walk)],
@@ -759,150 +729,27 @@ List<RecapScreenSpec> _koshiqa(RecapDataEntity data, NumberFormat number) {
 
 /// Chapter 4: a climb, one cloud bar per item found along the way.
 List<RecapScreenSpec> _sideStuff(RecapDataEntity data) {
-  // (item, arrival, how long it takes to arrive, name, stat, message, colours)
-  final found = [
-    if (data.sunMornings > 0)
-      (
-        RecapItem.clock,
-        RecapArrival.clock,
-        1.4,
-        RecapStrings.clock,
-        RecapStrings.clockStat(data.sunMornings),
-        RecapStrings.clockMessage,
-        RecapColors.clockCoral,
-        RecapColors.clockDeep,
-      ),
-    if (data.bingoCards > 0)
-      (
-        RecapItem.bingo,
-        RecapArrival.bingo,
-        1.4,
-        RecapStrings.bingo,
-        RecapStrings.bingoStat(data.bingoCards),
-        RecapStrings.bingoMessage,
-        RecapColors.bingoTeal,
-        RecapColors.bingoDeep,
-      ),
-    if (data.matchesWon > 0)
-      (
-        RecapItem.gloves,
-        RecapArrival.gloves,
-        0.9,
-        RecapStrings.gloves,
-        RecapStrings.glovesStat(data.matchesWon, data.matchesPlayed),
-        RecapStrings.glovesMessage,
-        RecapColors.gloveRed,
-        RecapColors.gloveDeep,
-      ),
-    if (data.tortyHours > 0)
-      (
-        RecapItem.whistle,
-        RecapArrival.whistle,
-        1.6,
-        RecapStrings.whistle,
-        RecapStrings.whistleStat(data.tortyHours),
-        RecapStrings.whistleMessage,
-        RecapColors.whistleBlue,
-        RecapColors.whistleDeep,
-      ),
-    if (data.triedEverything)
-      (
-        RecapItem.backpack,
-        RecapArrival.backpack,
-        1.6,
-        RecapStrings.backpack,
-        RecapStrings.backpackStat,
-        RecapStrings.backpackMessage,
-        RecapColors.packGreen,
-        RecapColors.packDeep,
-      ),
-  ];
-  if (found.isEmpty) return const [];
-  final bars = found.length;
-  final bingo = found.indexWhere((f) => f.$2 == RecapArrival.bingo);
-  final bingoBar = bingo < 0 ? null : bingo;
-  const chapter = 3;
-
-  final (asked, askedEnd) =
-      recapSequence(const [RecapBeat.talk(RecapStrings.hiddenGems)]);
-  final ride = askedEnd;
-
-  RecapScreenSpec onBar(int bar) {
-    final (item, arrival, takes, name, stat, message, color, depth) =
-        found[bar];
-    // The first is under his feet already; the rest he has to jump to.
-    final jump = bar == 0
-        ? null
-        : (arrival == RecapArrival.gloves
-            ? RecapTimings.swing
-            : RecapTimings.climbJumpAt);
-    final from = jump == null
-        ? 0.3
-        : jump + RecapTimings.climbJump + RecapTimings.climbFollow;
-    final moment = RecapMoment(item, arrival,
-        notice: from + takes,
-        curious: 0,
-        lift: RecapTimings.climbLift,
-        name: name,
-        stat: stat,
-        message: message,
-        color: color,
-        depth: depth);
-    final way = bar.isEven ? RecapKey.left : RecapKey.right;
-    return RecapScreenSpec(
-      chapter: chapter,
-      duration: moment.end,
-      seasons: const [(0, RecapSeason.lilac)],
-      moment: moment,
-      climb: RecapClimb(RecapClimbPart.bar,
-          bars: bars,
-          bar: bar,
-          bingoBar: bingoBar,
-          jumpAt: jump,
-          itemFrom: from,
-          afterToot:
-              bar > 0 && found[bar - 1].$2 == RecapArrival.whistle,
-          moment: moment,
-          keys: [
-            if (jump != null) ...[(jump, RecapKey.up), (jump, way)],
-          ]),
-    );
-  }
-
+  final items = recapSideItems(data);
+  if (items.isEmpty) return const [];
   return [
-    // Up into the clouds
-    RecapScreenSpec(
-      chapter: chapter,
-      duration: ride + 5.3,
-      // He is already walking on out of Your pattern.
-      walkIn: false,
-      seasons: [(0, RecapSeason.golden), (ride + 2.2, RecapSeason.lilac)],
-      cues: asked,
-      climb: RecapClimb(RecapClimbPart.rise,
-          bars: bars,
-          bingoBar: bingoBar,
-          rideFrom: ride,
-          keys: [(ride + 1, RecapKey.up), (ride + 4.2, RecapKey.up)]),
-    ),
-    for (var bar = 0; bar < bars; bar++) onBar(bar),
-    // And back down
-    RecapScreenSpec(
-      chapter: chapter,
-      duration: 5,
-      seasons: const [(0, RecapSeason.lilac), (2, RecapSeason.plum)],
-      speeds: const [(0, 0), (4.6, RecapTimings.walkSpeed)],
-      climb: RecapClimb(RecapClimbPart.descend,
-          bars: bars,
-          bar: bars - 1,
-          bingoBar: bingoBar,
-          keys: const [(0.8, RecapKey.up), (4, RecapKey.down)]),
-    ),
+    // One screen to an item, then the way down, which plays by itself.
+    for (var step = 0; step <= items.length; step++)
+      RecapScreenSpec(
+        chapter: 3,
+        duration: RecapSideView.restOf(step, items),
+        stops: [
+          if (step < items.length)
+            RecapStop(RecapSideView.restOf(step, items),
+                RecapSideView.restOf(step, items)),
+        ],
+        tail: step < items.length ? RecapSideView.tail : 0,
+        side: step,
+        walkIn: false,
+        walkOff: false,
+      ),
   ];
 }
 
-/// Chapter 3, all in Golden hour, a little deeper each screen.
-/// Chapter 3: a tap for the evening, one for the bolt, and one for the shoe
-/// running into the bandage.
 List<RecapScreenSpec> _pattern(RecapDataEntity data) {
   return [
     for (final beat in RecapBeatOfDay.values)
