@@ -314,7 +314,7 @@ class RecapScenery {
         _box(canvas, left + x, y + 8, 12, 4, RecapColors.plankShade, alpha);
       }
     }
-    for (final x in const [0.0, length - 16]) {
+    for (final x in [0.0, length - 16]) {
       _box(canvas, left + x, feet - 48, 16, 4,
           bamboo ? RecapColors.bamboo : RecapColors.plankLight);
       _box(canvas, left + x + 2, feet - 44, 12, 60,
