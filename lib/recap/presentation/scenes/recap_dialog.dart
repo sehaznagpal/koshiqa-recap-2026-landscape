@@ -64,7 +64,7 @@ class RecapDialog {
     part('tail_lip', Rect.fromLTWH(39, bottom + 3, 21, 12), theme.lip);
     part('tail_border', Rect.fromLTWH(39, bottom - 6, 21, 15), theme.ink);
     part('tail_panel', Rect.fromLTWH(42, bottom - 6, 15, 12), theme.dialog);
-    if (time % 0.9 < 0.6) {
+    if (stage.world.clock % 0.9 < 0.6) {
       part('next_arrow', Rect.fromLTWH(box.width - 30, bottom - 21, 15, 9),
           theme.ink);
     }

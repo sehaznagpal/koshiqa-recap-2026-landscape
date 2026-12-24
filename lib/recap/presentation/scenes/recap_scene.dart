@@ -1,8 +1,25 @@
 import 'package:flutter/painting.dart';
 
+/// Where the story waits for a tap, and where it carries on from. A null
+/// [resume] never waits: it only marks what must be in soon. [own] beats have
+/// their own button, so no prompt.
+class RecapStop {
+  const RecapStop(this.rest, this.resume, {this.own = false});
+
+  final double rest;
+  final double? resume;
+  final bool own;
+}
+
 /// A scene animates for [intro], holds, then plays [outro] into the next one.
 class RecapTimeline {
-  const RecapTimeline({required this.intro, this.hold = 3, this.outro = 0});
+  const RecapTimeline(
+      {required this.intro,
+      this.hold = 3,
+      this.outro = 0,
+      this.stops = const []});
+
+  final List<RecapStop> stops;
 
   final double intro, hold, outro;
 
@@ -17,7 +34,11 @@ class RecapFrame {
     required this.textScale,
     this.time = 0,
     this.leaveAt = double.infinity,
+    this.resting = false,
   });
+
+  /// Waiting for a tap.
+  final bool resting;
 
   /// Canvas height in design units. Width is always 346.
   final double height;

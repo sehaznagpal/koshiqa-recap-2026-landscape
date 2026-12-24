@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
@@ -15,6 +17,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_ending_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey_view.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 
@@ -62,26 +65,54 @@ class RecapScriptScene extends RecapScene {
   double _textScale = 0;
   double _previous = 0;
 
-  /// Where O takes this screen from [time]: past the box or modal that is up,
-  /// or onto the on-screen button. Null to move on.
-  double? confirm(double time) {
-    final moment = spec.moment;
-    if (moment != null && time >= moment.open && time < moment.close) {
-      return moment.close;
+  /// The beats: each dialog, each block of text, each found item. A beat rests
+  /// once it is all in, and carries on from where it would have left.
+  List<RecapStop> get _stops {
+    if (spec.ending == RecapEnding.card) {
+      return [RecapStop(ending!.actionsAt, null)];
     }
-    for (final cue in spec.cues) {
-      if (cue.beat.talk != null && time >= cue.at && time < cue.until) {
-        return cue.until;
+    if (spec.leg case (final journey, final index)) {
+      final step = journey.steps[index];
+      var rest = 0.0;
+      for (final line in step.lines) {
+        rest = max(rest, line.landed);
       }
+      for (final pickup in journey.pickups) {
+        if (pickup.start != step.start) continue;
+        rest = max(rest, RecapPickup.held + pickup.celebration.length);
+      }
+      if (step.cues.isEmpty) return [RecapStop(rest, step.textUntil)];
+      final talk = step.cues.first;
+      return [
+        RecapStop(min(rest, talk.at), talk.at),
+        RecapStop(talk.at + talk.beat.enter, talk.until),
+      ];
     }
-    final press = spec.pressAt;
-    return press != null && time < press ? press : null;
+    final moment = spec.moment;
+    final beats = [
+      for (final cue in spec.cues)
+        RecapStop(cue.at + cue.beat.enter, cue.until,
+            own: cue.beat.lines
+                .any((line) => line.kind == RecapLineKind.button)),
+      if (moment != null)
+        RecapStop(moment.beat(3) + RecapTimings.beatEnter, moment.close),
+    ]..sort((a, b) => a.rest.compareTo(b.rest));
+    return [
+      for (var i = 0; i < beats.length; i++)
+        RecapStop(
+            beats[i].rest,
+            // The title's button presses itself on the way out.
+            min(beats[i].own ? spec.pressAt! : beats[i].resume!,
+                i + 1 < beats.length ? beats[i + 1].rest : spec.duration),
+            own: beats[i].own),
+    ];
   }
 
   @override
-  RecapTimeline get timeline => RecapTimeline(
+  late final RecapTimeline timeline = RecapTimeline(
         intro: spec.duration,
         hold: 0,
+        stops: _stops,
         outro: spec.ending == RecapEnding.card
             ? 0
             : RecapTimings.textLeave +
@@ -120,13 +151,13 @@ class RecapScriptScene extends RecapScene {
   }
 
   /// Moves the world, the console keys and the haptics along with the screen.
-  void advance(double time, double leaveAt, double dt, RecapKeys keys) {
+  void advance(double time, double leaveAt, double dt, RecapKeys keys,
+      {required bool resting, required bool leaving}) {
     final lead = spec.blend < RecapTimings.weatherLead
         ? spec.blend / 2
         : RecapTimings.weatherLead;
     if (_journey case final journey?) {
-      journey.advance(time, dt, keys,
-          walkingIn: _shift(time, leaveAt) != 0, blend: spec.blend);
+      journey.advance(time, dt, keys, resting: resting, blend: spec.blend);
       _previous = time;
       return;
     }
@@ -135,18 +166,19 @@ class RecapScriptScene extends RecapScene {
       sky: RecapScreenSpec.at(spec.seasons, time),
       falling: RecapScreenSpec.at(spec.seasons, time + lead),
       // The world waits while he walks out of it.
-      targetSpeed: _off(time, leaveAt) != null
+      // At rest he stands; a tap sets him off at once.
+      targetSpeed: resting || _off(time, leaveAt) != null
           ? 0
-          : RecapScreenSpec.at(spec.speeds, time),
+          : leaving && spec.climb == null && spec.poses.isEmpty
+              ? max(
+                  RecapTimings.walkSpeed, RecapScreenSpec.at(spec.speeds, time))
+              : RecapScreenSpec.at(spec.speeds, time),
       blend: spec.blend,
       glimmer: spec.glimmer,
     );
     final dawn = spec.dawn;
     stage.world.dawn = dawn == null ? null : recapSpan(time, dawn.$1, dawn.$2);
-    keys.walking = stage.world.speed > 0 ||
-        _shift(time, leaveAt) != 0 ||
-        (spec.ending != null && time < RecapTimings.cardFrom);
-    if (time < _previous) _previous = 0;
+    if (time < _previous) _previous = time;
     if (ending?.pressed(_previous, time) ?? false) keys.buzz();
     bool crossed(double? at) =>
         at != null && _previous < at && time >= at && at < leaveAt;
@@ -196,7 +228,10 @@ class RecapScriptScene extends RecapScene {
 
     if (_journey case final journey?) {
       journey.paint(canvas, t, height, leaveAt,
-          shift: _shift(t, leaveAt), textScale: frame.textScale);
+          shift: _shift(t, leaveAt),
+          textScale: frame.textScale,
+          resting: frame.resting,
+          breath: frame.resting ? _breath : 0);
       for (final dialog in _dialogs) {
         dialog.paint(canvas, t, height, leaveAt);
       }
@@ -220,9 +255,15 @@ class RecapScriptScene extends RecapScene {
     final shift = _shift(t, leaveAt);
     if (climb == null) {
       stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
-          lift: shift != 0 ? 0 : _bob(t) + (item?.dip(t) ?? 0), shift: shift);
+          lift: shift != 0
+              ? 0
+              : _bob(t) + (item?.dip(t) ?? 0) + (frame.resting ? _breath : 0),
+          shift: shift);
     } else {
+      canvas.save();
+      canvas.translate(0, frame.resting ? -_breath : 0);
       climb.paintTorty(canvas, t, height, pose: item?.pose(t), shift: shift);
+      canvas.restore();
     }
     item?.paintPanel(canvas, t, height, leaveAt);
     for (final block in _blocks) {
@@ -261,6 +302,10 @@ class RecapScriptScene extends RecapScene {
         canvas, t, height, const Offset(RecapDimens.designWidth / 2, -30));
     view.paintActions(canvas, t, height);
   }
+
+  double get _breath =>
+      RecapTimings.breathLift *
+      (0.5 + 0.5 * sin(stage.world.clock * 2 * pi / RecapTimings.breath));
 
   /// The walk frame for ground covered beyond the world's own.
   RecapPose _stride(double distance) => RecapPose.values[

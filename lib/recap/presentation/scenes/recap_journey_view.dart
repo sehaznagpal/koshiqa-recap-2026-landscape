@@ -99,7 +99,7 @@ class RecapJourneyView {
   }
 
   void advance(double time, double dt, RecapKeys keys,
-      {required bool walkingIn, required double blend}) {
+      {required bool resting, required double blend}) {
     final at = _step.start + min(time, _end);
     journey.follow(dt);
     final (from, to, mix) = _sky(journey.camera(at));
@@ -107,11 +107,10 @@ class RecapJourneyView {
     stage.world.advance(dt,
         sky: season,
         falling: season,
-        targetSpeed: _moving(at) ? RecapTimings.walkSpeed : 0,
+        targetSpeed: !resting && _moving(at) ? RecapTimings.walkSpeed : 0,
         blend: blend);
     stage.world.dawn = null;
-    keys.walking = walkingIn || _moving(at);
-    if (time < _previous) _previous = 0;
+    if (time < _previous) _previous = time;
     for (final pickup in journey.pickups) {
       final now = at - pickup.start, before = now - (time - _previous);
       if (before < RecapPickup.grab && now >= RecapPickup.grab) {
@@ -126,7 +125,10 @@ class RecapJourneyView {
   double get _end => _step.duration + RecapTimings.textLeave;
 
   void paint(Canvas canvas, double t, double height, double leaveAt,
-      {required double shift, required double textScale}) {
+      {required double shift,
+      required double textScale,
+      required bool resting,
+      required double breath}) {
     final at = _step.start + min(t, _end);
     final camera = journey.camera(at);
     final (from, to, mix) = _sky(camera);
@@ -158,7 +160,7 @@ class RecapJourneyView {
     final hold = RecapHoldPoint(
         _home + shift, RecapStage.headTop(height) + drop, feet + drop);
     final away = recapLeave(t - leaveAt);
-    _paintTorty(canvas, height, at, hold, shift, drop);
+    _paintTorty(canvas, height, at, hold, shift, drop - breath, resting);
     _paintItems(canvas, at, camera, hold, away, screen);
     _paintText(canvas, t, height, leaveAt, theme, textScale);
   }
@@ -336,7 +338,7 @@ class RecapJourneyView {
   }
 
   void _paintTorty(Canvas canvas, double height, double at, RecapHoldPoint hold,
-      double shift, double drop) {
+      double shift, double drop, bool resting) {
     final found = _finding(at);
     final bend = found == null ? 0.0 : found.$1.bending(found.$2);
     canvas.save();
@@ -344,7 +346,10 @@ class RecapJourneyView {
     canvas.rotate(0.22 * bend);
     canvas.scale(1 + 0.06 * bend, 1 - 0.2 * bend);
     canvas.translate(-hold.x, -hold.feet);
-    stage.torty(canvas, height, _pose(at, shift), lift: -drop, shift: shift);
+    var pose = _pose(at, shift);
+    // Standing still at rest, not caught mid stride.
+    if (resting && shift == 0 && _moving(at)) pose = RecapPose.happy;
+    stage.torty(canvas, height, pose, lift: -drop, shift: shift);
     canvas.restore();
   }
 

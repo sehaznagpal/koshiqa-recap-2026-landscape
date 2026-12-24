@@ -45,13 +45,13 @@ class RecapKeys extends ChangeNotifier {
   /// What the O button does. Set by the player.
   VoidCallback? onConfirm;
 
-  bool _walking = false;
+  bool _lit = false;
 
-  /// The right key stays down while Torty walks.
-  set walking(bool value) {
-    if (_walking == value) return;
-    _walking = value;
-    _walk();
+  /// The right key stays lit while a beat waits for a tap.
+  set ready(bool value) {
+    if (_lit == value) return;
+    _lit = value;
+    _light();
   }
 
   final Map<RecapKey, _Press> _presses = {};
@@ -59,8 +59,8 @@ class RecapKeys extends ChangeNotifier {
   _Move? _move;
   double _clock = 0;
 
-  void _walk() {
-    final want = _walking && !playback.paused;
+  void _light() {
+    final want = _lit && !playback.paused;
     final press = _presses[RecapKey.right];
     if (_fingers.contains(RecapKey.right)) return;
     final holding = press != null && press.until == double.infinity;
@@ -84,13 +84,13 @@ class RecapKeys extends ChangeNotifier {
     final press = _presses[key];
     if (press == null) return null;
     if (isDown(key)) {
-      final t = ((_clock - press.at) / RecapTimings.pressDownKey)
-          .clamp(0.0, 1.0);
+      final t =
+          ((_clock - press.at) / RecapTimings.pressDownKey).clamp(0.0, 1.0);
       return (4 * (1 - (1 - t) * (1 - t)), true);
     }
     // Springs back, a pixel too far, then settles.
-    final t = ((_clock - press.until) / RecapTimings.keyRelease)
-        .clamp(0.0, 1.0);
+    final t =
+        ((_clock - press.until) / RecapTimings.keyRelease).clamp(0.0, 1.0);
     if (t < 0.7) {
       final up = 1 - t / 0.7;
       return (-1 + 5 * up * up, false);
@@ -115,14 +115,19 @@ class RecapKeys extends ChangeNotifier {
     onButtonSound?.call(
         key == RecapKey.o ? RecapButtonSound.pressO : RecapButtonSound.press);
     _haptic();
+    // A tap during an entrance is dropped, never queued.
+    final moves = key == RecapKey.left ||
+        playback.ready ||
+        (key == RecapKey.o && playback.isLast);
+    playback.touched();
     switch (key) {
       case RecapKey.down:
         playback.pause();
       case RecapKey.up:
         playback.resume();
       case RecapKey.left || RecapKey.right || RecapKey.o:
-        // One move at a time, so a double press cannot skip a scene.
-        _move ??= _Move(key, playback.index);
+        // One move at a time, so a double press cannot skip a beat.
+        if (moves) _move ??= _Move(key, playback.index);
     }
     notifyListeners();
   }
@@ -142,14 +147,15 @@ class RecapKeys extends ChangeNotifier {
   void tick(double seconds) {
     _clock += seconds;
     playback.tick(seconds);
-    _walk();
+    _light();
     if (_presses.isNotEmpty) {
       _presses.removeWhere(
           (_, press) => _clock >= press.until + RecapTimings.keyRelease);
       notifyListeners();
     }
     _advance(seconds);
-    if (!playback.paused) onTick?.call(seconds * playback.speed);
+    if (!playback.paused)
+      onTick?.call(seconds * playback.speed * playback.rate);
   }
 
   void _advance(double seconds) {

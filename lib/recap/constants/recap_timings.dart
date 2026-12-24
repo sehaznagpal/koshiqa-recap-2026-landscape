@@ -11,7 +11,7 @@ abstract final class RecapTimings {
   static const double wordRise = 24;
   static const double headerEnter = 0.6;
   static const double headerFrom = 0.94;
-  static const double textLeave = 0.35;
+  static const double textLeave = 0.25;
   static const double textDrift = 40;
   static const double dialogOpen = 0.2;
   static const double slideIn = 1;
@@ -106,8 +106,21 @@ abstract final class RecapTimings {
   static const double waveFrame = 0.28;
   static const double pressDown = 0.25;
 
+  /// Tap to continue. From a tap to the next beat at rest is never longer
+  /// than [entranceMax]; anything longer plays faster.
+  static const double entranceMax = 2.5;
+
+  /// The prompt shows at once for the first beats, then only after a wait.
+  static const int promptBeats = 3;
+  static const double promptIdle = 3;
+  static const double promptPulse = 1.2;
+
+  /// Torty's breathing while he rests.
+  static const double breath = 2.4;
+  static const double breathLift = 1.5;
+
   // Console keys
-  static const double keyNavigate = 0.1;
+  static const double keyNavigate = 0.08;
   static const double pressDownKey = 0.06;
   static const double keyRelease = 0.14;
 

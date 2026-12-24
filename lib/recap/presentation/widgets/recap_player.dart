@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_story_entity.dart';
@@ -38,9 +39,9 @@ class RecapPlayer extends StatefulWidget {
 
 class _RecapPlayerState extends State<RecapPlayer> {
   RecapPlaybackController get _playback => widget.keys.playback;
-  late final List<RecapScriptScene> _scenes =
-      RecapSceneRegistry.build(widget.story, widget.art,
-          startChapter: widget.startChapter);
+  late final List<RecapScriptScene> _scenes = RecapSceneRegistry.build(
+      widget.story, widget.art,
+      startChapter: widget.startChapter);
 
   @override
   void initState() {
@@ -51,22 +52,24 @@ class _RecapPlayerState extends State<RecapPlayer> {
       start = max(
           0, _scenes.indexWhere((scene) => scene.spec.chapter == chapter - 1));
       // The world is already in that chapter's first season.
-      _scenes.first.stage.world
-          .startIn(_scenes[start].spec.seasons.first.$2);
+      _scenes.first.stage.world.startIn(_scenes[start].spec.seasons.first.$2);
     }
-    _playback.attach([for (final scene in _scenes) scene.timeline],
-        start: start);
+    _playback
+        .attach([for (final scene in _scenes) scene.timeline], start: start);
     widget.keys.onConfirm = _confirm;
-    widget.keys.onTick = (dt) =>
-        _scenes[_playback.index]
-        .advance(_playback.time, _playback.leaveAt, dt, widget.keys);
+    widget.keys.onTick = (dt) {
+      _scenes[_playback.index].advance(
+          _playback.time, _playback.leaveAt, dt, widget.keys,
+          resting: _playback.ready, leaving: _playback.leaving);
+      widget.keys.ready = _playback.ready;
+    };
   }
 
   @override
   void dispose() {
     widget.keys.onTick = null;
     widget.keys.onConfirm = null;
-    widget.keys.walking = false;
+    widget.keys.ready = false;
     for (final scene in _scenes) {
       scene.dispose();
       scene.ending?.dispose();
@@ -74,8 +77,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
     super.dispose();
   }
 
-  bool get _onCard =>
-      _scenes[_playback.index].spec.ending == RecapEnding.card;
+  bool get _onCard => _scenes[_playback.index].spec.ending == RecapEnding.card;
 
   bool _sharing = false;
 
@@ -84,12 +86,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
       _share();
       return;
     }
-    final to = _scenes[_playback.index].confirm(_playback.time);
-    if (to == null || to >= _playback.leaveAt) {
-      _playback.next();
-    } else {
-      _playback.skipTo(to);
-    }
+    _playback.next();
   }
 
   void _watchAgain() {
@@ -136,59 +133,70 @@ class _RecapPlayerState extends State<RecapPlayer> {
     return LayoutBuilder(builder: (context, constraints) {
       final size = constraints.biggest;
       final scale = size.width / RecapDimens.designWidth;
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        // The card waits for the user; a stray tap does nothing there.
-        onTap: () {
-          if (!_onCard) widget.keys.press(RecapKey.right);
-        },
-        onLongPressStart: (_) => _playback.pause(),
-        onLongPressEnd: (_) => _playback.resume(),
-        child: Stack(children: [
-          Positioned.fill(
-            child: ListenableBuilder(
-              listenable: _playback,
-              builder: (context, _) {
-                final index = _playback.index;
-                final still = media.disableAnimations;
-                return RepaintBoundary(
-                  key: ValueKey(still ? index : -1),
-                  child: Semantics(
-                    label: _scenes[index].semanticsLabel,
-                    child: CustomPaint(
-                      size: size,
-                      painter: RecapStagePainter(
-                        scenes: _scenes,
-                        playback: _playback,
-                        textScale: textScale,
-                        stillIndex: still ? index : null,
-                      ),
+      return CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+                widget.keys.press(RecapKey.right),
+            const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+                widget.keys.press(RecapKey.left),
+          },
+          child: Focus(
+              autofocus: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                // The card waits for the user; a stray tap does nothing there.
+                onTap: () {
+                  if (!_onCard) widget.keys.press(RecapKey.right);
+                },
+                onLongPressStart: (_) => _playback.pause(),
+                onLongPressEnd: (_) => _playback.resume(),
+                child: Stack(children: [
+                  Positioned.fill(
+                    child: ListenableBuilder(
+                      listenable: _playback,
+                      builder: (context, _) {
+                        final index = _playback.index;
+                        final still = media.disableAnimations;
+                        return RepaintBoundary(
+                          key: ValueKey(still ? index : -1),
+                          child: Semantics(
+                            label: _scenes[index].semanticsLabel,
+                            child: CustomPaint(
+                              size: size,
+                              painter: RecapStagePainter(
+                                scenes: _scenes,
+                                playback: _playback,
+                                textScale: textScale,
+                                stillIndex: still ? index : null,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-          Positioned.fill(
-            child: ListenableBuilder(
-              listenable: _playback,
-              builder: (context, _) {
-                final height = size.height / scale;
-                return Stack(children: [
-                  if (_onCard &&
-                      _playback.time >=
-                          _scenes[_playback.index].ending!.actionsAt) ...[
-                    _action(RecapEndingView.shareButton(height), scale,
-                        RecapStrings.share, _share),
-                    _action(RecapEndingView.watchLink(height), scale,
-                        RecapStrings.watchAgain, _watchAgain),
-                  ],
-                ]);
-              },
-            ),
-          ),
-        ]),
-      );
+                  Positioned.fill(
+                    child: ListenableBuilder(
+                      listenable: _playback,
+                      builder: (context, _) {
+                        final height = size.height / scale;
+                        return Stack(children: [
+                          if (_onCard &&
+                              _playback.time >=
+                                  _scenes[_playback.index]
+                                      .ending!
+                                      .actionsAt) ...[
+                            _action(RecapEndingView.shareButton(height), scale,
+                                RecapStrings.share, _share),
+                            _action(RecapEndingView.watchLink(height), scale,
+                                RecapStrings.watchAgain, _watchAgain),
+                          ],
+                        ]);
+                      },
+                    ),
+                  ),
+                ]),
+              )));
     });
   }
 }

@@ -155,11 +155,13 @@ class RecapJourney {
     final cues = <RecapCue>[];
     if (talk != null) {
       final beat = RecapBeat.talk(talk);
-      final at = landed + RecapTimings.quiet;
+      final at = max(landed, atLeast) + RecapTimings.quiet;
       until = at + beat.enter + RecapTimings.hold(beat.words);
       cues.add(RecapCue(beat, at, until));
     }
-    final duration = max(max(until, atLeast), _time - start);
+    // The words stay while the celebration plays.
+    until = max(until, atLeast);
+    final duration = max(until, _time - start);
     final left = start + duration + RecapTimings.textLeave - _time;
     _go(left, then == RecapGait.walk ? _walk * left : 0, then);
     steps.add(RecapStep(

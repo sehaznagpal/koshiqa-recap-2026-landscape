@@ -152,4 +152,6 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String emptyTitle = 'No steps to recap yet.';
   static const String errorGeneric = 'Something went wrong. Please try again.';
   static const String retry = 'Retry';
+
+  static const String tapToContinue = 'Tap to continue';
 }

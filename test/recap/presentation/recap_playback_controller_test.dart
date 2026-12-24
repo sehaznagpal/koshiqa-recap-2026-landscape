@@ -9,14 +9,23 @@ void main() {
       RecapTimeline(intro: 2),
     ]);
 
-  test('next leaves from here and previous restarts the one before', () {
-    final c = controller()..tick(0.5);
+  test('rests at a beat until tapped, and goes back to it finished', () {
+    final c = RecapPlaybackController()
+      ..attach(const [
+        RecapTimeline(
+            intro: 4,
+            hold: 0,
+            stops: [RecapStop(1, 2), RecapStop(3, 4)]),
+      ]);
     c.next();
-    expect([c.index, c.time, c.leaveAt], [0, 0.5, 0.5]);
-    c.tick(1);
-    expect(c.index, 1);
+    c.tick(5);
+    expect([c.time, c.ready], [1, true]);
+    c.next();
+    expect([c.time, c.ready], [2, false]);
+    c.tick(5);
+    expect([c.time, c.ready], [3, true]);
     c.previous();
-    expect([c.index, c.time, c.leaveAt], [0, 0, 5]);
+    expect([c.time, c.ready], [1, true]);
   });
 
   test('auto-advances and pauses', () {
