@@ -7,6 +7,7 @@ import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_four_texts.dart';
 
 /// The streak trophy: noticed, walked to, picked up, looked at, lifted, and at
 /// [drop] put away in his shell. Times are seconds into its screen.
@@ -77,7 +78,7 @@ class RecapTrophy {
   }
 
   /// The trophy until its card takes over, then the card.
-  void paint(Canvas canvas, RecapStage stage, RecapItemCard view, double height,
+  void paint(Canvas canvas, RecapStage stage, RecapTrophyPlate view, double height,
       double t) {
     final feet = RecapStage.feet(height);
     final head = RecapStage.headTop(height);
@@ -96,7 +97,7 @@ class RecapTrophy {
       _image(canvas, stage, centre, size);
       return;
     }
-    view.paint(canvas, height,
+    view.paint(canvas, stage, height,
         s: t - opens,
         fallen: t - drop,
         from: overhead,

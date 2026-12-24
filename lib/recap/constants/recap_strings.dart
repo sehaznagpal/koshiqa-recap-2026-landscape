@@ -25,8 +25,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
 
   static const String streakLead = 'You kept your streak alive for';
   static const String streakAfter = 'days in a row.';
-  static String streakBoard(int rank) =>
-      "That's #$rank on the streak board.";
+  static String streakBoard(int rank) => '#$rank on the streak board';
   static const String intoShell =
       "Into the shell it goes. Now, let's jump into different states.";
 
@@ -134,6 +133,14 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
 
 
   // Your pattern.
+  static const String afternoonsAsk = 'Afternoons?';
+  static const String afternoonsAnswer = "We don't talk about afternoons.";
+  static const String boltLabel = 'The Lightning Bolt';
+  static const String boltOn = 'On';
+  static const String boltDays = 'days,';
+  static String boltFit(String steps) =>
+      'you fit $steps+ steps into one hour.';
+  static const String boltBlink = "Blink and we'd have missed you.";
   static const String movedMost = 'You moved most around';
   static String hour(int h) =>
       '${h % 12 == 0 ? 12 : h % 12} ${h < 12 ? 'AM' : 'PM'}';

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
+import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
@@ -16,6 +17,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_block_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_ending_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_four_texts.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_village_view.dart';
@@ -81,8 +83,8 @@ class RecapScriptScene extends RecapScene {
   RecapPatternView? _pattern;
   RecapSideView? _side;
   List<RecapStatView> _stats = const [];
-  late final RecapItemCard? _card =
-      spec.trophy == null ? null : RecapItemCard(spec.trophy!.card, stage);
+  RecapTrophyPlate? _plate;
+  RecapStepsText? _steps;
   double _textScale = 0;
   double _previous = 0;
 
@@ -133,6 +135,12 @@ class RecapScriptScene extends RecapScene {
 
   @override
   String get semanticsLabel => [
+        if (spec.steps case final count?) ...[
+          RecapStrings.stepsLead,
+          RecapStrings.stepsThen,
+          count,
+          RecapStrings.stepsMore,
+        ],
         if (_journey case final journey?) journey.label,
         if (_pattern case final pattern?) pattern.label,
         if (_side case final side?) side.label,
@@ -264,6 +272,14 @@ class RecapScriptScene extends RecapScene {
           RecapDialog(cue, stage, textScale,
               chapter: spec.chapter, waits: _waits(cue)),
     ];
+    if (spec.trophy?.card case final card?) {
+      _plate = RecapTrophyPlate(
+          lead: card.lead,
+          days: card.hero,
+          after: card.tail,
+          board: card.after);
+    }
+    if (spec.steps case final count?) _steps = RecapStepsText(count);
     if (spec.side case final step?) {
       _side = RecapSideView(step, data, stage, textScale);
     }
@@ -391,6 +407,7 @@ class RecapScriptScene extends RecapScene {
     for (final dialog in _dialogs) {
       dialog.paint(canvas, t, height, leaveAt);
     }
+    _steps?.paint(canvas, t, height, leaveAt, stage.world.theme.sky[1]);
   }
 
   /// The trophy screen, and after its last tap the road into the next walk:
@@ -484,7 +501,7 @@ class RecapScriptScene extends RecapScene {
               : (frame.resting ? _breath : 0));
       canvas.restore();
     }
-    trophy.paint(canvas, stage, _card!, height, t);
+    trophy.paint(canvas, stage, _plate!, height, t);
     for (final dialog in _dialogs) {
       dialog.paint(canvas, t, height, frame.leaveAt);
     }
@@ -659,7 +676,10 @@ class RecapScriptScene extends RecapScene {
     _pattern = null;
     _side?.dispose();
     _side = null;
-    _card?.dispose();
+    _plate?.dispose();
+    _plate = null;
+    _steps?.dispose();
+    _steps = null;
     _village?.dispose();
     _hill?.dispose();
     _village = null;

@@ -4,6 +4,7 @@ import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_four_texts.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_village_view.dart';
@@ -221,7 +222,11 @@ class RecapScreenSpec {
     this.lying,
     this.handoff,
     this.pattern,
+    this.steps,
   });
+
+  /// The step count, on the screen that tells it.
+  final String? steps;
 
   /// Which of Your pattern's screens this is.
   final RecapBeatOfDay? pattern;
@@ -365,16 +370,13 @@ List<RecapScreenSpec> _totals(
       RecapTimings.wordEnter +
       RecapTimings.settled;
 
-  final one = _wordsIn(RecapStrings.stepsLead) + RecapTimings.stepsHold;
-  final then = one + RecapTimings.liftAway;
-
   // The trophy screen.
   final card = RecapCard.trophy(
       lead: RecapStrings.streakLead,
       hero: number.format(data.streakDays),
       tail: RecapStrings.streakAfter,
       after: RecapStrings.streakBoard(data.streakRank));
-  final drop = RecapTrophy.opens + card.settles + RecapTimings.settled;
+  const drop = RecapTrophy.opens + RecapTrophyPlate.settles;
   final talkAt = drop + RecapCard.fall + 0.1;
   final talkRest = talkAt +
       recapTalkLength(RecapStrings.intoShell) +
@@ -408,20 +410,23 @@ List<RecapScreenSpec> _totals(
       pressAt: titleRest,
       stops: [RecapStop(titleRest, titleRest, own: true)],
     ),
-    // 2. Steps
-    _stat([
-      (const RecapStat(RecapStrings.stepsLead, lifts: true), 0, one),
-      (
-        RecapStat(RecapStrings.stepsThen,
-            number: number.format(data.totalSteps),
-            closing: RecapStrings.stepsMore,
-            numberAt: 0.4,
-            closingAt: 1.6,
-            count: true),
-        then,
-        null,
-      ),
-    ], RecapStrings.stepsMore, then + 1.6, seasons: winter),
+    // 2. Steps: a single step, then the walk while the number rolls
+    RecapScreenSpec(
+      chapter: 0,
+      duration: RecapStepsText.rest,
+      seasons: winter,
+      speeds: const [
+        (0, 0),
+        (0.6, RecapTimings.walkSpeed),
+        (1, 0),
+        (RecapStepsText.rollAt, RecapTimings.walkSpeed),
+        (RecapStepsText.rollAt + 1.4, 0),
+      ],
+      stops: const [
+        RecapStop(RecapStepsText.rest, RecapStepsText.rest),
+      ],
+      steps: number.format(data.totalSteps),
+    ),
     // 3. Active days
     _stat([
       (

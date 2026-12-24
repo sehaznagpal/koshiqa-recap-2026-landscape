@@ -74,6 +74,11 @@ class RecapType {
   double get displaySize => _display.size * unit;
   double get displayWeight => _display.weight;
 
+  /// Each face at a size of the caller's own.
+  TextStyle subAt(double size) => _style(_sub, size, _sub.weight);
+  TextStyle bodyAt(double size) => _style(_body, size, _body.weight);
+  TextStyle displayAt(double size) => _style(_display, size, _display.weight);
+
   /// The Display face at [size] (in 358 wide units) and [weight].
   TextStyle display({double? size, double? weight}) => _style(
       _display, (size ?? _display.size) * unit, weight ?? _display.weight);
@@ -144,4 +149,15 @@ class RecapType {
         _Face('RType_Funnel', 56, -6, 104, weight: 300),
         _Face('RType_DMMono', 14, -2, 150)),
   ];
+}
+
+/// Sizes, spacing and motion of the screens set by their glyphs.
+abstract final class RecapLayout {
+  static const double screen = RecapDimens.designWidth;
+  static const double side = 24;
+  static const double wide = screen - side * 2;
+  static const double number = 70, longNumber = 56;
+  static const double statement = 32, support = 18, label = 13;
+  static const double gap = 12, punch = 32;
+  static const double rise = 0.5, leave = 0.3, stagger = 0.12;
 }

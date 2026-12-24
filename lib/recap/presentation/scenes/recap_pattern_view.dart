@@ -14,6 +14,7 @@ import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_four_texts.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_stat_view.dart';
@@ -22,7 +23,7 @@ import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 /// Your pattern: one screen to a tap, each resting at [rest] and going on for
 /// [tail] after it.
 enum RecapBeatOfDay {
-  evening(6, 0.2),
+  evening(7.7, 0.2),
   bolt(8.6, 0.8),
   // The shoe's card, then the bandage.
   shoe(RecapPatternView.bandageAt + 6, 1.2);
@@ -65,43 +66,35 @@ class _Find {
 class RecapPatternView {
   RecapPatternView(this.beat, this.data, this.stage, double textScale) {
     final number = NumberFormat.decimalPattern('en_IN');
-    final stat = switch (beat) {
-      RecapBeatOfDay.evening => RecapStat(RecapStrings.movedMost,
-          number: RecapStrings.hour(data.peakHour),
-          closing: RecapStrings.afternoons,
-          leadAt: 3.2,
-          numberAt: 3.6,
-          closingAt: 4.6),
-      RecapBeatOfDay.bolt => RecapStat(
-          RecapStrings.inAnHour(number.format(data.bigHourSteps)),
-          number: '${data.bigHourDays}',
-          closing: RecapStrings.blink,
-          leadAt: _strike + 0.15,
-          numberAt: _strike + 0.3,
-          closingAt: _strike + 1.1,
-          ink: RecapColors.opaque,
-          hero: const Color(0xFFFFD562)),
-      RecapBeatOfDay.shoe => RecapStat(
-          RecapStrings.streakBroke(data.brokenStreaks),
-          big: RecapStrings.patched(data.comebacks),
-          closing: RecapStrings.goodAsNew,
-          leadAt: _blurAt + 0.3,
-          numberAt: bandageAt + 2.4,
-          closingAt: bandageAt + 4.4),
-    };
-    _text = RecapStatView(
-        RecapCue(RecapBeat.stat(stat), 0, beat.rest), stage, textScale,
-        chapter: 2);
-    label = [
-      stat.label,
-      if (beat == RecapBeatOfDay.shoe) _card!.card.label,
-    ].join(' ');
+    switch (beat) {
+      case RecapBeatOfDay.evening:
+        _evening = RecapEveningText(RecapStrings.hour(data.peakHour));
+        label = _evening!.label;
+      case RecapBeatOfDay.bolt:
+        _bolt = RecapBoltText('${data.bigHourDays}',
+            number.format(data.bigHourSteps), _shoot + 0.4);
+        label = _bolt!.label;
+      case RecapBeatOfDay.shoe:
+        final stat = RecapStat(
+            RecapStrings.streakBroke(data.brokenStreaks),
+            big: RecapStrings.patched(data.comebacks),
+            closing: RecapStrings.goodAsNew,
+            leadAt: _blurAt + 0.3,
+            numberAt: bandageAt + 2.4,
+            closingAt: bandageAt + 4.4);
+        _text = RecapStatView(
+            RecapCue(RecapBeat.stat(stat), 0, beat.rest), stage, textScale,
+            chapter: 2);
+        label = '${stat.label} ${_card!.card.label}';
+    }
   }
 
   final RecapBeatOfDay beat;
   final RecapDataEntity data;
   final RecapStage stage;
-  late final RecapStatView _text;
+  RecapStatView? _text;
+  RecapEveningText? _evening;
+  RecapBoltText? _bolt;
   late final String label;
 
   late final RecapItemCard? _card = beat != RecapBeatOfDay.shoe
@@ -195,7 +188,10 @@ class RecapPatternView {
     final soft = beat == RecapBeatOfDay.shoe
         ? Curves.easeInOut.transform(recapSpan(t, _blurAt, _blurAt + 0.6)) *
             (1 - gone)
-        : 0.0;
+        : beat == RecapBeatOfDay.bolt
+            ? recapSpan(t, _shoot, _shoot + 0.8) *
+                (1 - (away <= 0 ? 0 : recapSpan(away, 0, 0.7)))
+            : 0.0;
     canvas.save();
     canvas.clipRect(whole);
     if (soft > 0.01) {
@@ -209,7 +205,14 @@ class RecapPatternView {
     final sunk = beat == RecapBeatOfDay.evening
         ? Curves.easeInOut.transform(recapSpan(t, 0.3, 3.3))
         : 1.0;
-    stage.paint(canvas, height, sunk: sunk, behind: behind);
+    final evening = _evening;
+    if (evening == null) {
+      stage.paint(canvas, height, sunk: sunk, behind: behind);
+    } else {
+      stage.paint(canvas, height, sunk: sunk, ground: false);
+      evening.paintSky(canvas, t, height, leaveAt);
+      stage.land(canvas, height, behind: behind);
+    }
     stage.weather(canvas, height);
     if (soft > 0.01) canvas.restore();
     canvas.restore();
@@ -226,8 +229,9 @@ class RecapPatternView {
     _torty(canvas, t, height, leaveAt, breath);
     _items(canvas, t, height, leaveAt);
     if (beat == RecapBeatOfDay.shoe) _heartbeat(canvas, t, height, 1 - gone);
-    _text.paint(canvas, t, height, leaveAt);
-    if (beat == RecapBeatOfDay.bolt) _lightning(canvas, t, height, leaveAt);
+    _text?.paint(canvas, t, height, leaveAt);
+    _evening?.paint(canvas, t, height, leaveAt);
+    _bolt?.paint(canvas, t, height, leaveAt);
     _card?.paint(canvas, height,
         s: t - _opens,
         fallen: t - _closes,
@@ -238,30 +242,20 @@ class RecapPatternView {
   Offset _shell(double height) => Offset(RecapDimens.tortyX - 12,
       RecapStage.headTop(height) + RecapDimens.shellDepth);
 
-  /// The whole sky turns deep indigo, the land less so.
+  /// The softened scene floods with warm gold.
   void _night(Canvas canvas, double height, double night) {
     final feet = RecapStage.feet(height);
     canvas.drawRect(
         Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
         Paint()
           ..shader = ui.Gradient.linear(Offset.zero, Offset(0, height), [
-            const Color(0xFF17123F).withValues(alpha: 0.97 * night),
-            const Color(0xFF2A1F63).withValues(alpha: 0.94 * night),
-            const Color(0xFF17123F).withValues(alpha: 0.55 * night),
+            const Color(0xFFF7BE45).withValues(alpha: 0.97 * night),
+            const Color(0xFFFFD66B).withValues(alpha: 0.95 * night),
+            const Color(0xFFFFC24A).withValues(alpha: 0.45 * night),
           ], [
             0,
-            (feet - 170) / height,
+            (feet - 130) / height,
             (feet + 10) / height,
-          ]));
-    // Lit softly by the bolt above.
-    final centre = Offset(RecapDimens.tortyX, feet - 60);
-    canvas.drawCircle(
-        centre,
-        96,
-        Paint()
-          ..shader = ui.Gradient.radial(centre, 96, [
-            const Color(0xFFFFE9A0).withValues(alpha: 0.32 * night),
-            const Color(0x00FFE9A0),
           ]));
   }
 
@@ -400,7 +394,7 @@ class RecapPatternView {
 
     if (beat == RecapBeatOfDay.bolt) {
       if (t < _Find.grab) return;
-      const high = Offset(RecapDimens.designWidth / 2, 46);
+      final high = _bolt!.bolt(height);
       final held = Offset.lerp(floor, hands, ease(_Find.grab, _Find.held))!;
       if (t < _shoot) {
         _image(canvas, RecapItem.bolt, held, size);
@@ -410,23 +404,14 @@ class RecapPatternView {
       if (away >= _drop) return;
       final up = Curves.easeOutCubic.transform(recapSpan(t, _shoot, _shoot + 0.5));
       var at = Offset.lerp(held, high, up)!;
-      var side = size;
-      var turn = 0.0;
+      var side = size + (130 - size) * up;
+      var turn = 0.2 * up;
       if (away > 0) {
         final p = Curves.easeInCubic.transform(recapSpan(away, 0, _drop));
         at = Offset.lerp(high, _shell(height), p)!;
-        side = size + (20 - size) * p;
-        turn = p * pi * 2;
+        side = 130 + (20 - 130) * p;
+        turn = 0.2 + p * pi * 2;
       }
-      final glow = up * (away > 0 ? 1 - recapSpan(away, 0, _drop) : 1);
-      canvas.drawCircle(
-          at,
-          52,
-          Paint()
-            ..shader = ui.Gradient.radial(at, 52, [
-              const Color(0xFFFFE27A).withValues(alpha: 0.7 * glow),
-              const Color(0x00FFE27A),
-            ]));
       _image(canvas, RecapItem.bolt, at, side, turn);
       return;
     }
@@ -476,29 +461,6 @@ class RecapPatternView {
         }
       }
     }
-  }
-
-  /// One strike from the bolt to the words, and one soft flash.
-  void _lightning(Canvas canvas, double t, double height, double leaveAt) {
-    final p = recapSpan(t, _strike, _strike + 0.45);
-    if (p <= 0 || p >= 1 || t > leaveAt) return;
-    canvas.drawRect(
-        Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
-        Paint()
-          ..color =
-              RecapColors.opaque.withValues(alpha: 0.3 * sin(pi * p)));
-    const x = RecapDimens.designWidth / 2;
-    final strike = Path()
-      ..moveTo(x + 4, 62)
-      ..lineTo(x - 14, 98)
-      ..lineTo(x + 8, 104)
-      ..lineTo(x - 8, 150);
-    canvas.drawPath(
-        strike,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 5
-          ..color = const Color(0xFFFFE27A).withValues(alpha: 1 - p));
   }
 
   /// A line across the screen that breaks, is patched and beats again.
@@ -562,7 +524,9 @@ class RecapPatternView {
   }
 
   void dispose() {
-    _text.dispose();
+    _text?.dispose();
+    _evening?.dispose();
+    _bolt?.dispose();
     _card?.dispose();
   }
 }
