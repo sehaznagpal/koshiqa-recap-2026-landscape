@@ -216,16 +216,17 @@ class RecapItemCard {
       card.kind == RecapCardKind.clock;
 
   static double settleOf(RecapCardKind kind) => switch (kind) {
-        RecapCardKind.whistle => 4,
-        RecapCardKind.gloves => 3.6,
-        RecapCardKind.bullseye => 4,
-        RecapCardKind.clock => 3.6,
+        RecapCardKind.whistle ||
+        RecapCardKind.gloves ||
+        RecapCardKind.bullseye ||
+        RecapCardKind.clock ||
+        RecapCardKind.backpack =>
+          2.2,
         _ => 4.2,
       };
 
   final RecapCard card;
   final RecapStage stage;
-  final Map<String, TextPainter> _text = {};
   final Map<String, List<RecapInkLine>> _cache = {};
 
   _Look get _look =>
@@ -281,15 +282,6 @@ class RecapItemCard {
     return RecapInkLine.wrap(value, style.copyWith(fontSize: 14),
         maxWidth: _inner);
   }
-
-  TextPainter _painter(String value) => _text[value] ??= TextPainter(
-      text: TextSpan(
-          text: value,
-          style: _type
-              .bodyAt(RecapLayout.label)
-              .copyWith(color: RecapColors.opaque)),
-      textDirection: TextDirection.ltr)
-    ..layout();
 
   /// Fades and rises what [draw] puts in [area], [t] seconds into arriving.
   void _arrive(Canvas canvas, Rect area, double t, VoidCallback draw) {
@@ -464,147 +456,330 @@ class RecapItemCard {
     return _tail(canvas, card.tail, y, s - at);
   }
 
-  /// Four rings of sound, the number up with each.
-  double _whistle(Canvas? canvas, double s) {
-    var rung = 0;
-    for (var i = 0; i < 4; i++) {
-      final p = recapSpan(s, 0.8 + i * 0.6, 2 + i * 0.6);
-      if (p > 0) rung++;
-      if (canvas == null || p <= 0 || p >= 1) continue;
-      canvas.drawCircle(
-          const Offset(_mid, 110),
-          30 + 220 * p,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 5
-            ..color = (ink ?? RecapColors.opaque)
-                .withValues(alpha: 0.6 * (1 - p)));
+  /// [text] on one line, shrunk if it must be.
+  RecapInkLine _one(String text, TextStyle style) =>
+      (_cache['one|$text|${style.fontSize}|${style.fontFamily}'] ??= [
+        RecapInkLine(text, style, maxWidth: _inner)
+      ])
+          .first;
+
+  RecapInkLine _small(String text) =>
+      _one(text, _type.subAt(RecapLayout.support));
+  RecapInkLine _big(String text) =>
+      _one(text, _type.displayAt(RecapLayout.statement));
+
+  /// Centred, its x-height or cap height at [top]. Returns its baseline.
+  double _centred(Canvas? canvas, RecapInkLine line, double top, Color colour,
+      [double opacity = 1]) {
+    final base = top + line.optical;
+    if (canvas != null) {
+      line.paint(canvas, _mid - line.width / 2, base, colour, opacity);
     }
-    final end = _counted(canvas, s, (card.total * rung / 4).ceil(), 3.4);
-    return end + _pad;
+    return base;
   }
 
-  /// The gloves punch in and bump, then a bar fills to the matches won.
+  /// Where the whistle is, in the card's own space.
+  Offset _from = Offset.zero;
+
+  /// Three rings out from the whistle, the letters lifting as each passes.
+  double _whistle(Canvas? canvas, double s) {
+    final lead = _small(card.lead);
+    final number = _one('${card.total}', _type.displayAt(RecapLayout.number));
+    final unit = _big(RecapStrings.times);
+    final after = _small(card.tail);
+    final first = lead.optical + 18 + number.optical;
+    final height = first + 20 + after.optical;
+    if (canvas == null) return height;
+    final radii = [
+      for (var i = 0; i < 3; i++)
+        if (recapSpan(s, 0.1 + i * 0.35, 1.4 + i * 0.35) case final p
+            when p > 0 && p < 1)
+          (30 + 520 * p, 1 - p)
+    ];
+    for (final (radius, strength) in radii) {
+      canvas.drawCircle(
+          _from,
+          radius,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4
+            ..color = _look.$2.withValues(alpha: 0.45 * strength));
+    }
+    void ripple(RecapInkLine line, double x, double base, Color colour) {
+      final whole = TextPainter(
+          text: TextSpan(text: line.text, style: line.style),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      for (var i = 0; i < line.text.length; i++) {
+        final letter = TextPainter(
+            text: TextSpan(
+                text: line.text[i], style: line.style.copyWith(color: colour)),
+            textDirection: TextDirection.ltr)
+          ..layout();
+        final at = x +
+            whole.getOffsetForCaret(TextPosition(offset: i), Rect.zero).dx;
+        final far = (Offset(at, base) - _from).distance;
+        var lift = 0.0;
+        for (final (radius, _) in radii) {
+          lift = max(lift, 3 * exp(-pow((radius - far) / 24, 2)));
+        }
+        letter.paint(
+            canvas,
+            Offset(
+                at,
+                base -
+                    lift -
+                    letter.computeDistanceToActualBaseline(
+                        TextBaseline.alphabetic)));
+        letter.dispose();
+      }
+      whole.dispose();
+    }
+
+    var base = lead.optical;
+    ripple(lead, _mid - lead.width / 2, base, _look.$2);
+    base += 18 + number.optical;
+    final left = _mid - (number.width + 9 + unit.width) / 2;
+    ripple(number, left, base, _look.$2);
+    ripple(unit, left + number.width + 9, base, _look.$2);
+    ripple(after, _mid - after.width / 2, base + 20 + after.optical, _look.$3);
+    return height;
+  }
+
+  /// The one pair on the top edge bumps together twice, and the number and bar
+  /// fill as one.
   double _gloves(Canvas? canvas, double s) {
-    final fill = Curves.easeInOut.transform(recapSpan(s, 1.2, 2.8));
-    final end = _counted(canvas, s, (card.total * fill).round(), 2.4);
-    final top = end + _below;
+    final fill = Curves.easeOutCubic.transform(recapSpan(s, 0.45, 1.15));
+    final lead = _small(card.lead);
+    final number = _one('${card.total}', _type.displayAt(RecapLayout.number));
+    final stop = card.tail.indexOf('. ');
+    final matches = _small(card.tail.substring(0, stop + 1));
+    final next = _small(card.tail.substring(stop + 2));
+    var y = _art / 2 + 12;
+    y = _centred(canvas, lead, y, _look.$2) + 18;
+    final base = y + number.optical;
+    if (canvas != null) {
+      final painter = TextPainter(
+          text: TextSpan(
+              text: '${(card.total * fill).round()}',
+              style: number.style.copyWith(color: _look.$3)),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      painter.paint(
+          canvas,
+          Offset(
+              _mid - painter.width / 2,
+              base -
+                  painter.computeDistanceToActualBaseline(
+                      TextBaseline.alphabetic)));
+      painter.dispose();
+    }
+    y = _centred(canvas, matches, base + 20, _look.$2) + 32;
+    y = _centred(canvas, next, y, _look.$2);
+    final top = y + _below;
     final height = top + 16 + _pad;
     if (canvas == null) return height;
-    final track = Rect.fromLTWH(_pad, top, _inner, 16);
-    canvas.drawRect(
-        track, Paint()..color = const Color(0x55000000));
+    canvas.drawRect(Rect.fromLTWH(_pad, top, _inner, 16),
+        Paint()..color = const Color(0x55000000));
     final share = card.count == 0 ? 0.0 : card.total / card.count;
     canvas.drawRect(Rect.fromLTWH(_pad, top, _inner * share * fill, 16),
         Paint()..color = const Color(0xFFFFD562));
-    final punch = Curves.easeInCubic.transform(recapSpan(s, 0.2, 0.7));
-    if (s < 0.9) {
-      for (final way in const [-1.0, 1.0]) {
-        canvas.save();
-        canvas.translate(_mid + way * (30 + 170 * (1 - punch)), 0);
-        canvas.scale(-way, 1);
-        _item(canvas, Offset.zero, 72);
-        canvas.restore();
+    // Two bumps, a spark at each.
+    final gap = 14 * sin(2 * pi * recapSpan(s, 0.3, 1.1)).abs();
+    for (final way in const [-1.0, 1.0]) {
+      final centre = Offset(_mid + way * (_art / 4 + gap / 2), 0);
+      canvas.save();
+      canvas.clipRect(Rect.fromCenter(
+          center: centre, width: _art / 2, height: _art));
+      _item(canvas, centre - Offset(way * _art / 4, 0), _art);
+      canvas.restore();
+    }
+    for (final hit in const [0.7, 1.1]) {
+      if (s < hit || s > hit + 0.12) continue;
+      final paint = Paint()..color = const Color(0xFFFFF4C2);
+      for (final (dx, dy) in const [(0.0, -30.0), (0.0, 30.0), (0.0, -42.0)]) {
+        canvas.drawRect(
+            Rect.fromCenter(
+                center: Offset(_mid + dx, dy), width: 5, height: 9),
+            paint);
       }
-    } else {
-      _item(canvas, const Offset(_mid, 0), _art);
+      canvas.drawRect(
+          Rect.fromCenter(
+              center: const Offset(_mid, -34), width: 17, height: 5),
+          paint);
     }
     return height;
   }
 
-  /// A target below the words, a dart and a step of the number at a time.
+  /// The target is the hero, the count in its red centre, four darts round it.
   double _bullseye(Canvas? canvas, double s) {
-    var landed = 0;
-    for (var i = 0; i < 4; i++) {
-      if (s >= 0.8 + i * 0.6) landed++;
-    }
-    final end = _counted(canvas, s, (card.total * landed / 4).ceil(), 3.2);
-    const radius = 66.0;
-    final centre = Offset(_mid, end + _below + radius);
-    final height = centre.dy + radius + _pad;
+    const radius = 80.0, red = Color(0xFFE5484D), cream = Color(0xFFFFF4DF);
+    final lead = _small(card.lead);
+    final number = _one('${card.total}', _type.displayAt(RecapLayout.number));
+    final after = _big(card.tail);
+    final top = lead.optical + 18;
+    final centre = Offset(_mid, top + radius);
+    final height = centre.dy + radius + 20 + after.optical;
     if (canvas == null) return height;
-    final seen = recapSpan(s, 0.2, 0.6);
-    for (var i = 0; i < 4; i++) {
-      canvas.drawCircle(
-          centre,
-          radius * (1 - i * 0.27),
-          Paint()
-            ..color = (i.isEven
-                    ? const Color(0xFFE5484D)
-                    : const Color(0xFFFFF4DF))
-                .withValues(alpha: seen));
+    _centred(canvas, lead, 0, _look.$2);
+    _centred(canvas, after, centre.dy + radius + 20, _look.$2);
+    // One small shake as they land.
+    final since = s - 0.4;
+    final shake = since > 0 && since < 0.3
+        ? sin(since * 50) * 4 * (1 - since / 0.3)
+        : 0.0;
+    final at = centre + Offset(shake, 0);
+    for (final (r, colour) in const [
+      (radius, red),
+      (68.0, cream),
+      (56.0, red),
+      (48.0, cream),
+      (44.0, red),
+    ]) {
+      canvas.drawCircle(at, r, Paint()..color = colour);
     }
-    const hits = [
-      Offset(-26, 14),
-      Offset(20, -22),
-      Offset(14, 16),
-      Offset(0, 0)
-    ];
+    number.paint(canvas, _mid - number.width / 2 + shake,
+        at.dy + number.optical / 2, cream);
+    final fly = Curves.easeIn.transform(recapSpan(s, 0.2, 0.4));
+    if (fly <= 0) return height;
     for (var i = 0; i < 4; i++) {
-      final p = recapSpan(s, 0.55 + i * 0.6, 0.8 + i * 0.6);
-      if (p <= 0) continue;
-      final tip = centre + hits[i] + const Offset(60, 70) * (1 - p);
+      final out = Offset.fromDirection(pi / 4 + i * pi / 2);
+      final tip = at + out * (62 + 90 * (1 - fly));
       canvas.drawLine(
           tip,
-          tip + const Offset(14, 17),
+          tip + out * 22,
           Paint()
             ..strokeWidth = 4
             ..color = const Color(0xFF2B1A05));
-      canvas.drawCircle(tip + const Offset(14, 17), 5,
-          Paint()..color = const Color(0xFF1668E3));
+      canvas.drawCircle(
+          tip + out * 22, 5, Paint()..color = const Color(0xFF1668E3));
       canvas.drawCircle(tip, 3, Paint()..color = const Color(0xFF2B1A05));
     }
     return height;
   }
 
+  /// A flip clock that turns once from nought to the count.
   double _clock(Canvas? canvas, double s) {
-    final count = Curves.easeInOut.transform(recapSpan(s, 0.6, 3));
-    return _counted(canvas, s, (card.total * count).round(), 2.8) + _pad;
+    const wide = 62.0, tall = 92.0, space = 8.0;
+    const navy = Color(0xFF14235C), cream = Color(0xFFFFF4DF);
+    final lead = _small(card.lead);
+    final after = _big(card.tail);
+    final name = _one(card.hero, _type.subAt(16));
+    final top = lead.optical + 18;
+    final height = top + tall + 20 + after.optical + 20 + name.optical;
+    if (canvas == null) return height;
+    _centred(canvas, lead, 0, _look.$2);
+    _centred(canvas, after, top + tall + 20, _look.$2);
+    _centred(canvas, name, top + tall + 40 + after.optical,
+        const Color(0xFF9A3412), recapSpan(s, 1.5, 2));
+    final digits = '${card.total}'.padLeft(2, '0');
+    final flip = Curves.easeInOut.transform(recapSpan(s, 0.3, 0.8));
+    var x = _mid - (digits.length * (wide + space) - space) / 2;
+    final style = _type.displayAt(RecapLayout.number).copyWith(color: navy);
+    for (var i = 0; i < digits.length; i++) {
+      final tile = Rect.fromLTWH(x, top, wide, tall);
+      final middle = tile.center.dy;
+      // One half of the tile showing [digit], folded to [open] of itself.
+      void half(String digit, bool upper, double open) {
+        if (open <= 0) return;
+        canvas.save();
+        canvas.translate(0, middle);
+        canvas.scale(1, open);
+        canvas.translate(0, -middle);
+        canvas.clipRect(upper
+            ? Rect.fromLTRB(x, top, x + wide, middle)
+            : Rect.fromLTRB(x, middle, x + wide, top + tall));
+        // Stepped pixel corners.
+        final paint = Paint()
+          ..color = cream
+          ..isAntiAlias = false;
+        canvas.drawRect(
+            Rect.fromLTRB(x + 8, top, x + wide - 8, top + tall), paint);
+        canvas.drawRect(
+            Rect.fromLTRB(x + 4, top + 4, x + wide - 4, top + tall - 4), paint);
+        canvas.drawRect(
+            Rect.fromLTRB(x, top + 8, x + wide, top + tall - 8), paint);
+        final painter = TextPainter(
+            text: TextSpan(text: digit, style: style),
+            textDirection: TextDirection.ltr)
+          ..layout();
+        painter.paint(canvas,
+            tile.center - Offset(painter.width / 2, painter.height / 2));
+        painter.dispose();
+        canvas.restore();
+      }
+
+      half(digits[i], true, 1);
+      half(flip < 1 ? '0' : digits[i], false, 1);
+      if (flip < 0.5) half('0', true, 1 - flip * 2);
+      if (flip >= 0.5 && flip < 1) half(digits[i], false, flip * 2 - 1);
+      canvas.drawRect(Rect.fromLTWH(x, middle - 1, wide, 2),
+          Paint()..color = const Color(0x5514235C));
+      x += wide + space;
+    }
+    return height;
   }
 
-  /// The pack opens and what he tried settles in rows.
+  /// Three lines, then the box grows once and the pills tumble out of the pack.
   double _backpack(Canvas? canvas, double s) {
-    var y = _lead(canvas, s);
-    y = _say(canvas, card.hero, y, s - 0.8, role: _Role.hero);
-    y = _say(canvas, card.tail, y + RecapLayout.punch, s - 1.6,
-        role: _Role.punch);
-    const tall = 24.0, space = 6.0;
-    final labels = [
-      for (final place in card.places) _painter(place),
+    const tall = 28.0, space = 6.0, navy = Color(0xFF14235C);
+    const fills = [
+      (Color(0xFFFFF4DF), Color(0xFFD9C79C)),
+      (Color(0xFFFFE58A), Color(0xFFD6B23C)),
+      (Color(0xFFFFD6E0), Color(0xFFDB93A6)),
+      (Color(0xFFE3D6FB), Color(0xFFA993D6)),
     ];
-    final rows = <List<int>>[[]];
-    var across = 0.0;
-    for (var i = 0; i < labels.length; i++) {
-      final wide = labels[i].width + 16;
-      if (rows.last.isNotEmpty && across + space + wide > _inner) {
-        rows.add([]);
-        across = 0;
-      }
-      across += (rows.last.isEmpty ? 0 : space) + wide;
-      rows.last.add(i);
-    }
+    final lead = _small(card.lead);
+    final hero = _big(card.hero);
+    final after = _small(card.tail);
+    var y = _art / 2 + 12;
+    y = _centred(canvas, lead, y, _look.$2) + 18;
+    y = _centred(canvas, hero, y, _look.$3) + 32;
+    y = _centred(canvas, after, y, _look.$2);
     final top = y + _below;
-    final height = top + rows.length * (tall + space) - space + _pad;
+    final full = top + 2 * tall + space;
+    final height = y + (full - y) * _grown(s, 0.7) + _pad;
     if (canvas == null) return height;
-    for (var r = 0; r < rows.length; r++) {
-      final wide = rows[r].fold(-space, (w, i) => w + labels[i].width + 16 + space);
-      var x = _mid - wide / 2;
-      for (final i in rows[r]) {
-        final chip = labels[i].width + 16;
-        final p = Curves.easeOutBack
-            .transform(recapSpan(s, 2 + i * 0.25, 2.5 + i * 0.25));
+    final labels = [
+      for (final place in card.places) _one(place, _type.bodyAt(13))
+    ];
+    for (var r = 0; r < 2; r++) {
+      final row = r == 0
+          ? [for (var i = 0; i < 4 && i < labels.length; i++) i]
+          : [for (var i = 4; i < labels.length; i++) i];
+      final wide =
+          row.fold(-space, (w, i) => w + labels[i].width + 16 + space);
+      // Fourteen at the sides, so four fit a row.
+      final fit = min(1.0, (width - 28) / wide);
+      var x = _mid - wide * fit / 2;
+      for (final i in row) {
+        final chip = (labels[i].width + 16) * fit;
+        final p = Curves.easeOutCubic
+            .transform(recapSpan(s, 1 + i * 0.06, 1.35 + i * 0.06));
         if (p > 0) {
-          // Out of the pack and down to its place.
           final home = Offset(x + chip / 2, top + r * (tall + space) + tall / 2);
           final at = Offset.lerp(const Offset(_mid, 0), home, p)!;
-          canvas.drawRect(
-              Rect.fromCenter(center: at, width: chip, height: tall),
-              Paint()..color = const Color(0x40FFFFFF));
-          labels[i].paint(
-              canvas,
-              at - Offset(labels[i].width / 2, labels[i].height / 2));
+          final pill = RRect.fromRectAndRadius(
+              Rect.fromCenter(
+                  center: Offset.zero, width: chip, height: tall),
+              const Radius.circular(tall / 2));
+          final (fill, edge) = fills[i % fills.length];
+          canvas.save();
+          canvas.translate(at.dx, at.dy);
+          canvas.rotate((i.isEven ? 0.5 : -0.5) * (1 - p));
+          canvas.drawRRect(pill, Paint()..color = fill);
+          canvas.drawRRect(
+              pill,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 1.5
+                ..color = edge);
+          canvas.scale(fit);
+          labels[i].paint(canvas, -labels[i].width / 2,
+              labels[i].optical / 2, navy);
+          canvas.restore();
         }
-        x += chip + space;
+        x += chip + space * fit;
       }
     }
     _item(canvas, const Offset(_mid, 0), _art);
@@ -701,10 +876,14 @@ class RecapItemCard {
 
     if (_bare) {
       // No box to rise: the words are simply there.
-      final stay = 1 - recapSpan(fallen, 0, RecapCard.fall);
+      final stay = recapSpan(s, 0, 0.3) *
+          (1 - recapSpan(fallen, 0, RecapCard.fall));
+      // The target sits a little higher.
+      final down = card.kind == RecapCardKind.bullseye ? 48.0 : 72.0;
+      _from = from - Offset(centre - width / 2, down);
       canvas.saveLayer(Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
           Paint()..color = RecapColors.opaque.withValues(alpha: stay));
-      canvas.translate(centre - width / 2, 72);
+      canvas.translate(centre - width / 2, down);
       _content(canvas, s);
       canvas.restore();
       return;
@@ -953,10 +1132,6 @@ class RecapItemCard {
   }
 
   void dispose() {
-    for (final painter in _text.values) {
-      painter.dispose();
-    }
-    _text.clear();
     for (final lines in _cache.values) {
       for (final line in lines) {
         line.dispose();

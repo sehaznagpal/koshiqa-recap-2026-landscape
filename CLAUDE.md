@@ -19,6 +19,15 @@ Apply these to every chapter. They live in the shared widgets:
 6. Text stays in open sky: the lowest line ends at least 16 above the tallest
    building, tree or board behind it. Move the whole group up to fit.
 
+### Journeys and side stuff
+
+- Journeys between places are one continuous camera move. No expanding circles,
+  blurs or cuts.
+- An item is drawn once. If the art is already a pair, never duplicate it.
+- In side stuff the camera only moves vertically and Torty zigzags between
+  platforms. This is the exception to the 24% rule: everything tied to him
+  follows where he is, and he and his item are mirrored on the right.
+
 ### Text
 
 - Jokes and asides stay small, one line, never their own beat.
