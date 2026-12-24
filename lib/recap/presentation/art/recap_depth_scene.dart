@@ -39,8 +39,8 @@ class RecapDepthScene {
       ..color = RecapColors.opaque.withValues(alpha: alpha.clamp(0, 1))
       ..colorFilter =
           tint == null ? null : ColorFilter.mode(tint, BlendMode.srcIn);
-    final from = Rect.fromLTWH(
-        0, 0, image.width.toDouble(), image.height.toDouble());
+    final from =
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
     for (var i = ((view.left + travel) / width).floor();
         i * width - travel < view.right;
         i++) {
@@ -55,42 +55,71 @@ class RecapDepthScene {
     _paint.colorFilter = null;
   }
 
-  Color _shape(RecapTheme theme, double amount) => Color.lerp(
-      theme.sky[2],
-      theme.isNight ? RecapDepthTints.nightShade : theme.ink,
-      amount)!;
+  Color _shape(RecapTheme theme, double amount) => Color.lerp(theme.sky[2],
+      theme.isNight ? RecapDepthTints.nightShade : theme.ink, amount)!;
 
-  /// Sky's-hue layers: far, mid and haze. [own] is how much of the land's own
-  /// colouring shows over the tint of [theme]'s sky.
+  /// The shade of [theme]'s sky that background objects are drawn in.
+  Color propShade(RecapTheme theme) => _shape(theme, RecapDepthTints.props);
+
+  /// Everything behind the path: far, mid, background props and mist. [own] is
+  /// how much of the land's own colouring shows over the tint of [theme]'s
+  /// sky.
   void back(Canvas canvas, Rect view, double height, double scroll,
       RecapLandSet land, RecapTheme theme,
       {double own = 1,
       double alpha = 1,
       double mist = 0,
-      int windows = 0}) {
+      int windows = 0,
+      bool mistOver = true}) {
     final painted = _painted.contains(land);
-    void layer(String name, double speed, Color tint) {
+    void layer(String name, double speed, Color tint, double drop) {
       final image = _image(land, name);
       if (image == null) return;
       final travel = scroll * speed;
+      final bottom = height + drop * _scale;
       if (!painted || own < 1) {
-        _band(canvas, image, view, height, travel, alpha, tint);
+        _band(canvas, image, view, bottom, travel, alpha, tint);
       }
-      if (painted) _band(canvas, image, view, height, travel, alpha * own);
+      if (painted) _band(canvas, image, view, bottom, travel, alpha * own);
     }
 
-    layer('far', RecapDepthDimens.farSpeed,
-        _shape(theme, RecapDepthTints.far));
-    layer('mid', RecapDepthDimens.midSpeed,
-        _shape(theme, RecapDepthTints.mid));
+    layer('far', RecapDepthDimens.farSpeed, _shape(theme, RecapDepthTints.far),
+        RecapDepthDimens.backDrop);
+    layer('mid', RecapDepthDimens.midSpeed, _shape(theme, RecapDepthTints.mid),
+        RecapDepthDimens.backDrop);
     _windows(canvas, view, height, scroll, windows, alpha);
-    final haze = Color.lerp(
-        theme.sky.last, RecapDepthTints.light, RecapDepthTints.haze)!;
-    layer('haze', RecapDepthDimens.hazeSpeed, haze);
+    layer('backprops', RecapDepthDimens.propSpeed, propShade(theme), 0);
+    final lights = _image(land, 'lights');
+    if (lights != null) {
+      _band(canvas, lights, view, height, scroll * RecapDepthDimens.propSpeed,
+          alpha);
+    }
+    if (mistOver) {
+      this.mist(canvas, view, height, scroll, land, theme,
+          alpha: alpha, winter: mist);
+    }
+  }
+
+  /// The mist over the foot of everything behind the path.
+  void mist(Canvas canvas, Rect view, double height, double scroll,
+      RecapLandSet land, RecapTheme theme,
+      {double alpha = 1, double winter = 0}) {
     final image = _image(land, 'haze');
-    if (mist > 0 && image != null) {
-      _band(canvas, image, view, height - 36,
-          scroll * RecapDepthDimens.hazeSpeed + 90, mist * 0.6, haze);
+    if (image == null) return;
+    final tint = Color.lerp(
+        theme.sky.last, RecapDepthTints.light, RecapDepthTints.haze)!;
+    final drop = land == RecapLandSet.hood
+        ? RecapDepthDimens.hoodMistDrop
+        : RecapDepthDimens.mistDrop;
+    final bottom = height + drop * _scale;
+    final travel = scroll * RecapDepthDimens.hazeSpeed;
+    final painted = _painted.contains(land);
+    final own = land == RecapLandSet.open
+        ? theme.sky.first == RecapColors.openSky.sky.first
+        : painted;
+    _band(canvas, image, view, bottom, travel, alpha, own ? null : tint);
+    if (winter > 0) {
+      _band(canvas, image, view, bottom - 36, travel + 90, winter * 0.6, tint);
     }
   }
 
@@ -106,13 +135,13 @@ class RecapDepthScene {
     _paint.color = RecapDepthTints.window.withValues(alpha: alpha);
     for (final (x, up) in spots.take(count)) {
       final left = (x - travel) % every;
-      canvas.drawRect(Rect.fromLTWH(left, height - up, 8, 10), _paint);
+      canvas.drawRect(Rect.fromLTWH(left, height - up + 29, 8, 10), _paint);
     }
   }
 
   /// The path and the front edge. [drop] sinks them out of view.
-  void floor(Canvas canvas, Rect view, double height, double scroll,
-      RecapLandSet land,
+  void floor(
+      Canvas canvas, Rect view, double height, double scroll, RecapLandSet land,
       {double alpha = 1, double drop = 0}) {
     final path = _image(land, 'path'), front = _image(land, 'front');
     if (path != null) {
@@ -133,32 +162,13 @@ class RecapDepthScene {
     }
   }
 
-  /// One near prop at [left], its foot on the path.
-  void prop(Canvas canvas, double height, RecapLandSet land, int index,
-      double left, double alpha) {
-    final image = _image(land, 'prop$index');
-    if (image == null || alpha <= 0) return;
-    final size = Size(image.width * _scale, image.height * _scale);
-    final bottom = height -
-        (RecapDepthDimens.sceneHeight - RecapDepthDimens.propBottom) * _scale;
-    _paint.color = RecapColors.opaque.withValues(alpha: alpha.clamp(0, 1));
-    canvas.drawImageRect(
-        image,
-        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-        Offset(left, bottom - size.height) & size,
-        _paint);
-  }
-
-  /// At most two near props, gone before they can reach Torty.
-  void props(Canvas canvas, double height, double scroll, RecapLandSet land,
-      {double alpha = 1}) {
-    for (final (i, at) in RecapDepthDimens.propAt.indexed) {
-      const every = RecapDepthDimens.propEvery;
-      final left = (at - scroll + 100) % every - 100;
-      final clear = ((left - RecapDepthDimens.propClear) /
-              RecapDepthDimens.propFade)
-          .clamp(0.0, 1.0);
-      prop(canvas, height, land, i, left, alpha * clear);
+  /// A collectible's small shadow on the path, [bottom] being its foot.
+  void shadow(Canvas canvas, double middle, double bottom, double size) {
+    final paint = Paint()..color = RecapDepthDimens.shadow;
+    for (final (part, y) in const [(0.73, -3.0), (0.93, -1.0), (0.73, 1.0)]) {
+      canvas.drawRect(
+          Rect.fromLTWH(middle - size * part / 2, bottom + y, size * part, 2),
+          paint);
     }
   }
 }

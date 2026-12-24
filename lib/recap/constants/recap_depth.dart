@@ -15,12 +15,16 @@ abstract final class RecapDepthDimens {
   static const double hazeSpeed = 0.35;
   static const double frontSpeed = 1.15;
 
-  /// Near props stay clear of Torty and come round this far apart.
-  static const double propClear = 129;
-  static const double propFade = 40;
-  static const List<double> propAt = [216, 560];
-  static const double propEvery = 692;
-  static const double propBottom = 610;
+  static const double propSpeed = 0.65;
+
+  /// How far the layers behind the path sit below where they were drawn, to
+  /// meet the thinner path.
+  static const double backDrop = 30;
+  static const double mistDrop = 38;
+  static const double hoodMistDrop = 42;
+
+  /// The top of the path.
+  static const double pathTop = 602;
 
   static const Color shadow = Color(0x4D2B1F33);
 }
@@ -33,4 +37,7 @@ abstract final class RecapDepthTints {
   static const Color nightShade = Color(0xFF000000);
   static const Color light = Color(0xFFFFFFFF);
   static const Color window = Color(0xFFFFD57A);
+
+  /// How far background props are taken from the ink towards the sky.
+  static const double props = 0.4;
 }

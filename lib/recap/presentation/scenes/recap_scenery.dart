@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/painting.dart';
+import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
@@ -131,16 +132,19 @@ class RecapScenery {
         }
         // Landmarks take the mid layer's tint of the sky.
         final sky = land.season.theme;
-        final rect = Offset(x, feet - 16 - size.height) & size;
+        final rect = Offset(x, feet - 28 - size.height) & size;
         stage.tinted(canvas, art, rect,
             Color.lerp(sky.sky[2], sky.ink, RecapDepthTints.mid + 0.08)!);
       }
       if (land.season == RecapSeason.monsoon) {
         final x = (land.arrival - camera) * _mid;
-        _stall(canvas, x + 44, feet - 16);
-        _basket(canvas, x + 132, feet - 16);
-        _basket(canvas, x + 330, feet - 16);
-        _basket(canvas, x + 354, feet - 16);
+        final ground = feet - RecapDimens.pathAboveFeet;
+        _tinted(canvas, land.season, () {
+          _stall(canvas, x + 44, ground);
+          _basket(canvas, x + 132, ground);
+          _basket(canvas, x + 330, ground);
+          _basket(canvas, x + 354, ground);
+        });
       }
     }
     if (assam > 0) {
@@ -152,6 +156,28 @@ class RecapScenery {
             (x, _) => _box(canvas, x, feet - 120 + i * 30, 190, 8,
                 RecapColors.opaque, 0.18 * assam));
       }
+    }
+  }
+
+  /// Draws an object as part of the background, most of the way to the sky.
+  void _tinted(Canvas canvas, RecapSeason season, VoidCallback draw) {
+    canvas.saveLayer(null, Paint());
+    draw();
+    canvas.drawColor(
+        season.theme.sky[2].withValues(alpha: 1 - RecapDepthTints.props),
+        BlendMode.srcATop);
+    canvas.restore();
+  }
+
+  /// The welcome signs, standing behind the path.
+  void signs(Canvas canvas, double feet, double camera) {
+    for (final land in journey.lands) {
+      final x = land.arrival + 120 - camera + _home;
+      _tinted(
+          canvas,
+          land.season,
+          () => _sign(canvas, x, feet - RecapDimens.pathAboveFeet,
+              land.contest.name));
     }
   }
 
@@ -230,7 +256,7 @@ class RecapScenery {
     final left = max(screen(land.from), view.left - 80);
     final right = min(screen(land.to), view.right + 80);
     if (right < view.left || left > view.right) return;
-    final top = feet - 48;
+    final top = feet - RecapDimens.pathAboveFeet - 2;
     double step(double y) => ((y - top) / 8).floor() * 4;
     final shape = Path()..moveTo(left, top);
     shape.lineTo(right, top);
@@ -256,12 +282,6 @@ class RecapScenery {
     final ground = Rect.fromLTRB(left, top, right, view.bottom);
     stage.depth.floor(canvas, ground, height, camera, set);
     canvas.restore();
-    _sign(canvas, screen(land.arrival + 120), feet - 14, land.contest.name);
-    if (set == RecapLandSet.mp) {
-      final marker = screen(land.arrival + 420);
-      stage.depth.prop(canvas, height, set, 0, marker,
-          (marker - RecapDepthDimens.propClear) / RecapDepthDimens.propFade);
-    }
   }
 
   void _sign(Canvas canvas, double x, double ground, String place) {
@@ -279,22 +299,6 @@ class RecapScenery {
     canvas.scale(scale);
     text.paint(canvas, Offset.zero, RecapColors.post);
     canvas.restore();
-  }
-
-  /// Hyderabad's near props, where no item will be lying.
-  void props(Canvas canvas, double height, double camera) {
-    for (final land in journey.lands) {
-      if (land.season != RecapSeason.spring) continue;
-      for (final (i, past) in const [(0, 300.0), (1, 640.0)]) {
-        final at = land.arrival + past;
-        if (journey.pickups.any((p) => (p.x - at).abs() < 100)) continue;
-        final left = at - camera + _home - 40;
-        final clear =
-            (left - RecapDepthDimens.propClear) / RecapDepthDimens.propFade;
-        if (left > stageWidth * 2) continue;
-        stage.depth.prop(canvas, height, RecapLandSet.hyd, i, left, clear);
-      }
-    }
   }
 
   static const double stageWidth = RecapDimens.designWidth;

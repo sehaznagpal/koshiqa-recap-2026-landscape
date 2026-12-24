@@ -165,7 +165,6 @@ class RecapStage {
           mist: world.share(RecapSeason.winter),
           windows: land == RecapLandSet.hood ? world.windows : 0);
       depth.floor(canvas, view, height, scroll, land, alpha: alpha);
-      depth.props(canvas, height, scroll, land, alpha: alpha);
       canvas.restore();
     }
   }

@@ -76,6 +76,9 @@ class RecapPickup {
     final ground = Offset(
         left + reaction.roll * rolled, hold.feet - size / 2 + 2 - 3 + bob);
     final centre = Offset.lerp(ground, hold.overhead, rising)!;
+    if (rising == 0) {
+      stage.depth.shadow(canvas, centre.dx, hold.feet - 1, size);
+    }
     canvas.save();
     canvas.translate(centre.dx, centre.dy);
     canvas.rotate(reaction.roll == 0 ? 0 : rolled * pi / 3 * (1 - rising));

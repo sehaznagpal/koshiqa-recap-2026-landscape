@@ -157,11 +157,24 @@ class RecapJourneyView {
       final alpha = share(season);
       if (alpha > 0) {
         stage.depth
-            .back(canvas, view, height, camera, set, theme, alpha: alpha);
+            .back(canvas, view, height, camera, set, theme,
+                alpha: alpha, mistOver: false);
       }
     }
     _scenery.far(canvas, view, feet, camera, share);
     _scenery.middle(canvas, view, feet, camera, share);
+    _scenery.signs(canvas, feet, camera);
+    for (final (season, set) in const [
+      (RecapSeason.spring, RecapLandSet.hyd),
+      (RecapSeason.monsoon, RecapLandSet.assam),
+      (RecapSeason.autumn, RecapLandSet.mp),
+    ]) {
+      final alpha = share(season);
+      if (alpha > 0) {
+        stage.depth
+            .mist(canvas, view, height, camera, set, theme, alpha: alpha);
+      }
+    }
     _scenery.river(canvas, view, height);
     if (journey.bridges.isNotEmpty) {
       _scenery.boat(canvas, screen(journey.bridges.first), height);
@@ -169,7 +182,6 @@ class RecapJourneyView {
     for (final land in journey.lands) {
       _scenery.ground(canvas, view, feet, camera, land, height);
     }
-    _scenery.props(canvas, height, camera);
     for (final back in const [true, false]) {
       for (final (i, bridge) in journey.bridges.indexed) {
         _scenery.bridge(canvas, feet, screen(bridge), i,

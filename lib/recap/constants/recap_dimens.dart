@@ -7,7 +7,7 @@ abstract final class RecapDimens {
   static const double maxTextScale = 1.3;
 
   /// Heights measured up from the bottom of the screen.
-  static const double feetLine = 98;
+  static const double feetLine = 89;
 
   static const Size torty = Size(96, 120);
   static const double tortyLeft = 25;
@@ -35,6 +35,9 @@ abstract final class RecapDimens {
 
   /// How far below the top of his head found items go into his shell.
   static const double shellDepth = 65;
+
+  /// Background things stand at the top of the path, this far above his feet.
+  static const double pathAboveFeet = 30;
 
   static const Size button = Size(204, 60);
 

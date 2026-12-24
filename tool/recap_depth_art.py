@@ -45,19 +45,15 @@ def png(name, g, top=None, bottom=H, left=0, right=W):
                 chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b""))
 
 
-def props(scene, g):
-    """One image to each thing, split where the columns are empty."""
-    columns = sorted({x for x, _ in g})
-    groups = []
-    for x in columns:
-        if groups and x - groups[-1][1] <= 6:
-            groups[-1][1] = x
-        else:
-            groups.append([x, x])
-    groups = sorted(groups, key=lambda s: s[0] - s[1])[:2]
-    for i, (a, b) in enumerate(groups):
-        own = {k: v for k, v in g.items() if a <= k[0] <= b}
-        png(f"{scene}_prop{i}", own, left=a, right=b + 1, bottom=610)
+# Lamp light and lit windows, which keep their yellow under any tint.
+WARM = {"#F1C974", "#FBCF6C", "#FFD57A"}
+
+
+def backprops(scene, g):
+    png(f"{scene}_backprops", g)
+    lights = {k: v for k, v in g.items() if v[0] in WARM}
+    if lights:
+        png(f"{scene}_lights", lights)
 
 
 def ground(scene, g):
@@ -73,7 +69,7 @@ def figma(folder):
         for n in ("far", "mid", "haze"):
             png(f"{scene}_{n}", layer(n))
         ground(scene, layer("ground"))
-        props(scene, layer("props"))
+        backprops(scene, layer("backprops"))
 
 
 # The lands Figma does not have, on the same 2 px grid.
@@ -98,21 +94,12 @@ def fade(g, start=520, end=584):
             g[x, y] = (c, round(a * (1 - 0.65 * (y - start) / (end - start))))
 
 
-def outline(g):
-    edge = {(x + dx, y + dy) for x, y in g
-            for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2))}
-    for x, y in edge - set(g):
-        if 0 <= x < W and 0 <= y < H:
-            g[x, y] = (LINE, 255)
-    return g
-
-
 def path(scene, base, lip, fleck):
     g, rng = {}, random.Random(scene)
-    box(g, 0, 576, W, 80, base)
-    box(g, 0, 576, W, 6, lip)
+    box(g, 0, 604, W, 52, base)
+    box(g, 0, 604, W, 6, lip)
     for _ in range(70):
-        box(g, rng.randrange(0, W), rng.randrange(588, 650), rng.choice((4, 8)), 2,
+        box(g, rng.randrange(0, W), rng.randrange(614, 650), rng.choice((4, 8)), 2,
             rng.choice((lip, fleck)))
     png(f"{scene}_path", g, bottom=SPLIT)
 
@@ -128,15 +115,6 @@ def front(scene, border, dark, tuft, tufts):
         for row, half in enumerate((4, 8, 12, 10)):
             box(g, x - half, y + row * 4, half * 2, 4, tuft if row < 3 else border)
     png(f"{scene}_front", g, top=SPLIT - 8)
-
-
-def prop(scene, index, g):
-    g = outline(g)
-    xs = [x for x, _ in g]
-    box_left, box_right = min(xs), max(xs) + 1
-    g.update({(x, 606): ("#2B1F33", 77) for x in range(box_left, box_right)})
-    g.update({(x, 607): ("#2B1F33", 77) for x in range(box_left, box_right)})
-    png(f"{scene}_prop{index}", g, left=box_left, right=box_right, bottom=610)
 
 
 def haze(scene, like):
@@ -185,7 +163,7 @@ def drawn(like):
     stone = {}
     box(stone, 300, 578, 22, 28, "#B9B0BC")
     box(stone, 304, 570, 14, 8, "#D98A4A")
-    prop("mp", 0, stone)
+    backprops("mp", stone)
 
     # Your pattern: low hills and a line of trees.
     far, mid = {}, {}
@@ -207,12 +185,11 @@ def drawn(like):
         box(bench, 40, y, 52, h, "#B87A34")
     box(bench, 44, 590, 6, 16, "#74401A")
     box(bench, 82, 590, 6, 16, "#74401A")
-    prop("pattern", 0, bench)
-    lamp = {}
+    lamp = bench
     box(lamp, 204, 532, 6, 74, "#4C6E78")
-    box(lamp, 196, 514, 22, 18, "#FFD57A")
+    box(lamp, 196, 514, 22, 18, "#FFD57A")  # lit
     box(lamp, 194, 510, 26, 4, "#4C6E78")
-    prop("pattern", 1, lamp)
+    backprops("pattern", lamp)
 
     # The Koshiqa hilltop: mountains, then the slope the lanterns rise from.
     far, mid = {}, {}
@@ -228,7 +205,7 @@ def drawn(like):
     box(lantern, 286, 570, 22, 26, "#F3923C")
     box(lantern, 290, 574, 14, 18, "#FFD57A")
     box(lantern, 290, 596, 14, 8, "#C75A1C")
-    prop("hill", 0, lantern)
+    backprops("hill", lantern)
 
 
 if __name__ == "__main__":

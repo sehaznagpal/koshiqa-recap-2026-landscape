@@ -242,19 +242,20 @@ class RecapCrowdView {
 
   /// Two trees come up ahead and pass by, never tall enough to reach his head.
   void _grove(Canvas canvas, double t, double height) {
-    final feet = RecapStage.feet(height) - 2;
+    final feet = RecapStage.feet(height) - RecapDimens.pathAboveFeet;
+    final shade = stage.depth.propShade(stage.world.theme);
     for (var i = 0; i < 2; i++) {
       final from = crowd.growAt + i * RecapTimings.treeGrow;
       if (t < from) continue;
       final x = 262 + i * 62 - RecapTimings.walkSpeed * (t - crowd.growAt);
       _tree(canvas, x, feet, RecapDimens.treeHeight,
-          recapSpan(t, from, from + RecapTimings.treeGrow));
+          recapSpan(t, from, from + RecapTimings.treeGrow), shade);
     }
   }
 
   /// Dark shapes rising along the land behind the crowd.
   void _forest(Canvas canvas, double t, double height) {
-    final feet = RecapStage.feet(height) - 14;
+    final feet = RecapStage.feet(height) - RecapDimens.pathAboveFeet;
     for (var i = 0; i < 9; i++) {
       final x = (i * 47.0 + 20 - stage.world.scroll * 0.3) % (_w + 80) - 40;
       final from = 0.6 + ((i * 4) % 9) * 0.22;

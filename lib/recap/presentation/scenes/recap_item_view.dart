@@ -286,6 +286,11 @@ class RecapItemView {
           Offset.lerp(centre, shell, fly)! + Offset(sin(fly * pi) * -60, 0);
       size += (20 - size) * fly;
     }
+    // Its shadow, while it lies on the path.
+    final foot = RecapStage.feet(height) + 2;
+    if (climb == null && (centre.dy + size / 2 - foot).abs() < 6) {
+      stage.depth.shadow(canvas, centre.dx, foot, size);
+    }
     canvas.save();
     canvas.translate(centre.dx, centre.dy);
     canvas.rotate(turn);
