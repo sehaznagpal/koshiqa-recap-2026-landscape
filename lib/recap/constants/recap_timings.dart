@@ -30,8 +30,13 @@ abstract final class RecapTimings {
   /// From the last words settling to the arrows lighting.
   static const double settled = 1;
   static const double seasonTurn = 2.5;
-  static const double handSky = 3;
-  static const double handOff = 3.4;
+  /// Into Hyderabad: run to the ledge, crouch, leap and land.
+  static const double runEnds = 1;
+  static const double leapFrom = 1.3;
+  static const double leapTo = 2.4;
+  static const double bounceEnds = 3;
+  static const double runUp = 180;
+  static const double handOff = 3.1;
 
   /// Only Torty walking, between one idea and the next.
   static const double quiet = 0.4;

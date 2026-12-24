@@ -237,7 +237,11 @@ class RecapJourney {
       if (contest.joined) first = false;
       missed = !contest.joined;
     }
-    if (journey.lands.isNotEmpty) journey._finish(data);
+    if (journey.lands.isNotEmpty) {
+      // The first road begins at a ledge, where he lands.
+      journey.lands.first.from = -53;
+      journey._finish(data);
+    }
     return journey;
   }
 
@@ -400,8 +404,7 @@ class RecapJourney {
               closing: RecapStrings.medalsAfter,
               leadAt: RecapTimings.textStart,
               closingAt: closing,
-              centre: 0.29,
-              slot: 190),
+              slot: 194),
           0,
           rest),
     ]);

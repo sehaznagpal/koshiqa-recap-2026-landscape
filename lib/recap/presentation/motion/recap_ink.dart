@@ -1,21 +1,66 @@
+import 'package:flutter/painting.dart';
+import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_text_styles.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_text_image.dart';
 
-/// Where the number face actually leaves ink, as shares of its line box, so
-/// gaps are measured from what is seen.
+/// Where each face actually leaves ink, as (first, last) shares of its line
+/// box, so gaps are measured from what is seen. Also the one number size.
 abstract final class RecapInk {
+  /// Digits of the slanted number face.
   static (double, double) digit = (0.26, 0.75);
-  static (double, double) comma = (0.66, 0.84);
+
+  /// The stat's top and closing lines, and the cards' hero digits and lines.
+  static (double, double) top = (0.2, 0.76);
+  static (double, double) closing = (0.21, 0.75);
+  static (double, double) hero = (0.14, 0.82);
+  static (double, double) card = (0.2, 0.76);
+
+  /// The lowest letter of the line above the title.
+  static double presentsFoot = 0.98;
+
+  /// The size every slanted stat number is set in, and its line height.
+  static double numberSize = 86;
+  static double numberHeight = 92;
+
+  /// The longest number, and the share of the screen it fills.
+  static const String _longest = '43,12,480';
+  static const double _fills = 0.84;
+  static const double _slant = 0.178;
 
   static Future<void> measure() async {
-    Future<(double, double)> rows(String text) async {
-      final image = RecapTextImage(text, RecapTextStyles.statNumber);
+    Future<(double, double)> rows(String text, TextStyle style) async {
+      final image = RecapTextImage(text, style);
       final found = await image.inkRows();
       image.dispose();
       return found;
     }
 
-    digit = await rows('0');
-    comma = await rows(',');
+    digit = await rows('0', RecapTextStyles.statNumber);
+    top = await rows('H', RecapTextStyles.statTop);
+    closing = await rows('H', RecapTextStyles.statClosing);
+    hero = await rows('0', RecapTextStyles.card(64, FontWeight.w700));
+    card = await rows('H', RecapTextStyles.card(17, FontWeight.w500));
+    presentsFoot = (await rows('q', RecapTextStyles.presents)).$2;
+
+    // Set as the counter sets it: digits in equal columns.
+    final sample = RecapTextStyles.statNumber;
+    var column = 0.0, comma = 0.0, line = 0.0;
+    for (final char in '0123456789,'.split('')) {
+      final image = RecapTextImage(char, sample);
+      if (char == ',') {
+        comma = image.width;
+      } else if (image.width > column) {
+        column = image.width;
+      }
+      line = image.height;
+      image.dispose();
+    }
+    var wide = (digit.$2 - digit.$1) * line * _slant;
+    for (final char in _longest.split('')) {
+      wide += char == ',' ? comma : column;
+    }
+    final scale = RecapDimens.designWidth * _fills / wide;
+    numberSize = sample.fontSize! * scale;
+    numberHeight = line * scale;
   }
 }

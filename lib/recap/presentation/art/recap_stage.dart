@@ -37,8 +37,8 @@ const Map<RecapSeason, _Season> _seasons = {
   ], RecapTimings.leafFall),
   RecapSeason.winter: _Season('winter', [], RecapTimings.snowFall),
   RecapSeason.blossom: _Season('spring', [
-    ('open_cloud', Size(96, 33), 30, 40),
-    ('open_cloud', Size(72, 25), 250, 70),
+    ('open_cloud', Size(72, 25), 30, 8),
+    ('open_cloud', Size(72, 25), 250, 30),
   ], RecapTimings.petalFall),
 };
 
@@ -102,13 +102,15 @@ class RecapStage {
         spring);
     // The sun drifts from one season's place to the next.
     final winter = world.share(RecapSeason.winter);
-    final open =
-        world.share(RecapSeason.openSky) + world.share(RecapSeason.blossom);
+    final open = world.share(RecapSeason.openSky);
     if (world.dawn == null) {
       vector(canvas, 'open_sun', const Rect.fromLTWH(274, 54, 52, 52), open);
+      // Dated seasons keep it above the words.
+      vector(canvas, 'open_sun', const Rect.fromLTWH(292, 10, 40, 40),
+          world.share(RecapSeason.blossom));
     }
-    vector(canvas, 'winter_sun',
-        const Rect.fromLTWH(274, 54, 52, 52), winter);
+    vector(
+        canvas, 'winter_sun', const Rect.fromLTWH(292, 10, 40, 40), winter);
 
     for (final MapEntry(key: season, value: look) in _seasons.entries) {
       final share = world.share(season);
@@ -233,13 +235,15 @@ class RecapStage {
   }
 
   void torty(Canvas canvas, double height, RecapPose pose,
-      {double lift = 0, double shift = 0}) {
+      {double lift = 0, double shift = 0, bool shadow = true}) {
     // His shadow stays on the ground while he hops.
     final ground = feet(height) - (lift < 0 ? lift : 0);
     final middle =
         RecapDimens.tortyLeft + shift + RecapDimens.torty.width / 2;
     final paint = Paint()..color = RecapDepthDimens.shadow;
-    for (final (width, y) in const [(58.0, -3.0), (70.0, -1.0), (58.0, 1.0)]) {
+    for (final (width, y) in [
+      if (shadow) ...const [(58.0, -3.0), (70.0, -1.0), (58.0, 1.0)],
+    ]) {
       canvas.drawRect(
           Rect.fromLTWH(middle - width / 2, ground + y, width, 2), paint);
     }

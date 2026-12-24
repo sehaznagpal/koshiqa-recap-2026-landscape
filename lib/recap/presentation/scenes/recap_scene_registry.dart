@@ -27,10 +27,7 @@ abstract final class RecapSceneRegistry {
           fromIndex: fromIndex,
           carried: carried,
           segment: all.indexOf(i),
-          segments: all.length,
-          handed: i > 0 &&
-              script[i - 1].handoff != null &&
-              startChapter != spec.chapter + 1));
+          segments: all.length));
       if (spec.moment != null || spec.trophy != null) carried++;
     }
     return scenes;

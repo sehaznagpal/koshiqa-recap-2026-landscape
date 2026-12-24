@@ -31,8 +31,13 @@ class RecapStatView {
     }
     final number = stat.number;
     if (number != null) {
-      _number = RecapOdometer(number, RecapTextStyles.statNumber,
-          maxWidth: 270, suffix: stat.suffix, depth: _depth, skew: _skew);
+      // One size for every number, however many digits.
+      _number = RecapOdometer(number,
+          RecapTextStyles.statNumber.copyWith(fontSize: RecapInk.numberSize),
+          maxWidth: double.infinity,
+          suffix: stat.suffix,
+          depth: _depth,
+          skew: _skew);
     }
     if (stat.closing case final text?) {
       _closing = words(text, RecapTextStyles.statClosing);
@@ -53,7 +58,13 @@ class RecapStatView {
   RecapOdometer? _number;
 
   static const double _width = 310;
-  static const double _gap = 16;
+  static const double _gap = 14;
+
+  /// Where the digits of every stat begin, and how tall they stand.
+  static double get digits =>
+      (RecapInk.digit.$2 - RecapInk.digit.$1) * RecapInk.numberHeight;
+  static double digitTop(double height, [double centre = 0.24]) =>
+      height * centre - digits / 2;
   static const double _skew = -0.178;
   static const List<Offset> _depth = [
     Offset(2, 8),
@@ -72,7 +83,6 @@ class RecapStatView {
     final theme = stage.world.theme;
     const centre = RecapDimens.designWidth / 2;
     final rise = stat.lifts ? -leave * 40 : 0.0;
-    final middle = height * stat.centre + rise;
     final swap = stat.swapAt;
     final swapped = swap != null && t >= swap;
 
@@ -98,24 +108,18 @@ class RecapStatView {
     }
 
     final number = _number;
-    // What is seen of the number, its depth included.
-    var inkTop = 0.0, seen = stat.slot;
-    if (number != null) {
-      inkTop = RecapInk.digit.$1 * number.height;
-      final foot = (number.formatted.contains(',')
-                  ? max(RecapInk.digit.$2, RecapInk.comma.$2)
-                  : RecapInk.digit.$2) *
-              number.height +
-          _depth.first.dy;
-      seen = foot - inkTop;
-    } else if (_big == null && stat.closing == null) {
-      line(_lead, stat.leadAt, middle - _lead.height / 2);
-      return;
-    }
-    final above = middle - seen / 2, below = middle + seen / 2;
+    final above = digitTop(height, stat.centre) + rise;
+    // With no number, the closing line may leave room for something drawn.
+    final below = above +
+        (number == null && _closing != null ? stat.slot : digits);
+    // The top line's last baseline sits the gap above the digits.
+    double leadTop(RecapWords w) =>
+        above - _gap - (w.height - w.lineHeight * (1 - RecapInk.top.$2));
+    double closingTop(RecapWords w) =>
+        below + _gap - w.lineHeight * RecapInk.closing.$1;
 
-    either(_lead, _laterLead, stat.leadAt, (w) => above - _gap - w.height);
-    either(_big, _bigLater, stat.numberAt, (w) => middle - w.height / 2);
+    either(_lead, _laterLead, stat.leadAt, leadTop);
+    either(_big, _bigLater, stat.numberAt, (w) => above - w.lineHeight * 0.17);
 
     final enter = recapEnter(t, stat.numberAt, RecapTimings.headerEnter);
     if (number != null && enter > 0) {
@@ -134,10 +138,12 @@ class RecapStatView {
       // The slant leans the letters right of where they are set, the depth a
       // little further: take both back so what is seen sits in the middle.
       final mid = (RecapInk.digit.$1 + RecapInk.digit.$2) / 2;
-      final lean = -_skew * (1 - mid) * number.height + _depth.first.dx / 2;
+      final lean = -_skew * (1 - mid) * number.height;
       number.paint(canvas,
           centre: centre - lean,
-          top: above - inkTop + (1 - enter) * 24,
+          top: above -
+              RecapInk.digit.$1 * number.height +
+              (1 - enter) * 24,
           theme: RecapTheme(
             sky: theme.sky,
             ink: theme.ink,
@@ -151,7 +157,7 @@ class RecapStatView {
           value: value,
           opacity: enter * (1 - leave));
     }
-    either(_closing, _laterClosing, stat.closingAt, (_) => below + _gap);
+    either(_closing, _laterClosing, stat.closingAt, closingTop);
     line(_after, stat.afterAt, below + _gap + (_closing?.height ?? 0) + 8);
   }
 

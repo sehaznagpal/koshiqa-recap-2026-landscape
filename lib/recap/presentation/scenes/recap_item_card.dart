@@ -8,6 +8,7 @@ import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_text_styles.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
+import 'package:koshiqa/recap/presentation/motion/recap_ink.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 
 enum RecapCardKind { rocket, yoyo, crown, trophy }
@@ -101,23 +102,35 @@ class RecapItemCard {
   static const double _art = 112;
 
   double get _height => switch (card.kind) {
-        RecapCardKind.rocket => 376,
+        RecapCardKind.rocket => 350,
         RecapCardKind.yoyo => 330,
-        RecapCardKind.crown => 332,
-        RecapCardKind.trophy => 350,
+        RecapCardKind.crown => 296,
+        RecapCardKind.trophy => 340,
       };
 
   /// How far the art stands above the top edge.
   double get _over => card.kind == RecapCardKind.crown ? 24 : _art / 2;
 
+  static const double _gap = 14;
+  static const double _hero = 64;
+
+  /// The hero's line box, and the height of its digits.
+  static const double _heroLine = _hero * 1.05;
+  static double get _digits =>
+      (RecapInk.hero.$2 - RecapInk.hero.$1) * _heroLine;
+
+  /// The top of a line box whose capitals begin at [y].
+  static double _capsAt(double y, double size) =>
+      y - RecapInk.card.$1 * size * 1.3;
+
   /// Draws [value] centred at [x] with its top at [top]; [t] is how long it
   /// has been arriving.
-  void _say(Canvas canvas, String value, double x, double top, double t,
+  TextPainter _say(
+      Canvas canvas, String value, double x, double top, double t,
       {double size = 17,
       FontWeight weight = FontWeight.w500,
       double within = width - 32}) {
     final enter = Curves.easeOutCubic.transform(recapSpan(t, 0, 0.45));
-    if (enter <= 0) return;
     final ink = _looks[card.kind]!.$2;
     final painter = _text['$value|$size|$within'] ??= TextPainter(
       text: TextSpan(
@@ -126,6 +139,7 @@ class RecapItemCard {
       textAlign: TextAlign.center,
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: within);
+    if (enter <= 0) return painter;
     final at = Offset(x - painter.width / 2, top + (1 - enter) * 12);
     if (enter < 1) {
       canvas.saveLayer((at & painter.size).inflate(12),
@@ -135,6 +149,7 @@ class RecapItemCard {
     } else {
       painter.paint(canvas, at);
     }
+    return painter;
   }
 
   void _item(Canvas canvas, Offset centre, double side) => stage.image(
@@ -152,10 +167,15 @@ class RecapItemCard {
     if (s < 0 || fallen >= RecapCard.fall) return;
     const centre = RecapDimens.designWidth / 2;
     final head = RecapStage.headTop(height);
-    final top = RecapDimens.skyTop + _over;
-    final room = head - 12 - top;
-    final fit = min(1.0, room / _height);
-    final rest = Offset(centre, top + room / 2);
+    // The item and its card are one block, centred above him.
+    final room = head - 12 - RecapDimens.skyTop;
+    final whole = _over + _height;
+    final fit = min(1.0, room / whole);
+    final rest = Offset(
+        centre,
+        RecapDimens.skyTop +
+            (room - whole * fit) / 2 +
+            (_over + _height / 2) * fit);
 
     final up = Curves.easeOutCubic.transform(recapSpan(s, 0, 0.55));
     final away = Curves.easeInCubic
@@ -195,8 +215,8 @@ class RecapItemCard {
 
   void _rocket(Canvas canvas, double s) {
     const mid = width / 2;
-    _say(canvas, card.lead, mid, 62, s - 0.5);
-    const columns = 10, gridTop = 96.0;
+    _say(canvas, card.lead, mid, 70, s - 0.5);
+    const columns = 10, gridTop = 106.0;
     final rows = (card.total / columns).ceil();
     // Longer contests sit closer, in the same room.
     final gap = min(19.0, 114 / rows);
@@ -216,10 +236,11 @@ class RecapItemCard {
                     : const Color(0xFF3A4880))
                 .withValues(alpha: seen));
     }
-    _say(canvas, '$lit', mid, gridTop + rows * gap, s - 1,
-        size: 80, weight: FontWeight.w700);
-    _say(canvas, card.tail, mid, gridTop + rows * gap + 104, s - 2.9,
-        size: 16, within: width - 48);
+    final digitsAt = gridTop + (rows - 0.5) * gap + gap * 0.32 + _gap;
+    _say(canvas, '$lit', mid, digitsAt - RecapInk.hero.$1 * _heroLine, s - 1,
+        size: _hero, weight: FontWeight.w700);
+    _say(canvas, card.tail, mid, _capsAt(digitsAt + _digits + _gap, 16),
+        s - 2.9, size: 16, within: width - 48);
     // Up through the dots to its place over the edge.
     const low = gridTop + 130;
     if (s > 1) _item(canvas, Offset(mid, low - low * fly), _art);
@@ -264,9 +285,12 @@ class RecapItemCard {
   void _crown(Canvas canvas, double s) {
     const mid = width / 2;
     _say(canvas, card.lead, mid, 30, s - 0.5, size: 18, within: width - 48);
-    const heroTop = 150.0;
+    const digitsAt = 192.0;
+    const side = 92.0;
     final drop = Curves.bounceOut.transform(recapSpan(s, 1.3, 2.2));
-    final crown = Offset(mid, -40 + (heroTop - 12 + 40) * drop);
+    // It settles just over the number.
+    final crown = Offset(
+        mid, -40 + (digitsAt - _gap - side / 2 + 40) * drop);
     final rays = recapSpan(s, 2, 2.6);
     if (rays > 0) {
       canvas.save();
@@ -291,30 +315,48 @@ class RecapItemCard {
       }
       canvas.restore();
     }
-    _say(canvas, card.hero, mid, heroTop + 14, s - 0.9,
-        size: 96, weight: FontWeight.w700);
-    _say(canvas, card.after, mid, 282, s - 2.9, size: 17);
-    if (s > 1.3) _item(canvas, crown, _art * 0.82);
+    _say(canvas, card.hero, mid, digitsAt - RecapInk.hero.$1 * _heroLine,
+        s - 0.9, size: _hero, weight: FontWeight.w700);
+    _say(canvas, card.after, mid, _capsAt(digitsAt + _digits + _gap, 17),
+        s - 2.9, size: 17);
+    if (s > 1.3) _item(canvas, crown, side);
   }
 
   void _trophy(Canvas canvas, double s) {
     const mid = width / 2;
-    _say(canvas, card.lead, mid, 66, s - 0.5);
-    const centre = Offset(mid, 184);
+    // 24 between the trophy and the words.
+    final lead = _say(
+        canvas, card.lead, mid, _capsAt(_art / 2 + 24, 17), s - 0.5);
+    final line = lead.preferredLineHeight;
+    final baseline = _capsAt(_art / 2 + 24, 17) +
+        lead.height -
+        line * (1 - RecapInk.card.$2);
+    const radius = 66.0, thick = 9.0, outer = radius + thick / 2;
+    final centre = Offset(mid, baseline + _gap + outer);
     final ring = Curves.easeInOut.transform(recapSpan(s, 1, 2.3));
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 9
-      ..strokeCap = StrokeCap.round
-      ..color = const Color(0xFFFFC93C);
     if (ring > 0) {
-      canvas.drawArc(Rect.fromCircle(center: centre, radius: 78), -pi / 2,
-          2 * pi * ring, false, stroke);
+      canvas.drawArc(
+          Rect.fromCircle(center: centre, radius: radius),
+          -pi / 2,
+          2 * pi * ring,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = thick
+            ..strokeCap = StrokeCap.round
+            ..color = const Color(0xFFFFC93C));
     }
-    _say(canvas, card.hero, mid, centre.dy - 46, s - 0.9,
-        size: 72, weight: FontWeight.w700);
-    _say(canvas, card.tail, mid, 274, s - 2.1, size: 18);
-    _say(canvas, card.after, mid, 310, s - 3.1, size: 16);
+    _say(
+        canvas,
+        card.hero,
+        mid,
+        centre.dy - (RecapInk.hero.$1 + RecapInk.hero.$2) / 2 * _heroLine,
+        s - 0.9,
+        size: _hero,
+        weight: FontWeight.w700);
+    final tail = _capsAt(centre.dy + outer + _gap, 18);
+    _say(canvas, card.tail, mid, tail, s - 2.1, size: 18);
+    _say(canvas, card.after, mid, tail + 34, s - 3.1, size: 16);
     _item(canvas, const Offset(mid, 0), _art);
   }
 

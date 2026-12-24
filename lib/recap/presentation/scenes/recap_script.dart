@@ -479,7 +479,12 @@ List<RecapScreenSpec> _totals(
       duration: titleRest + RecapTimings.pressDown,
       seasons: winter,
       speeds: [(0, 0), (titleRest, RecapTimings.walkSpeed)],
-      poses: [(0, RecapPose.wave), (titleAt, RecapPose.happy)],
+      // One wave as he appears, then his usual idle.
+      poses: const [
+        (0, RecapPose.happy),
+        (RecapTimings.dialogOpen, RecapPose.wave),
+        (1, RecapPose.happy),
+      ],
       cues: [
         RecapCue(RecapBeat.talk(hello, typed: true), 0, helloOut),
         RecapCue(
@@ -967,6 +972,8 @@ List<RecapScreenSpec> _contests(RecapJourney journey) {
         ],
         leg: (journey, i),
         tail: 0,
+        // He is already there: he lands into this walk.
+        walkIn: false,
       ),
   ];
 }

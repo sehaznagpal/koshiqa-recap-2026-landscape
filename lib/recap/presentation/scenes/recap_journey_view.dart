@@ -216,6 +216,9 @@ class RecapJourneyView {
           slide: slide);
     }
     _scenery.river(canvas, view, height);
+    // The gap he leapt: soft clouds below the first ledge.
+    final ledge = screen(journey.lands.first.from);
+    if (sky && ledge > 0) _scenery.clouds(canvas, -400, ledge, height);
     if (journey.bridges.isNotEmpty) {
       _scenery.boat(canvas, screen(journey.bridges.first), height);
     }
@@ -265,6 +268,10 @@ class RecapJourneyView {
     }
     return 0;
   }
+
+  /// The clouds in the gap, while he is crossing it.
+  void paintGap(Canvas canvas, double left, double right, double height) =>
+      _scenery.clouds(canvas, left, right, height);
 
   /// The sun, clouds and kites it opens on, for the walk into it.
   void paintArrivingSky(Canvas canvas, double height, double amount) {

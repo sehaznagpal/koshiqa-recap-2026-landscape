@@ -59,14 +59,16 @@ class RecapBlockView {
     // The title's depth runs 12 below its face.
     final seen =
         (RecapInk.digit.$2 - RecapInk.digit.$1) * title.height + 12;
-    final lead = _heightOf(_items[0]);
-    final total = lead + 12 + seen * 2 + 8 + 32 + RecapDimens.button.height;
+    final lead = _heightOf(_items[0]) * RecapInk.presentsFoot;
+    final total = lead + 16 + seen * 2 + 8 + 32 + RecapDimens.button.height;
     final top = max(RecapDimens.skyTop + RecapDimens.textGap,
         (RecapStage.headTop(height) - total) / 2);
-    final first = top + lead + 12;
+    final first = top + lead + 16;
     final second = first + seen + 8;
+    // A header is drawn this far above the place it is given.
+    final raised = RecapDimens.headerLead * title.height - inkTop;
     return (
-      [top, first - inkTop, second - inkTop, second + seen + 32],
+      [top, first + raised, second + raised, second + seen + 32],
       1,
     );
   }
