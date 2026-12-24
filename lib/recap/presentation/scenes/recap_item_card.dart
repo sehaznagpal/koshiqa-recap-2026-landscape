@@ -5,7 +5,7 @@ import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
-import 'package:koshiqa/recap/constants/recap_text_styles.dart';
+import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_ink.dart';
@@ -174,11 +174,30 @@ class RecapItemCard {
   /// Where the crown art's ink ends, as a share of its side.
   static const double _crownFoot = 0.944;
 
+  RecapType get _type => RecapType.of(switch (card.kind) {
+        RecapCardKind.trophy => 0,
+        RecapCardKind.rocket ||
+        RecapCardKind.yoyo ||
+        RecapCardKind.crown =>
+          1,
+        RecapCardKind.shoe => 2,
+        RecapCardKind.sapling => 4,
+        _ => 3,
+      });
+
+  /// The card's three roles, told apart by the size asked for.
+  TextStyle _face(double size) => size >= 36
+      ? _type.display(size: size)
+      : size >= 20
+          ? _type.sub.copyWith(fontSize: 24, letterSpacing: -0.5)
+          : size >= 16
+              ? _type.body
+              : _type.body.copyWith(fontSize: size);
+
   TextPainter _painter(String value, double size, FontWeight weight) =>
       _text['$value|$size'] ??= recapBalanced(
           value,
-          RecapTextStyles.card(size, weight)
-              .copyWith(color: ink ?? _looks[card.kind]!.$2),
+          _face(size).copyWith(color: ink ?? _looks[card.kind]!.$2),
           _inner);
 
   /// Sets [value] with its capitals starting at [capTop], [t] seconds into
@@ -642,7 +661,7 @@ class RecapItemCard {
     final height = top +
         64 * RecapInk.capShare +
         _gap +
-        closing.computeLineMetrics().length * 16 * 1.3 +
+        closing.height +
         _pad;
     final rays = recapSpan(s, 2, 2.6);
     if (canvas != null && rays > 0) {

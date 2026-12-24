@@ -256,12 +256,13 @@ class RecapScriptScene extends RecapScene {
     ];
     _stats = [
       for (final cue in spec.cues)
-        if (cue.beat.stat != null) RecapStatView(cue, stage, textScale),
+        if (cue.beat.stat != null) RecapStatView(cue, stage, textScale, chapter: spec.chapter),
     ];
     _dialogs = [
       for (final cue in spec.cues)
         if (cue.beat.talk != null)
-          RecapDialog(cue, stage, textScale, waits: _waits(cue)),
+          RecapDialog(cue, stage, textScale,
+              chapter: spec.chapter, waits: _waits(cue)),
     ];
     if (spec.side case final step?) {
       _side = RecapSideView(step, data, stage, textScale);

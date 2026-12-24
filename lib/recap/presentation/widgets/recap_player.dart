@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
@@ -157,6 +158,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
                       builder: (context, _) {
                         final index = _playback.index;
                         final still = media.disableAnimations;
+                        RecapType.calm = still;
                         return RepaintBoundary(
                           key: ValueKey(still ? index : -1),
                           child: Semantics(

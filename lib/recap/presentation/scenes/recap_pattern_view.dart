@@ -90,7 +90,8 @@ class RecapPatternView {
           closingAt: bandageAt + 4.4),
     };
     _text = RecapStatView(
-        RecapCue(RecapBeat.stat(stat), 0, beat.rest), stage, textScale);
+        RecapCue(RecapBeat.stat(stat), 0, beat.rest), stage, textScale,
+        chapter: 2);
     label = [
       stat.label,
       if (beat == RecapBeatOfDay.shoe) _card!.card.label,

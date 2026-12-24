@@ -71,7 +71,8 @@ class RecapVillageView {
         RecapStatView(
             RecapCue(RecapBeat.stat(stat), 0, until),
             stage,
-            textScale),
+            textScale,
+            chapter: 4),
     ];
     if (beat == RecapVillageBeat.seed) {
       _card = RecapItemCard(

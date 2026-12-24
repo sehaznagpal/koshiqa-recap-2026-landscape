@@ -6,17 +6,14 @@ Apply these to every chapter. They live in the shared widgets:
 
 ### Text
 
-- Every screen has at most: top line, hero, closing line. All centred.
-- Top line: Space Grotesk Medium 20px. Closing line: Regular 16px.
-- Number hero on the open scene: slanted pixel number, one fixed size
-  everywhere, including percentages (the size at which "43,12,480" fills about
-  84% of the screen width). No auto-scaling.
-- Statement hero: Space Grotesk Bold 40px, always this size.
-- Card hero: Space Grotesk Bold, numbers 64px, statements 36px.
-- Gaps: 14px top line to hero, 14px hero to closing line, measured from the
-  visible letters, not the font's line height.
-- The top line starts at the same height on every screen.
-- Balance line breaks. Never leave a single word alone on the last line.
+- Type lives only in `lib/recap/constants/recap_type.dart`: six chapters, three
+  roles (Subheading, Display, Body). No text styles inside screens.
+- One Display per screen, never above 72; numbers shrink to fit, never wrap.
+- Text block centred, starting 60px down, 32px side margins. Body max 3 lines,
+  no word alone on the last line.
+- Display motion per chapter is in `recap_headline.dart`. No typewriter (except
+  Torty's dialog), bounce or spin.
+- No boxes or outlines behind text; switch dark/light to suit the sky.
 - No clouds, sun, kites or board behind text.
 - Whenever Torty stops, his centre is at 24% of the screen width, fully
   visible, in every scene and behind every card (`RecapDimens.tortyX`). Fit

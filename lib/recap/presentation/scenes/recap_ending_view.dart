@@ -8,6 +8,7 @@ import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_text_styles.dart';
+import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
@@ -204,7 +205,7 @@ class RecapEndingView {
     _text(
         canvas,
         RecapStrings.cardOwner(data.userName),
-        RecapTextStyles.title.copyWith(fontSize: 72),
+        RecapType.of(5).display(size: 72),
         const Offset(460, 90));
     canvas.save();
     canvas.translate(card.width / 2, 138);
@@ -241,7 +242,7 @@ class RecapEndingView {
       _text(
           canvas,
           RecapStrings.cardNames[tile.item!.name]!,
-          RecapTextStyles.title.copyWith(fontSize: 40),
+          RecapType.of(5).sub.copyWith(fontSize: 34),
           Offset(_tile(i).center.dx, _tile(i).bottom - 38),
           max: _tileSize.width - 16,
           alpha: recapSpan(now, at, at + 0.3),
@@ -274,7 +275,7 @@ class RecapEndingView {
         RecapStrings.cardTotals(
             NumberFormat.decimalPattern('en_IN').format(data.totalSteps),
             data.activeDays),
-        RecapTextStyles.bodyLarge.copyWith(fontSize: 40),
+        RecapType.of(5).body.copyWith(fontSize: 34),
         const Offset(460, 1255),
         alpha: words);
     if (words > 0) {
@@ -286,7 +287,7 @@ class RecapEndingView {
       _text(
           canvas,
           RecapStrings.brandBand,
-          RecapTextStyles.title.copyWith(fontSize: 88, letterSpacing: 14),
+          RecapType.of(5).display(size: 72).copyWith(letterSpacing: 6),
           Offset(467, card.height - 75),
           alpha: words,
           colour: RecapColors.paper);
@@ -364,13 +365,12 @@ class RecapEndingView {
     part('button_ink', Rect.fromLTWH(rect.left, rect.top, rect.width, 52),
         theme.ink);
     _text(canvas, RecapStrings.share,
-        RecapTextStyles.button.copyWith(fontSize: 32), rect.center.translate(0, -3),
+        RecapType.of(5).sub.copyWith(fontSize: 24), rect.center.translate(0, -3),
         alpha: alpha, colour: theme.label);
     _text(
         canvas,
         RecapStrings.watchAgain,
-        RecapTextStyles.bodySmall
-            .copyWith(fontSize: 16, decoration: TextDecoration.underline),
+        RecapType.of(5).body.copyWith(fontSize: 16, decoration: TextDecoration.underline),
         watchLink(height).center.translate(0, rise),
         alpha: alpha);
   }

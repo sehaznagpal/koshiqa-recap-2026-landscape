@@ -9,15 +9,17 @@ const double _bleed = 16;
 /// Live text rasterised once in white, then tinted as it is painted so it can
 /// follow the scene's colours.
 class RecapTextImage {
-  RecapTextImage(String text, TextStyle style, {double textScale = 1})
-      : this._(text, style, textScale, null);
+  RecapTextImage(String text, TextStyle style,
+      {double textScale = 1, bool pad = false})
+      : this._(text, style, textScale, null, pad ? 8 : 0);
 
   /// Only the top edge of the glyphs, [shine] units deep.
   RecapTextImage.shine(String text, TextStyle style, double shine)
-      : this._(text, style, 1, shine);
+      : this._(text, style, 1, shine, 0);
 
   RecapTextImage._(
-      String text, TextStyle style, double textScale, double? shine) {
+      String text, TextStyle style, double textScale, double? shine,
+      this._pad) {
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
@@ -28,6 +30,7 @@ class RecapTextImage {
     size = Size(width + _bleed, height + _bleed);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(_density);
+    canvas.translate(_pad, _pad);
     painter.paint(canvas, Offset.zero);
     if (shine != null) {
       canvas.saveLayer(null, Paint()..blendMode = BlendMode.dstOut);
@@ -41,6 +44,7 @@ class RecapTextImage {
     painter.dispose();
   }
 
+  final double _pad;
   late final Size size;
   late final double width, height;
   late final ui.Image _image;
@@ -54,7 +58,7 @@ class RecapTextImage {
     canvas.drawImageRect(
       _image,
       Rect.fromLTWH(0, 0, _image.width.toDouble(), _image.height.toDouble()),
-      topLeft & size,
+      (topLeft - Offset(_pad, _pad)) & size,
       _paint,
     );
   }

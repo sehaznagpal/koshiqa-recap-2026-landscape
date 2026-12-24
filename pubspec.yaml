@@ -35,3 +35,45 @@ flutter:
     - assets/recap/
     # Picked up by google_fonts in place of a download at run time.
     - assets/fonts/
+  fonts:
+    - family: RType_GeistPixel
+      fonts:
+        - asset: assets/fonts/type/GeistPixel.ttf
+    - family: RType_Gambetta
+      fonts:
+        - asset: assets/fonts/type/Gambetta.ttf
+    - family: RType_Flecha
+      fonts:
+        - asset: assets/fonts/type/FlechaM.otf
+    - family: RType_Gilroy
+      fonts:
+        - asset: assets/fonts/type/GilroyLight.otf
+    - family: RType_Newsreader
+      fonts:
+        - asset: assets/fonts/type/Newsreader.ttf
+    - family: RType_Geist
+      fonts:
+        - asset: assets/fonts/type/Geist.ttf
+    - family: RType_Instrument
+      fonts:
+        - asset: assets/fonts/type/InstrumentSans.ttf
+    - family: RType_Host
+      fonts:
+        - asset: assets/fonts/type/HostGrotesk.ttf
+    - family: RType_Outfit
+      fonts:
+        - asset: assets/fonts/type/Outfit.ttf
+    - family: RType_Garamond
+      fonts:
+        - asset: assets/fonts/type/Garamond.ttf
+        - asset: assets/fonts/type/GaramondMedium.ttf
+          weight: 500
+    - family: RType_DMSans
+      fonts:
+        - asset: assets/fonts/type/DMSans.ttf
+    - family: RType_Funnel
+      fonts:
+        - asset: assets/fonts/type/Funnel.ttf
+    - family: RType_DMMono
+      fonts:
+        - asset: assets/fonts/type/DMMono.ttf

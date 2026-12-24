@@ -5,7 +5,7 @@ import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
-import 'package:koshiqa/recap/constants/recap_text_styles.dart';
+import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_text_image.dart';
@@ -18,13 +18,15 @@ import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 /// staying over his head. Everything in it is laid out from the box's own
 /// corner.
 class RecapDialog {
-  RecapDialog(this.cue, this.stage, double textScale, {this.waits = true})
-      : _words = RecapWords(cue.beat.talk!, RecapTextStyles.dialog,
+  RecapDialog(this.cue, this.stage, double textScale,
+      {required int chapter, this.waits = true})
+      : _words = RecapWords(cue.beat.talk!, RecapType.of(chapter).body,
             maxWidth: RecapDimens.dialogWidth - _pad * 2,
             textScale: textScale,
             centred: false),
         _times = recapTalkTimes(cue.beat.talk!),
-        _tag = RecapTextImage(RecapStrings.speaker, RecapTextStyles.tag);
+        _tag = RecapTextImage(
+            RecapStrings.speaker, RecapType.of(chapter).body);
 
   final RecapCue cue;
   final RecapStage stage;
@@ -109,7 +111,7 @@ class RecapDialog {
 
     canvas.drawRect(Rect.fromLTWH(15, -12, _tag.width + 18, 27),
         Paint()..color = theme.ink.withValues(alpha: shown));
-    _tag.paint(canvas, const Offset(24, -12), theme.dialog, shown);
+    _tag.paint(canvas, Offset(24, 1.5 - _tag.height / 2), theme.dialog, shown);
     canvas.restore();
   }
 

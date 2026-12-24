@@ -63,6 +63,7 @@ class RecapSideView {
               _saidUntil),
           stage,
           textScale,
+          chapter: 3,
           waits: false);
     }
     if (step < items.length) {

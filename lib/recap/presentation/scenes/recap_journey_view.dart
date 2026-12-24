@@ -7,7 +7,7 @@ import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
-import 'package:koshiqa/recap/constants/recap_text_styles.dart';
+import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_depth_scene.dart';
@@ -335,7 +335,12 @@ class RecapJourneyView {
 
   RecapTextImage _label(String text, double size, FontWeight weight) =>
       _labels['$text|$size'] ??=
-          RecapTextImage(text, RecapTextStyles.card(size, weight));
+          RecapTextImage(
+              text,
+              size >= 40
+                  ? RecapType.of(1).display(size: size)
+                  : RecapType.of(1).body.copyWith(fontSize: size),
+              pad: true);
 
   /// The welcome boards beside the path, in front of the mist, about his
   /// height. The weather falls only thinly over them.

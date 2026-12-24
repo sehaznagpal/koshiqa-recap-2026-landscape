@@ -56,7 +56,7 @@ class RecapWords {
     dot.dispose();
     final images = [
       for (final part in text.split(' '))
-        RecapTextImage(part, style, textScale: textScale),
+        RecapTextImage(part, style, textScale: textScale, pad: true),
     ];
     lineHeight = images.first.height;
     var breaks = _breaks(images, gap, maxWidth);
@@ -169,7 +169,8 @@ class RecapWords {
         final at = Offset(start + word.x, top + word.line * lineHeight);
         canvas.save();
         canvas.clipRect(
-            Rect.fromLTWH(at.dx - 6, at.dy, word.image.width + 12, lineHeight));
+            Rect.fromLTWH(
+            at.dx - 8, at.dy - 6, word.image.width + 16, lineHeight + 10));
         word.image.paint(canvas, at + Offset(0, (1 - enter) * lineHeight),
             color, (1 - leave) * opacity);
         canvas.restore();

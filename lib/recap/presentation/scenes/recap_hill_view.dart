@@ -85,13 +85,15 @@ class RecapHillView {
             count: true,
             countFor: _waveFor);
     _text = RecapStatView(
-        RecapCue(RecapBeat.stat(stat), 0, restOf(beat)), stage, textScale);
+        RecapCue(RecapBeat.stat(stat), 0, restOf(beat)), stage, textScale,
+        chapter: 5);
     final said = RecapStrings.lookUp(data.userName);
     if (beat == RecapHillBeat.steps) {
       _dialog = RecapDialog(
           RecapCue(RecapBeat.talk(said), _saidAt, _saidUntil(said)),
           stage,
           textScale,
+          chapter: 5,
           waits: false);
     }
     label = [if (_dialog != null) said, stat.label].join(' ');
