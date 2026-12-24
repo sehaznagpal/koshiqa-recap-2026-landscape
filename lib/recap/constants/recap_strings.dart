@@ -116,7 +116,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
     'whistle': "TORTY'S WHISTLE",
     'backpack': 'BACKPACK',
     'torch': 'TORCH',
-    'seed': 'SEED',
+    'seed': 'WATERING CAN',
   };
   static String cardTotals(String steps, int days) =>
       '$steps steps in $days days';
@@ -184,16 +184,20 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
 
   // Community.
   static const String started = 'You started Hyderabad';
-  static const String alone = 'Alone.';
+  static const String alone = 'alone.';
   static const String hadTeam = 'By Madhya\u00A0Pradesh, you were';
   static String team(int n) => 'a team of $n.';
   static const String broughtIn = 'You brought in';
+  static const String teamOf = 'a team of ';
   static const String people = 'people.';
+  static const String person = 'person.';
+  static const String tree = 'tree.';
+  static const String koshiqaYear = 'Koshiqa, 2026';
   static const String walkingToday =
       "They're walking today because of you.";
   static const String streakBroken = 'Streak broken';
   static const String youPlanted = 'You planted';
-  static const String bigShade = 'trees. Small seeds, big shade.';
+  static const String bigShade = 'Small seeds, big shade.';
 
   // Koshiqa.
   static String lookUp(String name) =>

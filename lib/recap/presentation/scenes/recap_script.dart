@@ -562,7 +562,7 @@ List<RecapScreenSpec> _community(RecapDataEntity data) {
         chapter: 4,
         duration: beat.rest,
         stops: [RecapStop(beat.rest, beat.rest)],
-        tail: RecapVillageBeat.tail,
+        tail: beat.tail,
         village: beat,
         fromDark: beat == RecapVillageBeat.team,
         walkIn: false,

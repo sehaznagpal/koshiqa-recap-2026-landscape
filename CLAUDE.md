@@ -2,7 +2,8 @@
 
 Apply these to every chapter. They live in the shared widgets:
 `lib/recap/presentation/scenes/recap_stat_view.dart` (stat text block) and
-`recap_item_card.dart` (item card). Use those rather than drawing text by hand.
+`recap_item_card.dart` (item card). Chapters 5 and 6 use `recap_sky_group.dart`
+(a centred column). Use those rather than drawing text by hand.
 
 ### Chapters 1 and 2: motion
 
@@ -82,7 +83,8 @@ Apply these to every chapter. They live in the shared widgets:
   boards and props around him (board right, Torty left, item between, nothing
   overlapping); never move the camera or Torty to make room.
 - One story = one tap. Related lines play by themselves.
-- Picked-up items get the item card. Normal stats never do.
+- Picked-up items get the item card. Normal stats never do. The torch and the
+  watering can have no card: they are shown being used.
 
 ### Contests (chapter 2)
 
@@ -94,6 +96,20 @@ Apply these to every chapter. They live in the shared widgets:
   with.
 - Closing lines use `RecapType.aside` (upright body face, 18) and stay on one line whenever they fit at
   14 or larger.
+
+### Community and Koshiqa (chapters 5 and 6)
+
+- Text is one centred column, sentence case, with no slow counting. It sits high
+  in open sky and ends at least 24 above the rooftops, hills or Torty. These
+  screens are all set the same way, and ignore the horizon centring rule.
+- Chapters connect physically: the end of one is the first frame of the next.
+- Lights and props stay in their place. Nothing glows or slides along with
+  Torty.
+- No crowds, silhouettes or extra characters.
+- Water, smoke and similar effects always start from a clearly visible object,
+  away from Torty's body.
+- Both hill screens carry a tiny "Koshiqa, 2026" above the first line (13, 70%).
+  No logo.
 
 ### Stickers
 

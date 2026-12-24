@@ -24,7 +24,6 @@ enum RecapCardKind {
   bullseye,
   clock,
   backpack,
-  sapling
 }
 
 /// What one picked-up item's card says.
@@ -94,7 +93,6 @@ class RecapCard {
         RecapCardKind.bullseye => RecapItem.bingo,
         RecapCardKind.clock => RecapItem.clock,
         RecapCardKind.backpack => RecapItem.backpack,
-        RecapCardKind.sapling => RecapItem.seed,
       };
 
   String get label => [
@@ -149,13 +147,6 @@ const Map<RecapCardKind, _Look> _looks = {
   ),
   RecapCardKind.backpack: _blue,
   RecapCardKind.yoyo: _blue,
-  RecapCardKind.sapling: (
-    Color(0xFFD3EBC0),
-    Color(0xFF1E3A16),
-    Color(0xFF8A3A10),
-    Color(0xFF1E3A16),
-    Color(0xFFF4FFE8)
-  ),
   RecapCardKind.shoe: (
     Color(0xFFF7923A),
     Color(0xFF2B1205),
@@ -251,7 +242,6 @@ class RecapItemCard {
         RecapCardKind.crown =>
           1,
         RecapCardKind.shoe => 2,
-        RecapCardKind.sapling => 4,
         _ => 3,
       });
 
@@ -402,52 +392,7 @@ class RecapItemCard {
         RecapCardKind.bullseye => _bullseye(canvas, s),
         RecapCardKind.clock => _clock(canvas, s),
         RecapCardKind.backpack => _backpack(canvas, s),
-        RecapCardKind.sapling => _sapling(canvas, s),
       };
-
-  /// The number, and a tree climbing each side of the box and out past it.
-  double _sapling(Canvas? canvas, double s) {
-    final count = Curves.easeInOut.transform(recapSpan(s, 0.6, 1.8));
-    final height =
-        _counted(canvas, s, (card.total * count).round(), 1.4) + _pad;
-    if (canvas == null) return height;
-    for (final (x, way, from) in const [(8.0, 1.0, 1.6), (width - 8, -1.0, 2.3)]) {
-      final grow = Curves.easeInOut.transform(recapSpan(s, from, from + 1.8));
-      if (grow <= 0) continue;
-      final top = height - (height + 24) * grow;
-      canvas.drawLine(
-          Offset(x, height),
-          Offset(x, top),
-          Paint()
-            ..strokeWidth = 7
-            ..color = const Color(0xFF7A5236));
-      for (var i = 0; i < 6; i++) {
-        final y = height - (height + 24) * (i + 1) / 6;
-        if (y < top) break;
-        canvas.drawOval(
-            Rect.fromCenter(
-                center: Offset(x + (i.isEven ? way : -way) * 12, y + 6),
-                width: 22,
-                height: 12),
-            Paint()..color = const Color(0xFF5FA04E));
-      }
-      for (final (dx, dy, r) in const [(0.0, 0.0, 20.0), (14.0, 8.0, 14.0)]) {
-        canvas.drawCircle(Offset(x + way * dx, top + dy), r * grow,
-            Paint()..color = const Color(0xFF6FBF4A));
-      }
-      // A few leaves drifting down.
-      for (var i = 0; i < 3; i++) {
-        final p = (s * 0.3 + i / 3) % 1;
-        canvas.drawRect(
-            Rect.fromLTWH(x + way * (20 + 10 * sin(p * 9 + i)),
-                top + p * height * 0.7, 6, 4),
-            Paint()
-              ..color = const Color(0xFF8ACB5C).withValues(alpha: 1 - p));
-      }
-    }
-    _item(canvas, const Offset(_mid, 0), _art);
-    return height;
-  }
 
   /// The top line, a number at [value] and the closing lines from [at].
   double _counted(Canvas? canvas, double s, int value, double at) {
