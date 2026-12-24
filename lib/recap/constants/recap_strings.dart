@@ -124,8 +124,8 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const Map<String, String> cardNames = {
     'trophy': 'TROPHY',
     'star': 'STAR',
-    'boomerang': 'BOOMERANG',
-    'crown': 'CROWN',
+    'yoyo': 'YO-YO',
+    'queencrown': 'CROWN',
     'bolt': 'LIGHTNING BOLT',
     'flame': 'FLAME',
     'bandage': 'BANDAGE',
