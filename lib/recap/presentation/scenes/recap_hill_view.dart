@@ -54,7 +54,7 @@ class RecapHillView {
             style: type
                 .bodyAt(RecapLayout.label)
                 .copyWith(color: white.withValues(alpha: 0.7))),
-        textDirection: TextDirection.ltr)
+        textDirection: ui.TextDirection.ltr)
       ..layout();
     // Kept on the trees' screen too, for where the lanterns hang.
     _first = RecapSkyGroup([
