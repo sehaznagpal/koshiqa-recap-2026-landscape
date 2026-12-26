@@ -88,8 +88,7 @@
 - One story = one tap. Related lines play by themselves.
 - The hour screen (chapter 3) shows the real sky at that hour, India time:
   sunrise 5-8, high sun 8-16, sunset 16-19, rising moon and stars 19-5.
-- Picked-up items get the item card. Normal stats never do. The torch and the
-  watering can have no card: they are shown being used.
+- Picked-up items are unlocked into the inventory. Normal stats never are.
 
 ### Contests (chapter 2)
 
@@ -163,14 +162,14 @@ One shared widget, `recap_dialog.dart`. Never draw his words any other way.
 - Opens and closes with a small quick scale from the tail.
 - He keeps his expression: no mouth movement or new poses.
 
-### Item card
+### Stat layout and item unlock
 
-- Same width and top on every card; height fits the content, 28px top and
-  bottom, 24 at the sides, everything centred.
-- Every item gets its own treatment and animation. A box is optional. When
-  there is one, it uses the pixel outline (`recapFrame`): stepped corners, a
-  light inner border and a dark outer line, around the card's own fill.
-- Order: lead, hero, closing line, graphic, item, "You found:" and name,
-  reason, "Together" line.
-- The crown is its card's star: about 130 wide on the top edge, with sun rays
-  from behind it over the sky and behind the card, never inside it.
+- There is no item card. Every stat stands directly on the scene
+  (`type/recap_block.dart`), its highlight box centred at
+  `RecapSpace.highlightAt`. Short screens give up gaps and graphics, never text.
+- Every item goes through `scenes/recap_item_show.dart`: he stops beside it,
+  it floats straight up, plays, pops, flies into its slot, then Torty says what
+  he has unlocked. No bending, blur or panel behind the stat.
+- The inventory (`scenes/recap_inventory.dart`) is shared with the share card:
+  unlock order, one row up to 7, two rows up to 14, never "+N".
+  `?items=N` in the link tries other totals.

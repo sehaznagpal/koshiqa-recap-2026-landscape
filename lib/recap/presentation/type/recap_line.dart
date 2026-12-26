@@ -10,7 +10,8 @@ class RecapSet {
   RecapSet(this.text, this.role,
       {double max = RecapSpace.textWide,
       Color colour = RecapTone.white,
-      TextStyle? style}) {
+      TextStyle? style,
+      String? strong}) {
     var sized = style ?? role.style(colour);
     // A number that would not fit is set smaller; nothing else ever is.
     if (role == RecapRole.number) {
@@ -29,7 +30,7 @@ class RecapSet {
         ? [text]
         : [for (final part in text.split('\n')) ..._split(part, sized, max)];
     for (final line in breaks) {
-      final painter = _lay(line, sized);
+      final painter = _lay(line, sized, strong);
       _lines.add((line, painter));
       width = _max(width, painter.width);
     }
@@ -37,10 +38,21 @@ class RecapSet {
 
   static double _max(double a, double b) => max(a, b);
 
-  static TextPainter _lay(String text, TextStyle style) => TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: TextDirection.ltr)
-    ..layout();
+  /// [strong], where the line holds it, is set in Sora SemiBold.
+  static TextPainter _lay(String text, TextStyle style, [String? strong]) {
+    final at = strong == null ? -1 : text.indexOf(strong);
+    final span = at < 0
+        ? TextSpan(text: text, style: style)
+        : TextSpan(style: style, children: [
+            TextSpan(text: text.substring(0, at)),
+            TextSpan(
+                text: strong,
+                style: RecapFonts.sora(style.fontSize!)
+                    .copyWith(color: style.color, height: style.height)),
+            TextSpan(text: text.substring(at + strong!.length)),
+          ]);
+    return TextPainter(text: span, textDirection: TextDirection.ltr)..layout();
+  }
 
   /// Even lines, split on normal spaces only, and never one word alone on the
   /// last.

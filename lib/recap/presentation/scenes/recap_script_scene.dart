@@ -37,7 +37,6 @@ import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 class RecapScriptScene extends RecapScene {
   RecapScriptScene(this.spec, this.stage,
       {required this.data,
-      required this.carried,
       required this.segment,
       required this.segments,
       this.chapters = const [],
@@ -83,8 +82,6 @@ class RecapScriptScene extends RecapScene {
       ? null
       : RecapEndingView(stage, data);
 
-  /// Items already in the shell.
-  final int carried;
 
   /// This screen's place among its chapter's.
   final int segment, segments;

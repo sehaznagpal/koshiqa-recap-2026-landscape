@@ -2,11 +2,8 @@ import 'package:koshiqa/recap/domain/entities/recap_sticker_type.dart';
 import 'package:koshiqa/recap/domain/entities/recap_story_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_pattern_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script_scene.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_side_view.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_village_view.dart';
 
 /// Turns the script into scenes sharing one world.
 abstract final class RecapSceneRegistry {
@@ -18,7 +15,6 @@ abstract final class RecapSceneRegistry {
     final stage = RecapStage(art);
     final script = recapScript(story.data);
     final scenes = <RecapScriptScene>[];
-    var carried = 0;
     final walk = [
       for (final spec in script)
         if (spec.leg case (final journey, _)) journey,
@@ -37,26 +33,11 @@ abstract final class RecapSceneRegistry {
       final all = [for (var j = 0; j < script.length; j++) if (own(j)) j];
       scenes.add(RecapScriptScene(spec, stage,
           data: story.data,
-          carried: carried,
           segment: all.indexOf(i),
           segments: all.length,
           chapters: chapters,
           behind:
               spec.chapter == 2 || spec.chapter == 3 ? walk : null));
-      if (spec.trophy != null ||
-          spec.village == RecapVillageBeat.torch ||
-          spec.village == RecapVillageBeat.can) {
-        carried++;
-      }
-      if (spec.side case final step?
-          when step < recapSideItems(story.data).length) {
-        carried++;
-      }
-      carried += switch (spec.pattern) {
-        RecapBeatOfDay.bolt => 1,
-        RecapBeatOfDay.shoe => 2,
-        _ => 0,
-      };
     }
     return scenes;
   }

@@ -17,7 +17,8 @@ import 'package:koshiqa/recap/presentation/type/recap_line.dart';
 /// above him, and types each line where it will stay. Its words are set left,
 /// centre or right by which third of the screen he opens it in.
 class RecapDialog {
-  RecapDialog(this.cue, this.stage, double textScale)
+  RecapDialog(this.cue, this.stage, double textScale,
+      {this.wide = _textWide, this.strong})
       : _times = recapTalkTimes(cue.beat.talk!);
 
   final RecapCue cue;
@@ -26,7 +27,11 @@ class RecapDialog {
 
   /// The breaks come from the whole sentence, so no word jumps lines.
   late final RecapSet _set = RecapSet(cue.beat.talk!, RecapRole.bubble,
-      max: _textWide, colour: _ink);
+      max: wide, colour: _ink, strong: strong);
+
+  /// The widest its text may be, and the words set in the title face.
+  final double wide;
+  final String? strong;
 
   static const double _textWide = 252;
   static const Color _ink = Color(0xFF2B1B57);
@@ -177,6 +182,9 @@ class RecapDialog {
     canvas.restore();
     canvas.restore();
   }
+
+  /// Its text as it is broken.
+  List<String> get lines => _set.lines;
 
   void dispose() => _set.dispose();
 }

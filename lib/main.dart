@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'dart:convert';
 
+import 'package:koshiqa/recap/presentation/scenes/recap_inventory.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:koshiqa/recap/di/recap_di.dart';
@@ -70,6 +71,7 @@ Map<String, String> _choices() {
 Route<void> _route(RouteSettings settings) {
   final link = Uri.parse(settings.name ?? '/');
   sandboxDate = DateTime.tryParse(link.queryParameters['date'] ?? '');
+  recapItemLimit = int.tryParse(link.queryParameters['items'] ?? '');
   SandboxChapter? chapter;
   for (final candidate in sandboxChapters) {
     if (candidate.route == link.path &&

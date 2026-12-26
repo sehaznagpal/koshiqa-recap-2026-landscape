@@ -16,6 +16,7 @@ import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_console_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_inventory.dart';
 
 /// The share card: one template filled from [RecapHighlight.of]. It is laid
 /// out in its Figma units, and the console screen and the shared image both
@@ -64,18 +65,10 @@ class RecapEndingView {
   static const double _dropFrom = RecapTimings.cardFrom + 0.8;
   static const double _dropGap = 0.06, _dropFor = 0.25;
 
-  List<RecapHighlight> get _row {
-    final items = [
-      for (final h in highlights)
-        if (h.count != null) h,
-    ];
-    // The one on show comes first.
-    final lead = items.indexWhere((h) => h.item == _now.item);
-    if (lead > 0) items.insert(0, items.removeAt(lead));
-    return items;
-  }
+  /// Every item, in the order they were unlocked.
+  late final List<RecapItem> _row = recapCollection(data);
 
-  int get _tiles => min(_row.length, 7);
+  int get _tiles => _row.length;
 
   double get actionsAt => _dropFrom + _tiles * _dropGap + _dropFor;
 
@@ -122,18 +115,23 @@ class RecapEndingView {
       160,
       26);
 
-  static Rect _slot(int i) => Rect.fromLTWH(16 + 42.0 * i, 508, 38, 38);
+  /// The inventory, between the stat boxes and the foot: one row, or two of
+  /// smaller slots.
+  late final List<Rect> _slots = _tiles > 7
+      ? recapItemSlots(_tiles,
+          centre: 161, top: 499, side: 30, across: 4, down: 4)
+      : recapItemSlots(_tiles, centre: 161, top: 508, side: 38, across: 4);
 
   /// A tap on the screen at [at]; an item jumps to its highlight.
   void tap(Offset at, double height) {
     final (origin, scale) = _place(height);
     final local = (at - origin) / scale;
-    final row = _row;
-    final shown = row.length > 7 ? 6 : row.length;
-    for (var i = 0; i < shown; i++) {
-      if (!_slot(i).inflate(2).contains(local)) continue;
-      final to = highlights.indexOf(row[i]);
-      _show(to, to > _index ? 1 : -1);
+    for (var i = 0; i < _tiles; i++) {
+      if (!_slots[i].inflate(2).contains(local)) continue;
+      var to = highlights
+          .indexWhere((h) => h.item == _row[i] && h.count != null);
+      if (to < 0) to = highlights.indexWhere((h) => h.item == _row[i]);
+      if (to >= 0) _show(to, to > _index ? 1 : -1);
       return;
     }
   }
@@ -296,45 +294,34 @@ class RecapEndingView {
   }
 
   void _collected(Canvas canvas, double now) {
-    final row = _row;
-    final more = row.length > 7;
-    final shown = more ? 6 : row.length;
     final paint = Paint()..isAntiAlias = false;
-    for (var i = 0; i < shown + (more ? 1 : 0); i++) {
+    for (var i = 0; i < _tiles; i++) {
       final p = recapSpan(now, _dropFrom + i * _dropGap,
           _dropFrom + i * _dropGap + _dropFor);
       if (p <= 0) continue;
       canvas.save();
       canvas.translate(0, -18 * (1 - Curves.easeOutCubic.transform(p)));
-      final slot = _slot(i);
-      if (i == shown) {
-        canvas.drawPath(
-            _stepped(slot, 2), paint..color = _ink.withValues(alpha: p));
-        _text(canvas, '+${row.length - shown}', _sans(14, 600),
-            RecapColors.opaque, slot.center - const Offset(0, 9),
-            align: 0, max: 32, alpha: p);
-      } else {
-        void edge(Rect r, int colour) => canvas.drawRect(
-            r, paint..color = Color(colour).withValues(alpha: p));
-        edge(slot, 0xFFEBCB92);
-        edge(Rect.fromLTWH(slot.left, slot.top, 38, 2), 0xFFC99A5B);
-        edge(Rect.fromLTWH(slot.left, slot.top, 2, 38), 0xFFC99A5B);
-        edge(Rect.fromLTWH(slot.left, slot.bottom - 2, 38, 2), 0xFFFFF3D6);
-        edge(Rect.fromLTWH(slot.right - 2, slot.top, 2, 38), 0xFFFFF3D6);
-        _item(canvas, row[i].item, slot.center - const Offset(0, 1), 32, p);
+      final slot = _slots[i];
+      recapSlot(canvas, stage.art.items[_row[i]]!, slot, RecapSlot.active,
+          alpha: p);
+      final count = highlights
+          .where((h) => h.item == _row[i] && h.count != null)
+          .firstOrNull
+          ?.count;
+      if (count != null) {
         // Its number, on a dark tag at the corner.
         final style = _sans(9.5, 600).copyWith(height: 12 / 9.5);
         final measure = TextPainter(
-            text: TextSpan(text: row[i].count, style: style),
+            text: TextSpan(text: count, style: style),
             textDirection: TextDirection.ltr)
           ..layout();
         final wide = min(measure.width, 30.0) + 6;
         measure.dispose();
         canvas.drawRect(
-            Rect.fromLTWH(slot.right - wide, slot.top + 26, wide, 12),
+            Rect.fromLTWH(slot.right - wide, slot.bottom - 12, wide, 12),
             paint..color = _ink.withValues(alpha: p));
-        _text(canvas, row[i].count!, style, RecapColors.opaque,
-            Offset(slot.right - 3, slot.top + 26),
+        _text(canvas, count, style, RecapColors.opaque,
+            Offset(slot.right - 3, slot.bottom - 12),
             align: 1, max: 30, alpha: p);
       }
       canvas.restore();
