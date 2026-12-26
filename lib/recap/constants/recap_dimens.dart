@@ -77,8 +77,6 @@ abstract final class RecapDimens {
   static const double barFeet = 0.78;
   static const double barDip = 4;
 
-  static const int lanternCount = 48;
-
   /// The shared image, and the room kept under it for its actions.
   static const Size card = Size(920, 1480);
   static const Size shareImage = Size(1080, 1920);

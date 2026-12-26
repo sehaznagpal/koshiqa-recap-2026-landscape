@@ -8,7 +8,8 @@ import 'package:koshiqa/recap/constants/recap_assets.dart';
 import 'package:koshiqa/recap/constants/recap_text_styles.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_ink.dart';
 
-/// Every view of Torty. The walk frames stay together and in order.
+/// Every view of Torty. The walk frames stay together and in order. Faces the
+/// art has no drawing of borrow the nearest one.
 enum RecapPose {
   happy('happy'),
   blink('blink'),
@@ -27,25 +28,58 @@ enum RecapPose {
   walk5('walk5'),
   walk6('walk6'),
   walk7('walk7'),
-  suspicious('suspicious'),
-  starstruck('starstruck'),
-  proud('proud'),
-  yawn('yawn'),
-  curious('curious'),
-  zapped('zapped'),
-  dizzy('dizzy'),
-  sniff('sniff'),
-  scrunch('scrunch'),
-  teary('teary'),
-  hug('hug'),
-  wink('wink');
+  suspicious('thinking'),
+  starstruck('laugh'),
+  proud('happy'),
+  yawn('blink'),
+  curious('thinking'),
+  zapped('worried'),
+  dizzy('worried'),
+  sniff('thinking'),
+  scrunch('blink'),
+  teary('worried'),
+  hug('hold'),
+  wink('laugh'),
+  hold('hold'),
+  torchUp('torch_up'),
+  sideCrouch('side_crouch'),
+  sideAir('side_air'),
+  sideLand('side_land');
 
   const RecapPose(this.file);
   final String file;
 }
 
 /// Things Torty finds and keeps in his shell.
-enum RecapItem { trophy, star, boomerang, crown, bolt, flame, bandage, clock, bingo, gloves, whistle, backpack, torch, seed, rocket, yoyo, queencrown, medal, shoe }
+enum RecapItem {
+  trophy,
+  star,
+  boomerang,
+  crown,
+  bolt,
+  flame,
+  bandage,
+  clock,
+  bingo,
+  gloves,
+  whistle,
+  backpack,
+  torch,
+  wateringCan('wateringcan'),
+  rocket,
+  yoyo,
+  queencrown,
+  medal,
+  shoe;
+
+  const RecapItem([this._file]);
+  final String? _file;
+  String get file => _file ?? name;
+
+  /// Whether the art comes in a second, larger drawing for cards.
+  bool get drawnLarge =>
+      !const [star, boomerang, flame, medal].contains(this);
+}
 
 Future<ui.Image> recapImage(String asset) async {
   final data = await rootBundle.load(asset);
@@ -73,12 +107,20 @@ class RecapArt {
   const RecapArt(
       {required this.torty,
       required this.vector,
-      required this.items});
+      required this.items,
+      required this.large,
+      required this.lanterns});
 
 
   final List<ui.Image> torty;
   final Map<String, ui.Image> vector;
-  final Map<RecapItem, ui.Image> items;
+
+  /// [items] are the small drawings, for the path and clouds; [large] the ones
+  /// for cards. Neither is ever scaled up.
+  final Map<RecapItem, ui.Image> items, large;
+
+  /// The sky lantern, small to large.
+  final List<ui.Image> lanterns;
 
   /// Adds the street as it is before its lights come on.
   static Future<void> darkStreet(Map<String, ui.Image> vector) async {
@@ -205,8 +247,17 @@ class RecapArt {
       },
       items: {
         for (final item in RecapItem.values)
-          item: await recapImage(RecapAssets.item(item.name)),
+          item: await recapImage(RecapAssets.item(item.file)),
       },
+      large: {
+        for (final item in RecapItem.values)
+          item: await recapImage(RecapAssets.item(
+              item.drawnLarge ? '${item.file}_large' : item.file)),
+      },
+      lanterns: [
+        for (final size in const ['small', 'medium', 'large'])
+          await recapImage(RecapAssets.item('lantern_$size')),
+      ],
     );
     await darkStreet(art.vector);
     return art;

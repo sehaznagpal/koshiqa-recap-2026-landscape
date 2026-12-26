@@ -315,7 +315,7 @@ class RecapHighlight {
             headline:
                 '${data.treesPlanted} ${s(data.treesPlanted, 'tree')}',
             line: 'Small seeds, big shade.',
-            item: RecapItem.seed,
+            item: RecapItem.wateringCan,
             count: '${data.treesPlanted}',
             scene: at(RecapLandSet.hill, RecapColors.openSky),
             pose: RecapPose.happy,

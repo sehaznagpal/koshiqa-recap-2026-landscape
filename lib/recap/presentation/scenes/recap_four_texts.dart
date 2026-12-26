@@ -188,7 +188,7 @@ enum RecapHourSky { sunrise, day, sunset, night }
 class RecapEveningText {
   RecapEveningText(this.peak) : hour = RecapStrings.hour(peak) {
     final type = RecapType.of(2);
-    _lead = RecapInkLine(RecapStrings.favouriteHour, type.bodyAt(18));
+    _lead = RecapInkLine(RecapStrings.favouriteHour, type.bodyAt(RecapLayout.support));
     _hour = RecapInkLine(hour, type.displayAt(RecapLayout.longNumber),
         maxWidth: _radius * 2 - 16);
   }
@@ -421,11 +421,11 @@ class RecapEveningText {
 class RecapPatchText {
   RecapPatchText(int times, this.at) {
     final type = RecapType.of(2);
-    _lead = RecapInkLine(RecapStrings.patchedIt, type.bodyAt(18));
+    _lead = RecapInkLine(RecapStrings.patchedIt, type.bodyAt(RecapLayout.support));
     _number = RecapInkLine('$times', type.displayAt(RecapLayout.number));
     _times =
         RecapInkLine(RecapStrings.times, type.displayAt(RecapLayout.statement));
-    _good = RecapInkLine(RecapStrings.goodAsNew, type.bodyAt(18));
+    _good = RecapInkLine(RecapStrings.goodAsNew, type.bodyAt(RecapLayout.support));
   }
 
   static const Color _navy = Color(0xFF14235C);

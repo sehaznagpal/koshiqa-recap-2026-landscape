@@ -46,7 +46,7 @@ class RecapPickup {
   static double opensFor(RecapCard card) =>
       opens + (card.kind == RecapCardKind.yoyo ? play : 0);
 
-  static const double size = 64;
+  static const double size = 60;
 
   /// How far in front of him it lies when he takes it.
   static const double reach = 50;
@@ -95,8 +95,7 @@ class RecapPickup {
       canvas.save();
       canvas.translate(at.dx, at.dy);
       canvas.rotate((s - held) * 16);
-      stage.image(canvas, stage.art.items[item]!,
-          Rect.fromCenter(center: Offset.zero, width: 36, height: 36));
+      stage.item(canvas, item, Offset.zero, 30);
       canvas.restore();
       return;
     }
@@ -107,7 +106,6 @@ class RecapPickup {
         Offset(x + 28, feet - 58), ease(grab, react))!;
     centre = Offset.lerp(
         centre, yoyo ? hand : Offset(x, head - 22), ease(lift, held))!;
-    stage.image(canvas, stage.art.items[item]!,
-        Rect.fromCenter(center: centre, width: size, height: size));
+    stage.item(canvas, item, centre, size);
   }
 }

@@ -66,7 +66,6 @@ class RecapHeadline {
     _lines.clear();
     _images.clear();
     _size = size * RecapType.unit;
-    final weights = [type.displayWeight];
     final style = type.display(size: size);
     RecapTextImage draw(String part, TextStyle style) =>
         RecapTextImage(part, style, pad: true);
@@ -160,10 +159,7 @@ class RecapHeadline {
         painter.dispose();
       }
     }
-    for (final weight in weights) {
-      final face = type.display(size: size, weight: weight);
-      _images.add({for (final part in needed) part: draw(part, face)});
-    }
+    _images.add({for (final part in needed) part: draw(part, style)});
     _widest = _lines.reduce(max);
   }
 

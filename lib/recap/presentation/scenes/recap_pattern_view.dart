@@ -58,7 +58,7 @@ class _Find {
   /// Where it is taken from, in front of him.
   static const double reach = 50;
 
-  static const double size = 56;
+  static const double size = 60;
 
   double walked(double t) =>
       first * recapSpan(t, at, at + seen) +
@@ -320,8 +320,7 @@ class RecapPatternView {
     canvas.save();
     canvas.translate(centre.dx, centre.dy);
     canvas.rotate(turn);
-    stage.image(canvas, stage.art.items[item]!,
-        Rect.fromCenter(center: Offset.zero, width: side, height: side));
+    stage.item(canvas, item, Offset.zero, side);
     canvas.restore();
   }
 

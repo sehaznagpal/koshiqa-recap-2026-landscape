@@ -74,6 +74,43 @@ class RecapStage {
     );
   }
 
+  /// Pixel art, set down on whole device pixels.
+  void sprite(Canvas canvas, ui.Image art, Rect to, [double alpha = 1]) {
+    final m = canvas.getTransform();
+    // Turned or leaning art is left where it is.
+    if (m[1] != 0 || m[4] != 0 || m[0] <= 0 || m[5] <= 0) {
+      image(canvas, art, to, alpha);
+      return;
+    }
+    double x(double v) => ((v * m[0] + m[12]).roundToDouble() - m[12]) / m[0];
+    double y(double v) => ((v * m[5] + m[13]).roundToDouble() - m[13]) / m[5];
+    final left = x(to.left), top = y(to.top);
+    image(
+        canvas,
+        art,
+        Rect.fromLTWH(
+            left,
+            top,
+            (to.width * m[0]).roundToDouble() / m[0],
+            (to.height * m[5]).roundToDouble() / m[5]),
+        alpha);
+  }
+
+  static const double small = 60, large = 108;
+
+  /// A found item [side] across: the small drawing up to 60, the large one
+  /// beyond it, so neither is ever scaled up.
+  void item(Canvas canvas, RecapItem item, Offset centre,
+      [double side = small, double alpha = 1]) {
+    final big = side > small;
+    final across = min(side, big ? large : small);
+    sprite(
+        canvas,
+        (big ? art.large : art.items)[item]!,
+        Rect.fromCenter(center: centre, width: across, height: across),
+        alpha);
+  }
+
   void vector(Canvas canvas, String name, Rect to, [double alpha = 1]) =>
       image(canvas, art.vector[name]!, to, alpha);
 
@@ -268,7 +305,7 @@ class RecapStage {
       canvas.drawRect(
           Rect.fromLTWH(middle - width / 2, ground + y, width, 2), paint);
     }
-    image(
+    sprite(
       canvas,
       art.torty[pose.index],
       Offset(RecapDimens.tortyLeft + shift, headTop(height) - lift + 3) &

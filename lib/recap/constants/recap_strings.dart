@@ -137,7 +137,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
     'whistle': "TORTY'S WHISTLE",
     'backpack': 'BACKPACK',
     'torch': 'TORCH',
-    'seed': 'WATERING CAN',
+    'wateringCan': 'WATERING CAN',
   };
   static String cardTotals(String steps, int days) =>
       '$steps steps in $days days';

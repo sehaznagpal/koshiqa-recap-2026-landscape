@@ -1,36 +1,20 @@
-import 'dart:ui';
-
 import 'package:flutter/painting.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 
 /// How a chapter's Display arrives.
 enum RecapMove { odometer, weigh, letters, float, grow, glow }
 
-class _Face {
-  const _Face(this.family, this.size, this.spacing, this.line,
-      {this.weight = 400,
-      this.axes = const [],
-      this.italic = false,
-      this.upper = false});
-  final String family;
-
-  /// Size at a 358 wide screen, letter spacing and line height in percent.
-  final double size, spacing, line, weight;
-  final List<FontVariation> axes;
-  final bool italic, upper;
-}
-
-/// The only type on the recap: six chapters, three roles each. Story text is
-/// drawn white and tinted as it is painted.
+/// The only type on the recap: Sora SemiBold for numbers, key phrases and item
+/// names, Work Sans Medium for everything else. Story text is drawn white and
+/// tinted as it is painted.
 class RecapType {
-  const RecapType._(this.move, this.colour, this.dark, this.gap, this._sub,
-      this._display, this._body);
+  const RecapType._(this.move, this.colour, this.dark, this.gap);
 
   final RecapMove move;
   final Color colour, dark;
   final double gap;
-  final _Face _sub, _display, _body;
 
   /// Design units to one unit of the 358 wide screen the sizes are given for.
   static const double unit = RecapDimens.designWidth / 358;
@@ -44,46 +28,42 @@ class RecapType {
   /// Set while the system asks for reduced motion.
   static bool calm = false;
 
-  static TextStyle _style(_Face face, double size, double weight) => TextStyle(
-        fontFamily: face.family,
-        fontStyle: face.italic ? FontStyle.italic : FontStyle.normal,
-        fontSize: size,
-        height: face.line / 100,
-        letterSpacing: size * face.spacing / 100,
-        fontWeight: FontWeight.values[(weight / 100).round() - 1],
-        fontVariations: [...face.axes, FontVariation('wght', weight)],
-        leadingDistribution: TextLeadingDistribution.even,
-        color: RecapColors.opaque,
-      );
+  static const double _number = 56, _around = 24, _bubble = 16;
 
-  /// A supporting line: the chapter's body face, upright and regular.
-  TextStyle get aside => _style(_body, RecapLayout.support * unit, 400);
+  /// Numbers, key phrases and item names.
+  static TextStyle key(double size) => GoogleFonts.sora(
+      fontSize: size,
+      height: size > 30 ? 1.05 : 1.3,
+      fontWeight: FontWeight.w600,
+      color: RecapColors.opaque)
+      .copyWith(leadingDistribution: TextLeadingDistribution.even);
 
-  TextStyle get sub => _style(_sub, _sub.size * unit, _sub.weight);
-  /// The pixel % beside a chapter 2 number.
-  TextStyle get percent => _style(
-      const _Face('RType_GeistPixel', 40, 0, 100,
-          axes: [FontVariation('ELSH', 20)]),
-      40 * unit,
-      400);
+  /// Everything else.
+  static TextStyle text(double size) => GoogleFonts.workSans(
+      fontSize: size,
+      height: 1.35,
+      fontWeight: FontWeight.w500,
+      color: RecapColors.opaque)
+      .copyWith(leadingDistribution: TextLeadingDistribution.even);
 
-  /// Whether the Subheading is set in capitals.
-  bool get upper => _sub.upper;
+  /// A supporting line.
+  TextStyle get aside => text(RecapLayout.support * unit);
 
-  TextStyle get body => _style(_body, _body.size * unit, _body.weight);
-  double get subSize => _sub.size * unit;
-  double get bodySize => _body.size * unit;
-  double get displaySize => _display.size * unit;
-  double get displayWeight => _display.weight;
+  TextStyle get sub => key(_around);
+  TextStyle get percent => key(40 * unit);
+  TextStyle get body => text(_bubble);
+  double get subSize => _around;
+  double get bodySize => _bubble;
+  double get displaySize => _number;
 
   /// Each face at a size of the caller's own.
-  TextStyle subAt(double size) => _style(_sub, size, _sub.weight);
-  TextStyle bodyAt(double size) => _style(_body, size, _body.weight);
-  TextStyle displayAt(double size) => _style(_display, size, _display.weight);
+  TextStyle subAt(double size) => key(size);
+  TextStyle bodyAt(double size) => text(size);
+  TextStyle displayAt(double size) => key(size);
 
-  /// The Display face at [size] (in 358 wide units) and [weight].
-  TextStyle display({double? size, double? weight}) => _style(
-      _display, (size ?? _display.size) * unit, weight ?? _display.weight);
+  /// The number face at [size], in 358 wide units.
+  TextStyle display({double? size}) =>
+      key(size == null ? _number : size * unit);
 
   /// The chapter's colour on a sky that carries it, else the other one.
   Color on(Color sky, {Color? colour}) {
@@ -101,57 +81,12 @@ class RecapType {
   static RecapType of(int chapter) => _all[chapter.clamp(0, 5)];
 
   static const List<RecapType> _all = [
-    RecapType._(
-        RecapMove.odometer,
-        _navy,
-        _navy,
-        12,
-        _Face('RType_GeistPixel', 28, -6, 86,
-            axes: [FontVariation('ELSH', 20)]),
-        _Face('RType_Newsreader', 66, -5, 100),
-        _Face('RType_Geist', 16, -1, 140)),
-    // Contests: chapter 1's faces, in navy.
-    RecapType._(
-        RecapMove.weigh,
-        _navy,
-        _navy,
-        12,
-        _Face('RType_GeistPixel', 28, -6, 86,
-            axes: [FontVariation('ELSH', 20)]),
-        _Face('RType_Newsreader', 66, -5, 100),
-        _Face('RType_Geist', 16, -1, 140)),
-    RecapType._(
-        RecapMove.letters,
-        light,
-        _navy,
-        10,
-        _Face('RType_DMMono', 13, 4, 130, upper: true),
-        _Face('RType_Funnel', 64, -6, 100, weight: 600),
-        _Face('RType_Funnel', 17, -1, 140)),
-    RecapType._(
-        RecapMove.float,
-        _navy,
-        _navy,
-        8,
-        _Face('RType_Gilroy', 30, -3, 110, weight: 300),
-        _Face('RType_Gilroy', 72, -4, 100, weight: 300),
-        _Face('RType_Outfit', 17, 0, 140)),
-    RecapType._(
-        RecapMove.grow,
-        light,
-        _navy,
-        8,
-        _Face('RType_Garamond', 32, -3, 104),
-        _Face('RType_Garamond', 72, -4, 100, weight: 500),
-        _Face('RType_DMSans', 16, -1, 140, weight: 500)),
-    RecapType._(
-        RecapMove.glow,
-        light,
-        _navy,
-        10,
-        _Face('RType_Funnel', 26, -4, 110, weight: 300),
-        _Face('RType_Funnel', 56, -6, 104, weight: 300),
-        _Face('RType_DMMono', 14, -2, 150)),
+    RecapType._(RecapMove.odometer, _navy, _navy, 12),
+    RecapType._(RecapMove.weigh, _navy, _navy, 12),
+    RecapType._(RecapMove.letters, light, _navy, 10),
+    RecapType._(RecapMove.float, _navy, _navy, 8),
+    RecapType._(RecapMove.grow, light, _navy, 8),
+    RecapType._(RecapMove.glow, light, _navy, 10),
   ];
 }
 
@@ -160,10 +95,10 @@ abstract final class RecapLayout {
   static const double screen = RecapDimens.designWidth;
   static const double side = 24;
   static const double wide = screen - side * 2;
-  static const double number = 70, longNumber = 56;
-  static const double statement = 32, support = 18, label = 13;
+  static const double number = 56, longNumber = 56;
+  static const double statement = 24, support = 24, label = 13;
   static const double gap = 12, punch = 32;
-  static const double kicker = 15, punchline = 22;
+  static const double kicker = 15, punchline = 24;
   static const double rise = 0.5, leave = 0.3, stagger = 0.12;
 
   /// The longest an exit may take.

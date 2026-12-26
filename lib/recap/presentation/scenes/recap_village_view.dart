@@ -28,9 +28,9 @@ enum RecapVillageBeat {
   /// Its tail walks him on to where the park begins.
   torch(6.2, tail: 1.8),
 
-  /// The watering can, kept under the seed's name. Its tail walks him to the
+  /// The watering can. Its tail walks him to the
   /// foot of the next chapter's hill.
-  seed(8.6, tail: 1.4);
+  can(8.6, tail: 1.4);
 
   const RecapVillageBeat(this.rest, {this.tail = 0.6});
   final double rest;
@@ -157,7 +157,7 @@ class RecapVillageView {
   /// The pouring starts at [_pours] and takes [_each] a sapling.
   static const double _pours = 1.8;
   double get _each => min(1.9, 4.2 / max(1, _trees));
-  double get _apart => min(60.0, 220.0 / max(1, _trees));
+  double get _apart => min(18.0, 60.0 / max(1, _trees));
 
   /// The garden bed's left end as the watering screen opens.
   static const double _bedAt = 182;
@@ -348,10 +348,10 @@ class RecapVillageView {
     }
   }
 
-  static const double _handSide = 56;
+  static const double _handSide = 60;
 
   /// From the burning art's middle to the heart of its flame.
-  static const double _flame = 0.176;
+  static const double _flame = 0.25;
 
   /// The burning torch on the path.
   void _lying(Canvas canvas, double height, double x) {
@@ -359,8 +359,8 @@ class RecapVillageView {
     _item(canvas, RecapItem.torch, at, _handSide, 1);
   }
 
-  Offset _hand(double height) =>
-      Offset(_x + 34, RecapStage.headTop(height) + 44);
+  /// Held in front of him, then raised in the fist of the torch pose.
+  Offset _hand(double height) => Offset(_x, RecapStage.feet(height) - 36);
 
   /// Picked off the path, lifted high, then into his shell.
   void _torch(Canvas canvas, double t, double height, double away) {
@@ -371,7 +371,7 @@ class RecapVillageView {
         Offset(_x + 50 + _toTorch * (1 - _ease(t, 0, 1)), feet - 26);
     var at = Offset.lerp(lying, _hand(height), _ease(t, 1.6, 2.1))!;
     at = Offset.lerp(
-        at, Offset(_x + 38, head - 6), _ease(t, _lifts, _lights))!;
+        at, Offset(_x - 40, head + 16), _ease(t, _lifts, _lights))!;
     var side = _handSide;
     if (away > 0) {
       final p = Curves.easeInCubic.transform(recapSpan(away, 0, 0.6));
@@ -401,20 +401,11 @@ class RecapVillageView {
     void block(double x, double y, double w, double h, Color colour) =>
         canvas.drawRect(
             Rect.fromLTWH(x.roundToDouble(), y, w, h), paint..color = colour);
-    // Dark soil, then the stone border in front of it.
-    block(left, soil - 4, wide, 10, const Color(0xFF3A2430));
-    for (var x = 6.0; x < wide - 6; x += 14) {
-      block(left + x, soil - 2, 4, 4, const Color(0xFF52343C));
-    }
-    for (var x = 0.0; x < wide; x += 16) {
-      final w = min(14.0, wide - x);
-      block(left + x, soil + 6, w, 8, const Color(0xFF6E5F80));
-      block(left + x, soil + 6, w, 2, const Color(0xFF9A8AAC));
-      block(left + x, soil + 12, w, 2, const Color(0xFF4A3F5C));
-    }
-    for (final end in [left - 6, left + wide]) {
-      block(end, soil - 6, 6, 20, const Color(0xFF6E5F80));
-      block(end, soil - 6, 6, 2, const Color(0xFF9A8AAC));
+    // One small patch of soil on the ground as it is.
+    block(left - 2, soil - 2, wide + 4, 4, const Color(0xFF52343C));
+    block(left - 8, soil + 2, wide + 16, 6, const Color(0xFF3A2430));
+    for (var x = 2.0; x < wide - 2; x += 10) {
+      block(left + x, soil + 2, 4, 2, const Color(0xFF52343C));
     }
     for (var i = 0; i < _trees; i++) {
       final x = _sapling(i) - walked;
@@ -433,11 +424,11 @@ class RecapVillageView {
     }
   }
 
-  static const double _canSide = 56;
+  static const double _canSide = 60;
 
   void _canLying(Canvas canvas, double height, double x) => _item(
       canvas,
-      RecapItem.seed,
+      RecapItem.wateringCan,
       Offset(x, RecapStage.feet(height) - 22),
       _canSide,
       1);
@@ -448,7 +439,7 @@ class RecapVillageView {
     final feet = RecapStage.feet(height);
     final lying =
         Offset(_x + 56 - _toCan * _ease(t, 0, 0.6), feet - 22);
-    final held = Offset(_x + 30, feet - 52);
+    final held = Offset(_x + 8, feet - 36);
     var at = Offset.lerp(lying, held, _ease(t, 1, 1.6))!;
     var side = _canSide;
     var tilt = 0.0, pour = 0.0;
@@ -468,13 +459,13 @@ class RecapVillageView {
     canvas.save();
     canvas.translate(at.dx, at.dy);
     canvas.rotate(tilt);
-    _item(canvas, RecapItem.seed, Offset.zero, side, 1);
+    _item(canvas, RecapItem.wateringCan, Offset.zero, side, 1);
     canvas.restore();
 
     if (pour <= 0) return;
     final rose = at +
-        Offset(side * (0.34 * cos(tilt) + 0.1 * sin(tilt)),
-            side * (0.34 * sin(tilt) - 0.1 * cos(tilt)));
+        Offset(side * (0.33 * cos(tilt) + 0.22 * sin(tilt)),
+            side * (0.33 * sin(tilt) - 0.22 * cos(tilt)));
     // It falls on the soil by its sapling and nowhere else.
     final onto =
         Offset(_sapling(sapling) - _walked(t, away), _soil(height));
@@ -492,8 +483,7 @@ class RecapVillageView {
 
   void _item(Canvas canvas, RecapItem item, Offset centre, double side,
           double alpha) =>
-      stage.image(canvas, stage.art.items[item]!,
-          Rect.fromCenter(center: centre, width: side, height: side), alpha);
+      stage.item(canvas, item, centre, side, alpha);
 
   void _torty(
       Canvas canvas, double t, double height, double away, double breath) {
@@ -527,10 +517,10 @@ class RecapVillageView {
           pose = step(t);
         } else if (t < 1.4) {
           pose = RecapPose.curious;
-        } else if (t >= _lifts && t < _speaks) {
-          pose = RecapPose.starstruck;
-        } else if (t >= _speaks && t < 5) {
-          pose = RecapPose.proud;
+        } else if (t >= 1.6 && t < _lifts) {
+          pose = RecapPose.hold;
+        } else if (t >= _lifts && away <= 0) {
+          pose = RecapPose.torchUp;
         }
         // Down to take it, then a heave as it goes.
         lean = 0.2 * sin(pi * recapSpan(t, 1.3, 1.9)) -
@@ -541,7 +531,11 @@ class RecapVillageView {
               for (var i = 0; i < _trees; i++) i
             ].any((i) =>
                 t >= _pours + i * _each && t < _pours + (i + 0.3) * _each);
-        if (walking) pose = step(t);
+        if (walking) {
+          pose = step(t);
+        } else if (t >= 1.6) {
+          pose = RecapPose.hold;
+        }
         lean = 0.2 * sin(pi * recapSpan(t, 0.7, 1.3));
     }
     if (on) {

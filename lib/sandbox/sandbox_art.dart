@@ -89,7 +89,7 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
     if (pattern) ...[RecapItem.bolt, RecapItem.shoe, RecapItem.bandage],
     if (specs.any((spec) => spec.village != null)) ...[
       RecapItem.torch,
-      RecapItem.seed,
+      RecapItem.wateringCan,
     ],
     if (specs.any((spec) => spec.trophy != null)) RecapItem.trophy,
     if (specs.any((spec) => spec.leg != null)) RecapItem.medal,
@@ -109,14 +109,22 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
       name: blank,
   };
   final items = {for (final item in RecapItem.values) item: blank};
+  final large = {for (final item in RecapItem.values) item: blank};
   final torty = List.filled(RecapPose.values.length, blank);
+  final lanterns = [
+    for (final size in const ['small', 'medium', 'large'])
+      await recapImage(RecapAssets.item('lantern_$size')),
+  ];
 
   Future<void> draw(String name) async =>
       vector[name] = name.startsWith('depth_')
           ? await recapImage(RecapAssets.depth(name))
           : await recapSvg(RecapAssets.svg(name));
-  Future<void> item(RecapItem item) async =>
-      items[item] = await recapImage(RecapAssets.item(item.name));
+  Future<void> item(RecapItem item) async {
+    items[item] = await recapImage(RecapAssets.item(item.file));
+    large[item] = await recapImage(RecapAssets.item(
+        item.drawnLarge ? '${item.file}_large' : item.file));
+  }
 
   final walking = number == 3 ||
       specs.any((spec) => spec.leg != null || spec.handoff != null);
@@ -144,5 +152,10 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
   ]));
 
   await RecapArt.darkStreet(vector);
-  return RecapArt(torty: torty, vector: vector, items: items);
+  return RecapArt(
+      torty: torty,
+      vector: vector,
+      items: items,
+      large: large,
+      lanterns: lanterns);
 }

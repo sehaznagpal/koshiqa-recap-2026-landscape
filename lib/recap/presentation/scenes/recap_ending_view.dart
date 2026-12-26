@@ -257,7 +257,7 @@ class RecapEndingView {
     }
     _image(canvas, stage.art.torty[h.pose.index],
         const Rect.fromLTWH(116, 118, 80, 100));
-    if (h.holds) _item(canvas, h.item, const Offset(156, 84), 66);
+    if (h.holds) _item(canvas, h.item, const Offset(156, 84), 60);
   }
 
   void _avatar(Canvas canvas) {

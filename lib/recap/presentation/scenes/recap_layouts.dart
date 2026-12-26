@@ -481,7 +481,7 @@ class _Highlight extends RecapTextLayout {
     final words = [
       for (final word in stat.closing!.split(' ')) _line(word, type.bodyAt(16))
     ];
-    final answer = _line(stat.unit!, type.bodyAt(20));
+    final answer = _line(stat.unit!, type.bodyAt(RecapLayout.support));
     final row = words.fold(-space, (w, l) => w + l.width + space);
     final blockWide = key.width + side * 2;
     final blockTall = key.ascent + key.descent + edge * 2;

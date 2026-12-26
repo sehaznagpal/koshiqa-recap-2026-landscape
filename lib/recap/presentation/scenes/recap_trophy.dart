@@ -32,7 +32,7 @@ class RecapTrophy {
   /// After the tap: the trophy is fully in, then a breath before he sets off.
   static const double setsOff = fall + 0.2;
 
-  static const double size = 64;
+  static const double size = 60;
 
   /// Where it lies, at the right edge of the path.
   static const double lies = 312;
@@ -68,8 +68,7 @@ class RecapTrophy {
 
   static void _image(Canvas canvas, RecapStage stage, Offset centre,
           double side) =>
-      stage.image(canvas, stage.art.items[RecapItem.trophy]!,
-          Rect.fromCenter(center: centre, width: side, height: side));
+      stage.item(canvas, RecapItem.trophy, centre, side);
 
   /// Lying on the path, [x] across the screen.
   static void paintLying(

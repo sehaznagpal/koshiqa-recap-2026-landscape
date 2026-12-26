@@ -423,7 +423,7 @@ class RecapJourneyView {
     canvas.clipRect(Rect.fromLTWH(0, middle - window / 2, _w, window));
     void month(int i, double offset, double alpha) {
       final image = _labels['${months[i]}|month'] ??= RecapTextImage(
-          months[i], RecapType.of(1).display(size: 20, weight: 600),
+          months[i], RecapType.of(1).display(size: 20),
           pad: true);
       image.paint(
           canvas,

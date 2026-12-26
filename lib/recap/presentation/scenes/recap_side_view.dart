@@ -429,7 +429,7 @@ class RecapSideView {
             : (since < _stops
                 ? _stand()
                 : (jump.turned
-                    ? RecapPose.side
+                    ? jump.pose
                     : (since < _leap ? RecapPose.curious : RecapPose.happy))),
         sx: jump.sx,
         sy: jump.sy,
@@ -521,7 +521,7 @@ class RecapSideView {
       // Waiting on it, part hidden by a puff.
       if (k > step && !(k == step + 1 && t >= land + 0.9)) {
         _image(canvas, items[k - 1],
-            Offset(at.dx + inward * 62, at.dy - 26 + sink), 56,
+            Offset(at.dx + inward * 62, at.dy - 26 + sink), 60,
             flip: inward < 0, alpha: alpha);
         _cloud(canvas, at.dx + inward * 68, at.dy - 6 + sink, 56, alpha);
       }
@@ -617,8 +617,7 @@ class RecapSideView {
     canvas.translate(centre.dx, centre.dy);
     canvas.rotate(turn);
     if (flip) canvas.scale(-1, 1);
-    stage.image(canvas, stage.art.items[item]!,
-        Rect.fromCenter(center: Offset.zero, width: side, height: side), alpha);
+    stage.item(canvas, item, Offset.zero, side, alpha);
     canvas.restore();
   }
 
@@ -686,7 +685,7 @@ class RecapSideView {
         default:
       }
     }
-    if (jump.turned) pose = RecapPose.side;
+    if (jump.turned) pose = jump.pose;
 
     // He faces the way he jumps, then in toward the middle.
     final flip = jump.turned ? way < 0 : at.dx > _w / 2;
@@ -708,7 +707,7 @@ class RecapSideView {
         RecapItem.clock => since < 0.4
             ? RecapPose.yawn
             : (since < 1 ? RecapPose.zapped : RecapPose.happy),
-        _ => since < 0.8 ? RecapPose.hug : RecapPose.proud,
+        _ => RecapPose.hold,
       };
       if (since > 2.4) pose = _stand();
     }
@@ -740,7 +739,7 @@ class RecapSideView {
     Offset beside(double dx, double dy) => feet + Offset(dx * face, dy);
     var at = Offset.lerp(
         beside(62, -26), beside(26, -46), _ease(s, 0.6, 0.9))!;
-    var side = 56.0;
+    var side = 60.0;
     var turn = 0.0;
 
     switch (item) {
@@ -764,7 +763,7 @@ class RecapSideView {
       case RecapItem.backpack:
         final hug = _ease(since, 0, 0.3);
         at = Offset.lerp(at, beside(0, -40), hug)!;
-        side = 56 + 10 * hug;
+        side = 60 + 6 * hug;
         // Then onto his back, behind him.
         if (since >= 0.9) {
           at = beside(-36, -50);
@@ -916,7 +915,7 @@ class RecapSideView {
       sx = jump.sx;
       sy = jump.sy;
       if (jump.turned) {
-        pose = RecapPose.side;
+        pose = jump.pose;
         flip = face < 0;
       }
       RecapJump.puff(canvas, top, t - (on + onAir));
@@ -929,7 +928,7 @@ class RecapSideView {
       at = jump.at;
       sx = jump.sx;
       sy = jump.sy;
-      if (jump.turned) pose = RecapPose.side;
+      if (jump.turned) pose = jump.pose;
     }
     _torty(canvas, height, at - Offset(0, t < off ? breath : 0), pose,
         sx: sx, sy: sy, flip: flip);
