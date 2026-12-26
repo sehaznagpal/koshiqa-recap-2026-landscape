@@ -66,20 +66,63 @@ class RecapLand {
 }
 
 class _Move {
-  const _Move(this.from, this.to, this.x0, this.x1, this.gait, this.curve);
-  final double from, to, x0, x1;
+  const _Move(this.from, this.to, this.x0, this.x1, this.h0, this.h1,
+      this.gait, this.curve);
+  final double from, to;
+
+  /// The camera, and where he is across the screen. Their sum is where he is
+  /// in the world.
+  final double x0, x1, h0, h1;
   final RecapGait gait;
   final Curve curve;
 }
 
+/// One pace, eased at its ends.
+class _Steady extends Curve {
+  const _Steady(this.whole);
+  final double whole;
+
+  @override
+  double transformInternal(double t) => recapSteady(t * whole, whole);
+}
+
+/// Sets off at full pace and comes to rest.
+class _Settling extends Curve {
+  const _Settling();
+
+  @override
+  double transformInternal(double t) => t * (2 - t);
+}
+
+/// An item lying in the world, noticed at [start].
+class RecapFind {
+  const RecapFind(this.card,
+      {required this.start,
+      required this.x,
+      required this.drop,
+      required this.noticed,
+      required this.reacts});
+
+  final RecapCard card;
+  final double start, x;
+
+  /// When the tap sends the card away.
+  final double drop;
+
+  /// His face as he notices it, and once it has gone to the card.
+  final RecapPose noticed, reacts;
+
+  RecapItem get item => card.item;
+}
+
 /// The walk across every land, planned ahead so that any moment of it can be
-/// drawn. The camera is wherever Torty is.
+/// drawn. The camera follows him, and he only ever goes forward.
 class RecapJourney {
-  RecapJourney._();
+  RecapJourney._(this.startsAt) : _h = startsAt;
 
   final List<RecapLand> lands = [];
   final List<RecapStep> steps = [];
-  final List<RecapPickup> pickups = [];
+  final List<RecapFind> pickups = [];
 
   /// Where each bridge starts; bridge i leads out of land i.
   final List<double> bridges = [];
@@ -106,11 +149,19 @@ class RecapJourney {
   /// land shows while he stands.
   static const double _approach = 230, _exit = 220;
 
-  /// Where an item lies when it waits between him and a welcome board.
-  static const double _between = 178;
   static const double _walk = 50;
 
-  double _time = 0, _x = 0;
+  /// Across the screen: in the middle for a stat, and further back with an
+  /// item ahead of him.
+  static const double _middle = RecapDimens.designWidth / 2;
+  static const double _back = RecapPickup.from;
+
+  /// Where he is across the screen as he steps into the first land, and the
+  /// pace he arrives at.
+  final double startsAt;
+  static const double pace = 80;
+
+  double _time = 0, _x = 0, _h;
 
   /// How far the camera trails after a skip, so it never cuts.
   double lag = 0;
@@ -135,21 +186,34 @@ class RecapJourney {
   _Move _move(double time) =>
       _moves.firstWhere((m) => time < m.to, orElse: () => _moves.last);
 
+  double _progress(_Move m, double time) =>
+      m.curve.transform(recapSpan(time, m.from, m.to));
+
   double _at(double time) {
     final m = _move(time);
-    final p = m.curve.transform(recapSpan(time, m.from, m.to));
-    return m.x0 + (m.x1 - m.x0) * p;
+    return m.x0 + (m.x1 - m.x0) * _progress(m, time);
+  }
+
+  /// Where he is across the screen.
+  double across(double time) {
+    final m = _move(time);
+    return m.h0 + (m.h1 - m.h0) * _progress(m, time);
   }
 
   RecapGait gait(double time) =>
       time >= _moves.last.to ? RecapGait.stand : _move(time).gait;
 
+  /// Moves the camera [distance], and him to [to] across the screen.
   void _go(double seconds, double distance, RecapGait gait,
-      [Curve curve = Curves.linear]) {
+      {Curve curve = Curves.linear, double? to}) {
     if (seconds <= 1e-6) return;
-    _moves.add(_Move(_time, _time + seconds, _x, _x + distance, gait, curve));
+    final h = to ?? _h;
+    assert(distance + h - _h >= 0, 'He never steps back.');
+    _moves.add(_Move(_time, _time + seconds, _x, _x + distance, _h, h,
+        gait, curve));
     _time += seconds;
     _x += distance;
+    _h = h;
   }
 
   void _stand(double until) => _go(until - _time, 0, RecapGait.stand);
@@ -178,42 +242,31 @@ class RecapJourney {
   static RecapCue _cue(RecapStat stat, double at, double until) =>
       RecapCue(RecapBeat.stat(stat), at, until);
 
-  /// An item lying ahead, taken from [_time] on; its card then closes the step
-  /// that began at [start].
+  /// An item lying ahead, noticed from [_time] on; its card then closes the
+  /// step that began at [start]. The camera has already stopped.
   void _find(int land, double start, RecapCard card,
       {required RecapPose noticed,
       required RecapPose reacts,
       List<RecapCue> cues = const [],
       List<String> months = const [],
       double monthsAt = 0,
-      double monthsUntil = 0,
-      bool standing = false}) {
+      double monthsUntil = 0}) {
+    assert(_h == _back);
     final from = _time;
     final rest = from -
         start +
-        RecapPickup.opensFor(card.item) +
+        RecapPickup.opens(card.item) +
         RecapCard.settles +
         RecapTimings.settled;
-    pickups.add(RecapPickup(card,
+    pickups.add(RecapFind(card,
         start: from,
-        // Across a standing scene it lies between him and the board.
-        x: _x +
-            (standing
-                ? _between - RecapDimens.tortyX
-                : RecapPickup.distance + RecapPickup.reach),
+        x: _x + RecapPickup.lies - RecapDimens.tortyX,
         drop: start + rest,
         noticed: noticed,
         reacts: reacts));
-    _stand(from + RecapPickup.walk);
-    const walking = RecapPickup.arrive - RecapPickup.walk;
-    // A few steps only, so the board never reaches him.
-    _go(
-        walking,
-        standing
-            ? _between - RecapDimens.tortyX - RecapPickup.reach
-            : RecapPickup.distance,
-        RecapGait.walk,
-        Curves.easeInOut);
+    _stand(from + RecapPickup.notice);
+    _go(RecapPickup.walk, 0, RecapGait.walk,
+        curve: const _Steady(RecapPickup.walk), to: RecapPickup.stop);
     _close(land, start, rest,
         after: RecapCard.fall,
         cues: cues,
@@ -236,9 +289,10 @@ class RecapJourney {
       DateFormat.MMMM().format(DateTime(2026, month));
 
   factory RecapJourney.from(RecapDataEntity data) {
-    final journey = RecapJourney._();
     // A missed contest has a land only if they came back for a later one.
     final last = data.contests.lastIndexWhere((c) => c.joined);
+    final rocket = data.contests.isNotEmpty && data.contests.first.joined;
+    final journey = RecapJourney._(rocket ? _back : _middle);
     for (final contest in data.contests.take(last + 1)) {
       journey.lands
           .add(RecapLand(contest, _skies[contest.name] ?? RecapSeason.spring));
@@ -264,7 +318,8 @@ class RecapJourney {
 
   /// The first land: what he joined, a nod, then the rocket.
   void _open(RecapDataEntity data, RecapContestEntity contest) {
-    _go(1.6, _walk * 1.6, RecapGait.walk, Curves.easeInOut);
+    // Straight on off the bridge, coming to rest.
+    _go(2, pace, RecapGait.walk, curve: const _Settling());
     const nod = 2.4, cleared = 4.8;
     final cue = _cue(
         RecapStat([
@@ -304,7 +359,9 @@ class RecapJourney {
         RecapTimings.bridgeCross *
             (_approach + bridgeLength / 2) /
             across);
-    _go(RecapTimings.bridgeCross, across, RecapGait.walk);
+    final item = land.contest.joined && (first || missed);
+    _go(RecapTimings.bridgeCross, across, RecapGait.walk,
+        to: item ? _back : _middle);
     land.board = _x;
     final there = _time - start;
     final month = land.contest.month;
@@ -364,8 +421,7 @@ class RecapJourney {
           reacts: first ? RecapPose.starstruck : RecapPose.suspicious,
           months: months,
           monthsAt: 0.3,
-          monthsUntil: there,
-          standing: true);
+          monthsUntil: there);
       return;
     }
 
@@ -404,7 +460,8 @@ class RecapJourney {
     _rates(data, land);
     if (data.stateRank > 0) {
       final start = _time;
-      _go(0.6, _walk * 0.6, RecapGait.walk, Curves.easeInOut);
+      _go(2.2, 200, RecapGait.walk,
+          curve: const _Steady(2.2), to: _back);
       _find(
           land,
           start,
@@ -417,9 +474,9 @@ class RecapJourney {
 
   /// He walks on, along the same road, into the next chapter.
   void _leave() {
-    const on = 1.4;
+    const on = 1.8;
     final last = steps.removeLast();
-    _go(on, _walk * on, RecapGait.walk);
+    _go(on, _walk * on, RecapGait.walk, to: _middle);
     steps.add(RecapStep(
         land: last.land,
         start: last.start,
@@ -438,13 +495,9 @@ class RecapJourney {
     final board = lands[land].board;
     final past =
         board == null ? 0.0 : board + RecapDimens.designWidth - _x;
-    if (past > _walk * RecapTimings.moveBetween) {
-      // Brisk, at no more than 18 frames a second.
-      _go(past / 80, past, RecapGait.walk);
-    } else {
-      _go(RecapTimings.moveBetween, _walk * RecapTimings.moveBetween,
-          RecapGait.walk, Curves.easeInOut);
-    }
+    // Brisk, at no more than 18 frames a second.
+    final far = max(past, _walk * 1.5);
+    _go(max(1.5, far / 80), far, RecapGait.walk, to: _middle);
     final cleared = _time - start;
     final rest = cleared + 1.3 + RecapTimings.settled;
     acts.add(RecapAct(start + cleared + 1,
@@ -468,8 +521,8 @@ class RecapJourney {
     final start = _time;
     // The question holds a moment before the number moves.
     const swap = 1.9 + 1.5 + 0.8;
-    _go(swap, _walk * swap, RecapGait.walk);
-    _go(RecapTimings.statCount, 220, RecapGait.run, Curves.easeInOut);
+    _go(swap, _walk * swap, RecapGait.walk, to: _middle);
+    _go(RecapTimings.statCount, 220, RecapGait.run, curve: Curves.easeInOut);
     // The last line follows once the number has landed.
     const rest = swap + RecapTimings.statCount + 1.4 + RecapTimings.settled;
     _close(land, start, rest, cues: [

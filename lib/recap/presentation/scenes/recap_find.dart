@@ -52,13 +52,17 @@ abstract final class RecapPlay {
   /// His raised hand in the torch pose.
   static Offset _raised(Offset at, double face) => _from(at, -38, -88, face);
 
+  /// Where a crown's middle is as it rests: its base over the top 5 of his
+  /// head, clear of his eyes.
+  static const double _worn = -138;
+
   /// Where it is as the card takes it.
   static Offset end(RecapItem item, Offset at, [double face = 1]) =>
       switch (item) {
         RecapItem.yoyo => _raised(at, face),
         RecapItem.rocket => _from(at, 30, -150, face),
         RecapItem.trophy => _from(at, 0, -142, face),
-        RecapItem.queencrown || RecapItem.crown => _from(at, 0, -112, face),
+        RecapItem.queencrown || RecapItem.crown => _from(at, 0, _worn, face),
         RecapItem.bandage => _from(at, 0, -40, face),
         RecapItem.backpack => _from(at, -36, -50, face),
         _ => _hands(at, face),
@@ -278,10 +282,12 @@ abstract final class RecapPlay {
       case RecapItem.trophy:
         draw(Offset.lerp(hands, end(item, at, face), ease(0, 0.45))!);
       case RecapItem.queencrown || RecapItem.crown:
-        // Up over him, then down onto his head.
-        final over = _from(at, 0, -146, face);
-        final rise = Offset.lerp(hands, over, ease(0, 0.5))!;
-        draw(Offset.lerp(rise, end(item, at, face), ease(0.55, 1.05))!);
+        // Up over him, gently down onto his head, and one small dip.
+        final over = _from(at, 0, _worn - 26, face);
+        final rise = Offset.lerp(hands, over, ease(0, 0.45))!;
+        final dip = 2 * sin(pi * recapSpan(u, 1.05, 1.25));
+        draw(Offset.lerp(rise, end(item, at, face), ease(0.55, 1.05))! +
+            Offset(0, (dip / 2).round() * 2));
       case RecapItem.bandage:
         draw(Offset.lerp(hands, end(item, at, face), ease(0, 0.35))!);
       case RecapItem.backpack:

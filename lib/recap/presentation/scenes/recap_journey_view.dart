@@ -55,23 +55,8 @@ class RecapJourneyView {
   double _previous = 0;
   final Map<String, RecapSet> _labels = {};
 
-  static double _ease(double t, double from, double to) =>
-      Curves.easeInOut.transform(recapSpan(t, from, to));
-
-  /// How far right of its usual place he stands: in the middle, except while
-  /// he finds something.
-  double _middle(double at) {
-    var k = _ease(at, 0, 0.6);
-    for (final pickup in journey.pickups) {
-      k *= 1 -
-          (_ease(at, pickup.start - 0.6, pickup.start) -
-              _ease(at, pickup.drop, pickup.drop + 0.6));
-    }
-    return k * RecapDimens.centreShift;
-  }
-
   /// Where he is across the screen, [t] seconds into this one.
-  double head(double t) => _home + _middle(_step.start + min(t, _end));
+  double head(double t) => journey.across(_step.start + min(t, _end));
   late final List<RecapItemCard> _cards = [
     for (final pickup in journey.pickups) RecapItemCard(pickup.card, stage),
   ];
@@ -134,7 +119,7 @@ class RecapJourneyView {
     for (final pickup in journey.pickups) {
       final now = at - pickup.start, before = now - (time - _previous);
       const grab = RecapPickup.grab;
-      final lands = RecapPickup.opensFor(pickup.item) + RecapCard.lands;
+      final lands = RecapPickup.opens(pickup.item) + RecapCard.lands;
       if (before < grab && now >= grab) keys.cue(RecapKey.o);
       if (before < lands && now >= lands) keys.buzz();
     }
@@ -167,7 +152,7 @@ class RecapJourneyView {
     if (found == null) return 0;
     final (i, s) = found;
     final drop = journey.pickups[i].drop;
-    final opens = RecapPickup.opensFor(journey.pickups[i].item);
+    final opens = RecapPickup.opens(journey.pickups[i].item);
     return Curves.easeInOut.transform(recapSpan(s, opens, opens + 0.6)) -
         Curves.easeInOut.transform(recapSpan(at, drop, drop + RecapCard.fall));
   }
@@ -249,12 +234,15 @@ class RecapJourneyView {
     }
     for (final back in const [true, false]) {
       for (final (i, bridge) in journey.bridges.indexed) {
-        _scenery.bridge(canvas, feet, screen(bridge), i, back: back);
+        _scenery.bridge(canvas, feet, screen(bridge), i,
+            back: back, torty: journey.across(at));
       }
       // On the walk in, whoever hands over draws it.
       if (walker) {
         _scenery.bridge(canvas, feet, screen(journey.entry), 0,
-            back: back, length: RecapJourney.entryLength);
+            back: back,
+            length: RecapJourney.entryLength,
+            torty: journey.across(at));
       }
     }
     if (sky) paintWeather(canvas, height, eased: _lull(t));
@@ -262,10 +250,10 @@ class RecapJourneyView {
     if (soft > 0.01) canvas.restore();
 
     if (!walker) return;
-    final drop = onBridge == 0
-        ? 0.0
-        : RecapScenery.drop(_onDeck(camera));
-    final across = shift + _middle(at);
+    final h = journey.across(at);
+    final deck = _onDeck(camera + h - _home);
+    final drop = onBridge == 0 ? 0.0 : RecapScenery.drop(deck);
+    final across = shift + h - _home;
     final hold = RecapHoldPoint(
         _home + across, RecapStage.headTop(height) + drop, feet + drop);
     // A skipping step or two of excitement over the water.
@@ -273,14 +261,14 @@ class RecapJourneyView {
     _paintRays(canvas, at, screen, height);
     _paintTorty(canvas, height, at, hold, shift, across,
         drop - breath - hop, resting);
-    _paintItems(canvas, at, camera, hold, screen, height);
+    _paintItems(canvas, at, camera, hold, height);
     if (t < leaveAt + RecapTimings.textLeave) {
       _paintMonths(canvas, t, height, leaveAt);
     }
     words?.call();
     for (final (i, pickup) in journey.pickups.indexed) {
       _cards[i].paint(canvas, height,
-          s: at - pickup.start - RecapPickup.opensFor(pickup.item),
+          s: at - pickup.start - RecapPickup.opens(pickup.item),
           exit: at - pickup.drop,
           from: RecapPlay.end(pickup.item, Offset(hold.x, hold.feet)));
     }
@@ -291,11 +279,14 @@ class RecapJourneyView {
       double height) {
     for (final pickup in journey.pickups) {
       final left = screen(pickup.x);
-      if (left < -RecapPickup.size || left > _w + RecapPickup.size) continue;
-      pickup.paintRays(
-          canvas, stage, at - pickup.start, left, RecapStage.feet(height));
+      if (left < -_itemSide || left > _w + _itemSide) continue;
+      recapFindRays(canvas, stage, pickup.item,
+          g: at - pickup.start - RecapPickup.grab,
+          lies: recapResting(left, RecapStage.feet(height) + 2));
     }
   }
+
+  static const double _itemSide = 60;
 
   /// How far over a bridge [camera] is, 0 to 1.
   double _onDeck(double camera) {
@@ -311,7 +302,9 @@ class RecapJourneyView {
     for (final back in const [true, false]) {
       _scenery.bridge(
           canvas, RecapStage.feet(height), journey.entry - camera + _home, 0,
-          back: back, length: RecapJourney.entryLength);
+          back: back,
+          length: RecapJourney.entryLength,
+          torty: journey.startsAt);
     }
   }
 
@@ -404,9 +397,10 @@ class RecapJourneyView {
     for (final land in journey.lands) {
       final stop = land.board;
       if (stop == null) continue;
-      final x = _w - 136 + stop - camera;
+      // Short of where an item lies, so the two never overlap.
+      final x = 114 + stop - camera;
       if (x > _w || x < -136) continue;
-      const width = 128.0, tall = 84.0;
+      const width = 112.0, tall = 84.0;
       final top = feet - 120;
       box(x + 16, top + tall, 8, 120 - tall, RecapColors.post);
       box(x + width - 24, top + tall, 8, 120 - tall, RecapColors.post);
@@ -471,22 +465,21 @@ class RecapJourneyView {
   }
 
   RecapPose _pose(double at, double shift) {
-    RecapPose walking(double distance, double stride) => RecapPose
-        .values[RecapPose.walk0.index + (distance.abs() ~/ stride) % 8];
-    if (shift != 0) return walking(shift, RecapDimens.stride);
+    final world = journey.camera(at) + journey.across(at) - _home + shift;
+    if (shift != 0) return recapStride(world);
     if (journey.act(at) case final act?) return act.pose;
     final found = _finding(at);
     if (found case (final i, final s)) {
-      if (journey.pickups[i].pose(s) case final pose?) return pose;
+      final find = journey.pickups[i];
+      final pose = RecapPickup.pose(find.item, s,
+          noticed: find.noticed, reacts: find.reacts);
+      if (pose != null) return pose;
     }
-    final gait = journey.gait(at);
-    if (gait == RecapGait.walk) {
-      return walking(journey.camera(at), RecapDimens.stride);
-    }
-    if (gait == RecapGait.run) {
-      return walking(journey.camera(at), RecapDimens.sprintStride);
-    }
-    return RecapPose.happy;
+    return switch (journey.gait(at)) {
+      RecapGait.walk => recapStride(world),
+      RecapGait.run => recapStride(world, RecapDimens.sprintStride),
+      _ => RecapPose.happy,
+    };
   }
 
   /// A small squash as one face gives way to the next, 0 to 1.
@@ -511,7 +504,7 @@ class RecapJourneyView {
       double shift, double place, double drop, bool resting) {
     final found = _finding(at);
     final bend =
-        found == null ? 0.0 : journey.pickups[found.$1].bending(found.$2);
+        found == null ? 0.0 : RecapPickup.bend(found.$2 - RecapPickup.grab);
     final act = journey.act(at);
     var pose = _pose(at, shift);
     // Standing still at rest, not caught mid stride.
@@ -538,20 +531,35 @@ class RecapJourneyView {
         1 - 0.2 * bend - 0.07 * squash - 0.05 * nod);
     canvas.translate(-hold.x, -hold.feet);
     stage.torty(canvas, height, pose, lift: -drop + thrilled, shift: place);
+    // The crown sits on his head, so it moves as he does.
+    if (found case (final i, final s)
+        when journey.pickups[i].item == RecapItem.queencrown &&
+            s >= RecapPickup.grab) {
+      RecapPlay.paint(canvas, stage, RecapItem.queencrown,
+          g: s - RecapPickup.grab,
+          lies: _lies(journey.pickups[i], journey.camera(at), hold.feet),
+          at: Offset(hold.x, RecapStage.feet(height) + drop - thrilled));
+    }
     canvas.restore();
   }
 
-  /// Items lie on the path well before he reaches them.
+  Offset _lies(RecapFind find, double camera, double feet) =>
+      recapResting(find.x - camera + _home, feet + 2);
+
+  /// Items lie on the path well before he reaches them, and stay where they
+  /// are until he takes them.
   void _paintItems(Canvas canvas, double at, double camera, RecapHoldPoint hold,
-      double Function(double) screen, double height) {
-    for (final pickup in journey.pickups) {
-      final s = at - pickup.start;
-      final left = screen(pickup.x);
-      if (s < 0 && (left > _w + RecapPickup.size || left < -RecapPickup.size)) {
+      double height) {
+    final feet = RecapStage.feet(height);
+    for (final find in journey.pickups) {
+      final g = at - find.start - RecapPickup.grab;
+      final lies = _lies(find, camera, feet);
+      if (g < 0 && (lies.dx > _w + _itemSide || lies.dx < -_itemSide)) {
         continue;
       }
-      pickup.paint(canvas, stage, s, left,
-          x: hold.x, feet: hold.feet);
+      if (g >= 0 && find.item == RecapItem.queencrown) continue;
+      RecapPlay.paint(canvas, stage, find.item,
+          g: g, lies: lies, at: Offset(hold.x, hold.feet));
     }
   }
 

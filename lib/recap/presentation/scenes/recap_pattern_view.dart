@@ -14,6 +14,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hour_sky.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
@@ -24,7 +25,7 @@ enum RecapBeatOfDay {
   evening(0.2),
   bolt(0.8),
   // The shoe's card, then the mended heart's.
-  shoe(0.8);
+  shoe(1.6);
 
   const RecapBeatOfDay(this.tail);
   final double tail;
@@ -43,37 +44,34 @@ enum RecapBeatOfDay {
   }
 }
 
-/// An item on the path, found [at] that time: it scrolls into view as he
-/// walks, he notices it, wonders, walks over and stops. He picks it up, plays
-/// with it and its card appears.
+/// An item on the path: from [at] it comes into view as he walks, the camera
+/// stops, and it is picked up as any other. [starts] is where he is across the
+/// screen as that walk begins.
 class _Find {
-  const _Find(this.item, this.at, this.reacts);
+  const _Find(this.item, this.at, this.reacts,
+      {this.starts = RecapPickup.stop});
   final RecapItem item;
-  final double at;
+  final double at, starts;
 
   /// His face once it has gone to the card.
   final RecapPose reacts;
 
-  static const double seen = 0.9;
-  static const double over = 1.8;
-  static const double arrive = 3;
+  /// The walk that brings it into view, and the ground that passes.
+  static const double approach = 1.9, ground = 180;
 
   /// When he takes hold of it.
-  static const double grab = 3.2;
+  static const double grab = approach + RecapPickup.grab;
 
-  /// How far the path moves before he stops, and on to the item.
-  static const double first = 80, second = 167;
+  double _near(double t) => recapSteady(t - at, approach);
+  double walked(double t) => ground * _near(t);
 
-  /// Where it is taken from, in front of him.
-  static const double reach = 50;
+  /// Where it lies, still once the camera is.
+  double lies(double t) => RecapPickup.lies + ground * (1 - _near(t));
 
-  double walked(double t) =>
-      first * recapSpan(t, at, at + seen) +
-      second *
-          Curves.easeInOut.transform(recapSpan(t, at + over, at + arrive));
-
-  double x(double t) =>
-      RecapDimens.tortyX + reach + first + second - walked(t);
+  /// Where he is.
+  double x(double t) => t - at < approach
+      ? starts + (RecapPickup.from - starts) * _near(t)
+      : RecapPickup.x(t - at - approach);
 }
 
 /// The evening stat, the bolt, then the shoe running into the bandage.
@@ -103,10 +101,12 @@ class RecapPatternView {
   /// What the sky at that hour is.
   static RecapHourSky hourSkyAt(int hour) => RecapEvening.skyAt(hour);
 
+  static const double _middle = RecapDimens.designWidth / 2;
+
   late final List<_Find> _finds = switch (beat) {
     RecapBeatOfDay.evening => const [],
     RecapBeatOfDay.bolt => const [
-        _Find(RecapItem.bolt, 0, RecapPose.cheer)
+        _Find(RecapItem.bolt, 0, RecapPose.cheer, starts: _middle)
       ],
     RecapBeatOfDay.shoe => [
         const _Find(RecapItem.shoe, 0, RecapPose.proud),
@@ -151,18 +151,20 @@ class RecapPatternView {
     if (beat == RecapBeatOfDay.evening) {
       walked = RecapTimings.walkSpeed * min(t, 3.4);
     }
+    _leaveAt = leaveAt;
     for (final find in _finds) {
       walked += find.walked(t);
     }
     // After the last tap he carries straight on.
     if (beat == RecapBeatOfDay.shoe) {
-      walked += RecapTimings.walkSpeed * max(0, t - leaveAt);
+      walked += RecapTimings.walkSpeed * max(0, t - leaveAt - 0.3);
     }
     return walked;
   }
 
   double _previous = 0;
   double _covered = 0;
+  double _leaveAt = double.infinity;
 
   void advance(double time, double leaveAt, double dt, RecapKeys keys) {
     final evening = beat == RecapBeatOfDay.evening;
@@ -196,6 +198,7 @@ class RecapPatternView {
 
   void paint(Canvas canvas, double t, double height, double leaveAt,
       {required double breath, VoidCallback? behind}) {
+    _leaveAt = leaveAt;
     final whole = RecapDimens.screen(height);
     canvas.save();
     canvas.clipRect(whole);
@@ -222,8 +225,7 @@ class RecapPatternView {
     final feet = RecapStage.feet(height);
     final at = Offset(_tortyX(t), feet);
     final current = _current(t);
-    Offset lies(_Find find) =>
-        recapResting(find.x(min(t, find.at + _Find.arrive)), feet + 2);
+    Offset lies(_Find find) => recapResting(find.lies(t), feet + 2);
     double since(_Find find) => t - find.at - _Find.grab;
     // Lit until he takes it.
     if (current != null) {
@@ -245,21 +247,17 @@ class RecapPatternView {
     }
   }
 
-  /// He stands in the middle while the hour is read, and walks back to where
-  /// items are found as the bolt's screen begins.
+  /// He stands in the middle while the hour is read; after that each find
+  /// says where he is.
   double _tortyX(double t) {
-    const middle = RecapDimens.tortyX + RecapDimens.centreShift;
-    return switch (beat) {
-      RecapBeatOfDay.evening => middle,
-      RecapBeatOfDay.bolt => middle -
-          RecapDimens.centreShift *
-              Curves.easeInOut.transform(recapSpan(t, 0, _Find.seen)),
-      RecapBeatOfDay.shoe => RecapDimens.tortyX,
-    };
+    final x = _current(t)?.x(t) ?? _middle;
+    // After the last card he walks back to the middle.
+    if (beat != RecapBeatOfDay.shoe) return x;
+    return x + (_middle - x) * RecapPickup.back(t - _leaveAt);
   }
 
-  RecapPose _walk() => RecapPose.values[RecapPose.walk0.index +
-      (stage.world.scroll ~/ RecapDimens.stride) % 8];
+  RecapPose _walk(double t) =>
+      recapStride(stage.world.scroll + _tortyX(t) - RecapDimens.tortyX);
 
   RecapPose _stand() =>
       stage.world.clock % RecapTimings.blinkEvery < RecapTimings.blink
@@ -275,20 +273,20 @@ class RecapPatternView {
   }
 
   RecapPose _pose(double t, double leaveAt) {
-    if (beat == RecapBeatOfDay.shoe && t > leaveAt) return _walk();
+    if (beat == RecapBeatOfDay.shoe && t > leaveAt + 0.3) {
+      return _walk(t);
+    }
     if (beat == RecapBeatOfDay.evening) {
       // Passing the afternoon.
       if (t >= 1.2 && t < 2.5) return RecapPose.yawn;
-      return t < 3.4 ? _walk() : _stand();
+      return t < 3.4 ? _walk(t) : _stand();
     }
     final find = _current(t)!;
     final s = t - find.at;
-    if (s < _Find.seen) return _walk();
-    if (s < _Find.over) return RecapPose.thinking;
-    if (s < _Find.arrive) return _walk();
-    final g = s - _Find.grab;
-    if (g < 0) return _stand();
-    return RecapPlay.pose(find.item, g) ?? find.reacts;
+    if (s < _Find.approach) return _walk(t);
+    return RecapPickup.pose(find.item, s - _Find.approach,
+            noticed: RecapPose.thinking, reacts: find.reacts) ??
+        _walk(t);
   }
 
   void _torty(
@@ -299,7 +297,7 @@ class RecapPatternView {
     var bend = 0.0, across = 0.0, up = 0.0, lean = 0.0;
     if (find != null) {
       final g = t - find.at - _Find.grab;
-      bend = sin(pi * recapSpan(g, -0.2, 0.25)).clamp(0.0, 1.0);
+      bend = RecapPickup.bend(g);
       (across, up, lean) = RecapPlay.body(find.item, g);
     }
     canvas.save();
@@ -307,8 +305,11 @@ class RecapPatternView {
     canvas.rotate(0.2 * bend + lean);
     canvas.scale(1 + 0.05 * bend, 1 - 0.18 * bend);
     canvas.translate(-x, -feet);
-    stage.torty(canvas, height, _pose(t, leaveAt),
-        lift: breath, shift: x - RecapDimens.tortyX);
+    final pose = _pose(t, leaveAt);
+    final walking = pose.index >= RecapPose.walk0.index &&
+        pose.index <= RecapPose.walk7.index;
+    stage.torty(canvas, height, pose,
+        lift: walking ? 0 : breath, shift: x - RecapDimens.tortyX);
     canvas.restore();
   }
 

@@ -265,16 +265,17 @@ class RecapScenery {
   /// and springs back. [fallen] is how long ago the loose plank went.
   void bridge(Canvas canvas, double feet, double left, int index,
       {required bool back,
+      double torty = _home,
       double? fallen,
       double length = RecapJourney.bridgeLength}) {
     final bamboo = index.isOdd;
-    final torty = _home - left;
-    final crossing = torty > 0 && torty < length;
+    final under = torty - left;
+    final crossing = under > 0 && under < length;
     double sway(double x) =>
         crossing ? sin(_clock * 6 + x / 36) * 3 * sin(x / length * pi) : 0;
     double deck(double x) {
       var y = feet + _sag(x / length);
-      final behind = torty - x;
+      final behind = under - x;
       if (crossing && behind > -16) {
         y += 4 * exp(-behind.abs() / 34) * cos(behind / 11);
       }

@@ -63,6 +63,12 @@ class RecapStage {
   /// or weather is drawn there.
   List<Rect> clear = const [];
 
+  /// The camera, where a screen's is not the world's own scroll.
+  double? camera;
+
+  /// Where he was last drawn: his middle across the screen, and in the world.
+  double tortyAt = 0, tortyWorld = 0;
+
   /// The progress bar and the chapter's name.
   static const Rect _bar = Rect.fromLTWH(0, -60, _w, 112);
 
@@ -324,6 +330,10 @@ class RecapStage {
 
   void torty(Canvas canvas, double height, RecapPose pose,
       {double lift = 0, double shift = 0, bool shadow = true}) {
+    final m = canvas.getTransform();
+    final local = RecapDimens.tortyLeft + shift + RecapDimens.torty.width / 2;
+    tortyAt = m[0] * local + m[4] * feet(height) + m[12];
+    tortyWorld = (camera ?? world.scroll) + tortyAt;
     // His shadow stays on the ground while he hops.
     final ground = feet(height) - (lift < 0 ? lift : 0);
     final middle =

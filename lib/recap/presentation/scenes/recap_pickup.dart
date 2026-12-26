@@ -1,78 +1,71 @@
 import 'dart:math';
 
-import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
-import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 
-/// An item lying on the path: noticed, walked up to, picked up and played
-/// with, and then sent to its card. Times are seconds from
-/// [start].
-class RecapPickup {
-  const RecapPickup(this.card,
-      {required this.start,
-      required this.x,
-      required this.drop,
-      required this.noticed,
-      required this.reacts});
+/// 0 to 1 over [whole] seconds at one pace, eased in and out over [ramp].
+double recapSteady(double t, double whole, [double ramp = 0.4]) {
+  final s = t.clamp(0.0, whole);
+  final pace = 1 / (whole - ramp);
+  if (s < ramp) return pace * s * s / (2 * ramp);
+  if (s > whole - ramp) {
+    return 1 - pace * (whole - s) * (whole - s) / (2 * ramp);
+  }
+  return pace * (s - ramp / 2);
+}
 
-  final RecapCard card;
+/// The walk frame for [world], the ground he has covered, so that his feet
+/// match it and carry on unbroken from screen to screen.
+RecapPose recapStride(double world, [double stride = RecapDimens.stride]) =>
+    RecapPose.values[RecapPose.walk0.index + (world / stride).floor() % 8];
 
-  /// When he notices it, and where in the world it lies.
-  final double start, x;
+/// The one way anything is picked up off the ground. The camera has stopped
+/// with him at [from] and the item at [lies]: he notices it, walks to it,
+/// stops short and reaches down. Times are seconds from when he notices it,
+/// and places are across the screen.
+abstract final class RecapPickup {
+  static const double from = RecapDimens.tortyX;
 
-  /// When the tap sends the card away.
-  final double drop;
+  /// Three quarters across.
+  static const double lies = 262;
 
-  /// His face as he notices it, and once it has gone to the card.
-  final RecapPose noticed, reacts;
+  /// Far enough in front of him that they never overlap.
+  static const double reach = 72;
+  static const double stop = lies - reach;
+  static const double distance = stop - from;
 
-  RecapItem get item => card.item;
+  static const double notice = 0.4;
+  static const double walk = distance / 48 + 0.4;
+  static const double arrive = notice + walk;
 
-  static const double walk = 0.8;
-  static const double arrive = 2.2;
+  /// When he takes hold of it, and only then does it leave the ground.
+  static const double grab = arrive + 0.2;
 
-  /// When he takes hold of it.
-  static const double grab = 2.4;
+  /// When its card appears, the play being over.
+  static double opens(RecapItem item) => grab + RecapPlay.card(item);
 
-  /// When the card appears, the play being over.
-  static double opensFor(RecapItem item) => grab + RecapPlay.card(item);
+  /// Where he is.
+  static double x(double s) =>
+      from + distance * recapSteady(s - notice, walk);
 
-  static const double size = 60;
+  /// The walk back to the middle once a card has closed, [away] seconds after
+  /// the tap: 0 to 1.
+  static double back(double away) => recapSteady(away - 0.3, 1.5);
 
-  /// How far in front of him it lies when he takes it.
-  static const double reach = 50;
-
-  /// How far he walks to it, so that it is noticed at the right edge.
-  static const double distance = 312 - (RecapDimens.tortyX + reach);
+  static bool walking(double s) => s >= notice && s < arrive;
 
   /// His face, or null while he walks over.
-  RecapPose? pose(double s) {
-    if (s < walk) return noticed;
+  static RecapPose? pose(RecapItem item, double s,
+      {required RecapPose noticed, required RecapPose reacts}) {
+    if (s < notice) return noticed;
     if (s < arrive) return null;
     if (s < grab) return RecapPose.happy;
     return RecapPlay.pose(item, s - grab) ?? reacts;
   }
 
-  /// 0 upright, 1 bent right over.
-  double bending(double s) =>
-      sin(pi * recapSpan(s, grab - 0.2, grab + 0.25)).clamp(0.0, 1.0);
-
-  /// The light behind it, painted before him. [left] is where it lies on
-  /// screen.
-  void paintRays(Canvas canvas, RecapStage stage, double s, double left,
-          double feet) =>
-      recapFindRays(canvas, stage, item,
-          g: s - grab, lies: recapResting(left, feet + 2));
-
-  /// The item itself, until its card takes over; [x] is where he is.
-  void paint(Canvas canvas, RecapStage stage, double s, double left,
-          {required double x, required double feet}) =>
-      RecapPlay.paint(canvas, stage, item,
-          g: s - grab,
-          lies: recapResting(left, feet + 2),
-          at: Offset(x, feet));
+  /// 0 upright, 1 bent right over, [g] seconds after taking it.
+  static double bend(double g) =>
+      sin(pi * recapSpan(g, -0.2, 0.25)).clamp(0.0, 1.0);
 }

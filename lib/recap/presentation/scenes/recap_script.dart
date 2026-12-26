@@ -11,6 +11,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_village_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pattern_view.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_side_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_trophy.dart';
@@ -268,14 +269,15 @@ const double _turn = 1.45, _thenAt = 1.7;
 /// A screen holding one stat, waiting for its tap once [settled] and Torty has
 /// [said] what he thinks of it.
 RecapScreenSpec _stat(RecapStat stat, double settled,
-    {required String said, bool walking = true, double? lying}) {
+    {required String said, bool walking = true, bool lying = false}) {
   final saidAt = settled + _beforeSaying;
   final rest = saidAt + recapTalkLength(said) + RecapTimings.settled;
   return RecapScreenSpec(
     chapter: 0,
     duration: rest,
     speeds: [
-      (0, RecapTimings.walkSpeed),
+      // With an item coming into view, the screen moves him itself.
+      (0, lying ? 0 : RecapTimings.walkSpeed),
       if (!walking) (settled, 0),
     ],
     cues: [
@@ -283,13 +285,18 @@ RecapScreenSpec _stat(RecapStat stat, double settled,
       RecapCue(RecapBeat.talk(said), saidAt, rest),
     ],
     stops: [RecapStop(rest, rest)],
-    lying: lying == null ? null : settled,
+    lying: lying ? settled : null,
   );
 }
 
-/// From his first step into the next land: as long as what he says takes to
-/// type, and 1.2 to read it.
-final double recapCrossing = recapTalkLength(RecapStrings.intoShell) + 1.2;
+/// The ground that passes as he crosses into the next land, which begins off
+/// the screen.
+const double recapBridgeGround = 490;
+
+/// From his first step to the next land: one walk at one pace, from where he
+/// picked the trophy up to [to] across the screen.
+double recapCrossing(double to) =>
+    (recapBridgeGround + to - RecapPickup.stop) / RecapJourney.pace + 0.3;
 
 /// Chapter 1: one stat to a tap, a winter welcome and then open, sunny land.
 List<RecapScreenSpec> _totals(
@@ -322,7 +329,7 @@ List<RecapScreenSpec> _totals(
       recapTalkLength(RecapStrings.intoShell) +
       RecapTimings.settled;
   // With a bridge ahead he talks as he walks, and no tap follows.
-  final across = talkAt + recapCrossing;
+  final across = talkAt + recapCrossing(onward?.$1.startsAt ?? 0);
 
   return [
     // 1. Greeting, flowing into the title; the tap turns the whole screen over
@@ -391,7 +398,8 @@ List<RecapScreenSpec> _totals(
           const RecapPart(RecapStrings.daysShowed, RecapRole.support, at: 1.1),
         ]),
         1.6,
-        said: RecapStrings.daysManaged),
+        said: RecapStrings.daysManaged,
+        lying: best == null),
     // 4. Biggest day, with the trophy ahead
     if (best != null)
       _stat(
@@ -405,17 +413,12 @@ List<RecapScreenSpec> _totals(
           1.6,
           said: RecapStrings.bestAside,
           walking: false,
-          lying: 0),
+          lying: true),
     // 5. The streak trophy, then 6. into Contests
     RecapScreenSpec(
       chapter: 0,
       duration: onward == null ? talkRest : across - RecapTimings.textLeave,
       trophy: RecapTrophy(drop: drop, card: card),
-      speeds: const [
-        (0, 0),
-        (RecapTrophy.walk, RecapTrophy.ground / (RecapTrophy.arrive - RecapTrophy.walk)),
-        (RecapTrophy.arrive, 0),
-      ],
       cues: [
         RecapCue(
             const RecapBeat.talk(RecapStrings.intoShell),
@@ -428,8 +431,9 @@ List<RecapScreenSpec> _totals(
         if (onward == null) RecapStop(talkRest, talkRest),
       ],
       handoff: onward,
-      walkOff: onward == null,
-      tail: onward == null ? null : 0,
+      walkOff: false,
+      // With no land to cross to, a walk back to the middle.
+      tail: onward == null ? 1.6 : 0,
     ),
   ];
 }

@@ -16,6 +16,7 @@ import 'package:koshiqa/recap/presentation/motion/recap_jump.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_tunnel.dart';
@@ -120,6 +121,9 @@ class RecapSideView {
   // where he jumps from to the first.
 
   static const double _rise = 165;
+
+  /// How far to one side of where he lands the item waits.
+  static const double _beside = 72;
   static const double _w = RecapDimens.designWidth;
   static const List<double> _widths = [176, 160, 184, 156, 170, 164];
   static const List<double> _jitter = [0, 8, -6, 10, -8, 4];
@@ -244,8 +248,8 @@ class RecapSideView {
       Rect.fromLTWH(centre - 72, top - 8, 144, 144 * 60 / 184),
       _pink);
 
-  RecapPose _walk() => RecapPose.values[RecapPose.walk0.index +
-      (stage.world.scroll ~/ RecapDimens.stride) % 8];
+  RecapPose _walk(double x) =>
+      recapStride(stage.world.scroll + x - RecapDimens.tortyX);
 
   RecapPose _stand() =>
       stage.world.clock % RecapTimings.blinkEvery < RecapTimings.blink
@@ -275,8 +279,7 @@ class RecapSideView {
 
   // The way in: along the path, into the tunnel, through a passage and up.
 
-  RecapPose _stride(double t) => RecapPose
-      .values[RecapPose.walk0.index + (t * 12).floor() % 8];
+  RecapPose _stride(double t) => recapStride(t * 54);
 
   /// The doorway with him walking from [from] into it, [p] of the way, then
   /// the camera following, [push] of the way. [scene] is what stands behind.
@@ -314,15 +317,18 @@ class RecapSideView {
     const x = RecapDimens.tortyX;
     final feet = RecapStage.feet(height);
     if (t < _through) {
+      // On from the middle, easing back as he walks.
+      const middle = RecapDimens.designWidth / 2;
+      final from = middle + (x - middle) * _ease(t, 0, _door);
       // The tunnel comes up with the path, then neither moves again.
       final door = 177 + 300 * (1 - _ease(t, 0, _door));
       _entering(canvas, height,
           door: door,
-          from: x,
+          from: from,
           p: recapSpan(t, _door, _door + _enter),
           push: recapSpan(t, _door + _enter, _through),
           t: t,
-          standing: t < _door ? _walk() : _stand(),
+          standing: t < _door ? _walk(from) : _stand(),
           scene: () => stage.paint(canvas, height, sunk: 1, behind: behind));
       return;
     }
@@ -472,15 +478,15 @@ class RecapSideView {
       final picked = t >= land + _react;
       if (k > step) {
         recapFindRays(canvas, stage, items[k - 1],
-            lies: Offset(at.dx + inward * 62, at.dy - 26 + sink),
+            lies: Offset(at.dx + inward * _beside, at.dy - 26 + sink),
             g: k == step + 1 ? t - land - _react : -1,
             alpha: alpha);
       }
       if (k > step && !(k == step + 1 && picked)) {
         _image(canvas, items[k - 1],
-            Offset(at.dx + inward * 62, at.dy - 26 + sink), 60,
+            Offset(at.dx + inward * _beside, at.dy - 26 + sink), 60,
             flip: inward < 0, alpha: alpha);
-        _cloud(canvas, at.dx + inward * 68, at.dy - 6 + sink, 56, alpha);
+        _cloud(canvas, at.dx + inward * (_beside + 6), at.dy - 6 + sink, 56, alpha);
       }
     }
   }
@@ -611,7 +617,8 @@ class RecapSideView {
       switch (item) {
         case RecapItem.clock:
           // Short of it: he hangs, then pulls himself up.
-          final short = end + Offset(-52 * way, 66);
+          // Low enough to hang under the item, not across it.
+          final short = end + Offset(-52 * way, 130);
           if (p < 0.45) {
             at = arc(start, short, p / 0.45, 70);
           } else {
@@ -635,7 +642,11 @@ class RecapSideView {
     if (jump.turned) pose = jump.pose;
 
     // He faces the way he jumps, then in toward the middle.
-    final flip = jump.turned ? way < 0 : at.dx > _w / 2;
+    // Landed, or hauling himself up, he faces what he came for.
+    final facing = p >= 1 || (item == RecapItem.clock && p > 0.68);
+    final flip = facing
+        ? end.dx > _w / 2
+        : (jump.turned ? way < 0 : at.dx > _w / 2);
     final s = t - land;
     final g = s - _react;
     var lean = 0.0;
@@ -655,7 +666,7 @@ class RecapSideView {
       final face = end.dx > _w / 2 ? -1.0 : 1.0;
       RecapPlay.paint(canvas, stage, item,
           g: g,
-          lies: end + Offset(62 * face, -26),
+          lies: end + Offset(_beside * face, -26),
           at: end,
           face: face);
     }

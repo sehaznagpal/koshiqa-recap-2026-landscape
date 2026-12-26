@@ -16,6 +16,7 @@ import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_tunnel.dart';
 import 'package:koshiqa/recap/presentation/type/recap_block.dart';
 import 'package:koshiqa/recap/presentation/type/recap_part.dart';
@@ -24,18 +25,25 @@ import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 /// Community: one screen to a tap, resting at [rest].
 enum RecapVillageBeat {
   /// Its tail walks him on to where the torches stand.
-  team(5.2),
+  team,
 
   /// He raises the torch, the street lights and its card opens. After the tap
   /// he walks on to where the park begins.
-  torch(6.3),
+  torch,
 
   /// He waters the saplings and the can's card opens. After the tap he walks
   /// to the foot of the next chapter's hill.
-  can(5.6);
+  can;
 
-  const RecapVillageBeat(this.rest);
-  final double rest;
+  double get rest {
+    double card(RecapItem item) =>
+        RecapPickup.opens(item) + RecapCard.settles + 0.5;
+    return switch (this) {
+      RecapVillageBeat.team => 5.2,
+      RecapVillageBeat.torch => card(RecapItem.torch),
+      RecapVillageBeat.can => card(RecapItem.wateringCan),
+    };
+  }
 
   /// How long it goes on after the tap.
   double tailFor(RecapDataEntity data) => switch (this) {
@@ -87,10 +95,23 @@ class RecapVillageView {
 
   static const double _x = RecapDimens.tortyX;
 
-  /// Where he is: in the middle while the team is counted.
-  double _heroX(double away) => beat == RecapVillageBeat.team
-      ? _x + RecapDimens.centreShift * (1 - _ease(away, 0.3, 1.5))
-      : _x;
+  static const double _middle = RecapDimens.designWidth / 2;
+
+  /// The walk on after a tap, eased at both ends: 0 to 1.
+  static double _on(double away) => recapSteady(away - 0.3, 1.5);
+
+  /// Where he is. After a tap it changes only as he walks.
+  double _heroX(double t, double away) => switch (beat) {
+        RecapVillageBeat.team =>
+          _middle + (RecapPickup.from - _middle) * _on(away),
+        RecapVillageBeat.torch => away > 0.3
+            ? RecapPickup.stop +
+                (RecapPickup.from - RecapPickup.stop) * _on(away)
+            : RecapPickup.x(t),
+        RecapVillageBeat.can => away > 0.3
+            ? RecapPickup.stop + (_middle - RecapPickup.stop) * _on(away)
+            : RecapPickup.x(t),
+      };
 
   /// The stars: one each, from two to twelve.
   int get _stars => data.teamSize.clamp(2, 8);
@@ -99,7 +120,8 @@ class RecapVillageView {
   static double _starAt(int i) => i == 0 ? 1.4 : 3.4 + (i - 1) * 0.07;
 
   /// When he takes hold of each, and when its card appears.
-  static const double _torchGrab = 1.2, _canGrab = 0.7;
+  static const double _torchGrab = RecapPickup.grab,
+      _canGrab = RecapPickup.grab;
   static final double _torchCard =
           _torchGrab + RecapPlay.card(RecapItem.torch),
       _canCard = _canGrab + RecapPlay.card(RecapItem.wateringCan);
@@ -113,13 +135,12 @@ class RecapVillageView {
 
   static const double _w = RecapDimens.designWidth;
 
-  /// How far each screen's after-walk goes, and the one before the tap.
+  /// How far each screen's after-walk goes.
   static const double _teamOn = 170, _torchOn = 220, _onward = 140;
-  static const double _toTorch = 60, _toCan = 20;
 
-  /// The garden bed's left end as the watering screen opens, and the room
-  /// each sapling has in it.
-  static const double _bedAt = _x + 62 + _toCan, _apart = 14;
+  /// The garden bed's left end as the watering screen opens, where the water
+  /// falls, and the room each sapling has in it.
+  static const double _bedAt = RecapPickup.stop + 48, _apart = 14;
 
   /// Where sapling [i] stands then.
   double _sapling(int i) => _bedAt + (i + 0.5) * _apart;
@@ -130,11 +151,9 @@ class RecapVillageView {
 
   double _walked(double t, double away) => switch (beat) {
         RecapVillageBeat.team =>
-          150 * _ease(t, 0, 1.6) + _teamOn * _ease(away, 0.3, 1.5),
-        RecapVillageBeat.torch =>
-          _toTorch * _ease(t, 0, 1) + _torchOn * _ease(away, 0.3, 1.6),
-        RecapVillageBeat.can =>
-          _toCan * _ease(t, 0, 0.6) + _onward * _ease(away, 0.3, 1.9),
+          150 * _ease(t, 0, 1.6) + _teamOn * _on(away),
+        RecapVillageBeat.torch => _torchOn * _on(away),
+        RecapVillageBeat.can => _onward * _on(away),
       };
 
   double _previous = 0;
@@ -176,7 +195,7 @@ class RecapVillageView {
     final away = max(0.0, t - leaveAt);
     final walked = _walked(t, away);
     stage.world.litFrom = beat == RecapVillageBeat.torch
-        ? RecapPlay.flame(Offset(_x, RecapStage.feet(height)))
+        ? RecapPlay.flame(Offset(RecapPickup.stop, RecapStage.feet(height)))
         : null;
     stage.clear = [
       if (_words case final words? when t < leaveAt)
@@ -200,8 +219,7 @@ class RecapVillageView {
         RecapTunnel.back(canvas, stage, door, RecapStage.feet(height));
       }
       // The torch lies ahead, waiting.
-      final off = _toTorch + _teamOn * (1 - _ease(away, 0.3, 1.5));
-      _lying(canvas, height, _x + 50 + off);
+      _lying(canvas, height, RecapPickup.lies + _teamOn * (1 - _on(away)));
     }
     if (beat == RecapVillageBeat.can) {
       _saplings(canvas, t - _canGrab - RecapPlay.lift, height, walked);
@@ -209,16 +227,15 @@ class RecapVillageView {
     // The light behind what waits to be picked up.
     if (beat == RecapVillageBeat.torch) {
       recapFindRays(canvas, stage, RecapItem.torch,
-          g: t - _torchGrab, lies: _torchLies(height, t));
+          g: t - _torchGrab, lies: _torchLies(height));
       // The can waiting ahead, lit before he is drawn.
       if (away > 0.3) {
         recapFindRays(canvas, stage, RecapItem.wateringCan,
-            lies: Offset(_x + 56 + _torchOn * (1 - _ease(away, 0.3, 1.6)),
-                RecapStage.feet(height) - 22));
+            lies: _canLies(height) + Offset(_torchOn * (1 - _on(away)), 0));
       }
     } else if (beat == RecapVillageBeat.can) {
       recapFindRays(canvas, stage, RecapItem.wateringCan,
-          g: t - _canGrab, lies: _canLies(height, t));
+          g: t - _canGrab, lies: _canLies(height));
     }
 
     RecapTunnel.shaded(
@@ -230,21 +247,23 @@ class RecapVillageView {
         _constellation(canvas, t, height, leaveAt);
       case RecapVillageBeat.torch:
         _held(canvas, height, RecapItem.torch, t - _torchGrab,
-            _torchLies(height, t));
+            _torchLies(height), _heroX(t, away));
         // The park and what waits in it come into view.
-        final ahead = _torchOn * (1 - _ease(away, 0.3, 1.6));
+        final ahead = _torchOn * (1 - _on(away));
         _saplings(canvas, 0, height, -ahead);
-        if (away > 0.3) _canLying(canvas, height, _x + 56 + ahead);
+        if (away > 0.3) {
+          _canLying(canvas, height, RecapPickup.lies + ahead);
+        }
       case RecapVillageBeat.can:
         _held(canvas, height, RecapItem.wateringCan, t - _canGrab,
-            _canLies(height, t));
+            _canLies(height), _heroX(t, away));
     }
     canvas.restore();
     _words?.paint(canvas, t, height, RecapTone.night, leaveAt: leaveAt);
     _card?.paint(canvas, height,
         s: t - (beat == RecapVillageBeat.torch ? _torchCard : _canCard),
         exit: t - leaveAt,
-        from: Offset(_x + 30, RecapStage.feet(height) - 44));
+        from: Offset(RecapPickup.stop + 30, RecapStage.feet(height) - 44));
   }
 
   void _tree(Canvas canvas, double x, double foot, double tall) =>
@@ -313,9 +332,9 @@ class RecapVillageView {
   static const double _handSide = 60;
 
   void _held(Canvas canvas, double height, RecapItem item, double g,
-          Offset lies) =>
+          Offset lies, double x) =>
       RecapPlay.paint(canvas, stage, item,
-          g: g, lies: lies, at: Offset(_x, RecapStage.feet(height)));
+          g: g, lies: lies, at: Offset(x, RecapStage.feet(height)));
 
   /// The burning torch on the path.
   void _lying(Canvas canvas, double height, double x) {
@@ -324,9 +343,8 @@ class RecapVillageView {
     _item(canvas, RecapItem.torch, at, _handSide, 1);
   }
 
-  Offset _torchLies(double height, double t) => Offset(
-      _x + 50 + _toTorch * (1 - _ease(t, 0, 1)),
-      RecapStage.feet(height) - 26);
+  Offset _torchLies(double height) =>
+      Offset(RecapPickup.lies, RecapStage.feet(height) - 26);
 
   /// One planter with a sapling for each tree, each growing where the water
   /// fell.
@@ -370,8 +388,8 @@ class RecapVillageView {
       _canSide,
       1);
 
-  Offset _canLies(double height, double t) => Offset(
-      _x + 56 - _toCan * _ease(t, 0, 0.6), RecapStage.feet(height) - 22);
+  Offset _canLies(double height) =>
+      Offset(RecapPickup.lies, RecapStage.feet(height) - 22);
 
   void _item(Canvas canvas, RecapItem item, Offset centre, double side,
           double alpha) =>
@@ -380,63 +398,47 @@ class RecapVillageView {
   void _torty(
       Canvas canvas, double t, double height, double away, double breath) {
     final feet = RecapStage.feet(height);
-    RecapPose step(double time) => RecapPose
-        .values[RecapPose.walk0.index + (time * 14).floor() % 8];
+    final x = _heroX(t, away);
+    // His feet follow the ground he covers.
+    final walk =
+        recapStride(stage.world.scroll + x - RecapDimens.tortyX);
     final stand =
         stage.world.clock % RecapTimings.blinkEvery < RecapTimings.blink
             ? RecapPose.blink
             : RecapPose.happy;
     var pose = stand;
     var lean = 0.0, size = 1.0;
-    // On to what comes next, in step with the ground.
-    final on = switch (beat) {
-      RecapVillageBeat.team => away > 0.3 && away < 1.5,
-      RecapVillageBeat.torch => away > 0.3 && away < 1.6,
-      RecapVillageBeat.can => away > 0.3,
-    };
-    double bend(double g) =>
-        sin(pi * recapSpan(g, -0.2, 0.25)).clamp(0.0, 1.0);
+    var walking = away > 0.3 && _on(away) < 1;
     switch (beat) {
       case RecapVillageBeat.team:
         size = 0.85 + 0.15 * recapSpan(t, 0.1, 0.9);
         if (t < 1.6) {
-          pose = step(t);
+          walking = true;
         } else if (t >= 3.5 && away <= 0) {
           // Looking up at it.
           pose = RecapPose.starstruck;
           lean = -0.08 * _ease(t, 3.5, 3.9);
         }
-      case RecapVillageBeat.torch:
-        final g = t - _torchGrab;
-        if (t < 1) {
-          pose = step(t);
-        } else if (g >= 0) {
-          pose = RecapPlay.pose(RecapItem.torch, g) ?? stand;
+      case RecapVillageBeat.torch || RecapVillageBeat.can:
+        final item = beat == RecapVillageBeat.torch
+            ? RecapItem.torch
+            : RecapItem.wateringCan;
+        if (away <= 0.3) {
+          final found = RecapPickup.pose(item, t,
+              noticed: RecapPose.thinking, reacts: stand);
+          walking = found == null;
+          pose = found ?? stand;
+          lean = 0.2 * RecapPickup.bend(t - RecapPickup.grab);
         }
-        lean = 0.2 * bend(g);
-      case RecapVillageBeat.can:
-        final g = t - _canGrab;
-        if (t < 0.6) {
-          pose = step(t);
-        } else if (g >= 0) {
-          pose = RecapPlay.pose(RecapItem.wateringCan, g) ?? stand;
-        }
-        lean = 0.2 * bend(g);
     }
-    if (on) {
-      // Ends on the next screen's first frame.
-      final end = beat.tailFor(data) + RecapTimings.textLeave;
-      pose = RecapPose.values[
-          RecapPose.walk0.index + ((away - end) * 10).floor() % 8];
-    }
-    final x = _heroX(away);
+    if (walking) pose = walk;
     canvas.save();
     canvas.translate(x, feet);
     canvas.rotate(lean);
     canvas.scale(size);
     canvas.translate(-x, -feet);
     stage.torty(canvas, height, pose,
-        lift: away > 0 ? 0 : breath, shift: x - _x);
+        lift: away > 0 || walking ? 0 : breath, shift: x - _x);
     canvas.restore();
   }
 

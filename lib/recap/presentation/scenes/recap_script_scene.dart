@@ -23,6 +23,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_village_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pattern_view.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_progress_bar.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scenery.dart';
@@ -205,6 +206,21 @@ class RecapScriptScene extends RecapScene {
     return -from * (1 - time / RecapTimings.walkIn);
   }
 
+  static const double _middle = RecapDimens.designWidth / 2;
+
+  /// The ground that passes as an item ahead comes into view.
+  static const double _approach = 150;
+
+  double _near(double t) => recapSteady(t, spec.lying!);
+
+  /// Where he is across the screen: in the middle for a stat, easing back as
+  /// an item comes into view, which only happens while he walks.
+  double _place(double t) => spec.lying == null
+      ? _middle
+      : _middle + (RecapPickup.from - _middle) * _near(t);
+
+  double _covered = 0;
+
   /// Where the title's button was last drawn.
   Rect? get button =>
       _titles.map((title) => title.button).whereType<Rect>().firstOrNull;
@@ -264,6 +280,21 @@ class RecapScriptScene extends RecapScene {
       _previous = time;
       return;
     }
+    if (spec.lying != null) {
+      final covered = _approach * _near(time);
+      if (time >= _previous) stage.world.scroll += covered - _covered;
+      _covered = covered;
+      stage.world.speed = 0;
+    }
+    if (spec.trophy != null) {
+      stage.world.speed = 0;
+      if (_onward == null) {
+        final covered =
+            RecapTimings.walkSpeed * max(0.0, time - leaveAt - 0.3);
+        if (time >= _previous) stage.world.scroll += covered - _covered;
+        _covered = covered;
+      }
+    }
     final next = _onward;
     final gone = next == null ? -1.0 : time - _crossAt;
     final onward = next != null && gone > 0
@@ -286,8 +317,8 @@ class RecapScriptScene extends RecapScene {
               ? max(
                   RecapTimings.walkSpeed, RecapScreenSpec.at(spec.speeds, time))
               : RecapScreenSpec.at(spec.speeds, time),
-      blend: onward != null ? recapCrossing : spec.blend,
-      fade: onward != null ? recapCrossing : RecapTimings.weatherFade,
+      blend: onward != null ? _crossTime : spec.blend,
+      fade: onward != null ? _crossTime : RecapTimings.weatherFade,
       glimmer: spec.glimmer,
       ground: _land(time),
     );
@@ -358,6 +389,7 @@ class RecapScriptScene extends RecapScene {
 
   void _paintScene(Canvas canvas, RecapFrame frame) {
     _prepare(frame.textScale);
+    stage.camera = null;
     final t = frame.time;
     final height = frame.height;
     final leaveAt = frame.leaveAt;
@@ -451,14 +483,21 @@ class RecapScriptScene extends RecapScene {
     final lying = spec.lying;
     if (lying != null) {
       RecapTrophy.paintLying(canvas, stage, height,
-          RecapTrophy.lies + RecapTimings.walkSpeed * max(0, lying - t));
+          RecapPickup.lies + _approach * (1 - _near(t)));
     }
     final shift = _shift(t, leaveAt);
-    stage.torty(canvas, height, shift != 0 ? _stride(shift) : _pose(t),
-        lift: shift != 0
+    final h = _place(t) + shift;
+    final walking = lying != null && t < lying;
+    stage.torty(
+        canvas,
+        height,
+        shift != 0 || walking
+            ? recapStride(stage.world.scroll + h - RecapDimens.tortyX)
+            : _pose(t),
+        lift: shift != 0 || walking
             ? 0
             : _bob(t) + (frame.resting ? _breath : 0),
-        shift: shift + RecapDimens.centreShift);
+        shift: h - RecapDimens.tortyX);
     for (final title in _titles) {
       title.paint(canvas, t, height, leaveAt: leaveAt);
     }
@@ -466,31 +505,38 @@ class RecapScriptScene extends RecapScene {
       stat.paint(canvas, t, height, leaveAt, tone: _tone(t));
     }
     for (final dialog in _dialogs) {
-      dialog.paint(canvas, t, height, leaveAt,
-          head: RecapDimens.designWidth / 2);
+      dialog.paint(canvas, t, height, leaveAt, head: _place(t));
     }
   }
 
   /// He sets off once the trophy is in his shell.
   double get _crossAt => spec.trophy!.drop + RecapTrophy.setsOff;
 
-  static const double _ease = 0.6;
+  /// Where the next chapter has him as it begins.
+  double get _landsAt => _onward!.journey.startsAt;
 
-  /// How far into the crossing, 0 to 1: a relaxed walk, gently in and out.
-  static double _across(double gone) {
-    final whole = recapCrossing;
-    final t = gone.clamp(0.0, whole);
-    final cruise = 1 / (whole - _ease);
-    if (t < _ease) return cruise * t * t / (2 * _ease);
-    if (t > whole - _ease) {
-      return 1 - cruise * (whole - t) * (whole - t) / (2 * _ease);
-    }
-    return cruise * (t - _ease / 2);
+  double get _crossTime => recapCrossing(_landsAt);
+
+  /// The ground he walks on the way over.
+  double get _walkOver => recapBridgeGround + _landsAt - RecapPickup.stop;
+
+  /// How much of it is behind him, at one pace once under way.
+  double _walkedOver(double gone) {
+    const ease = 0.6;
+    final t = gone.clamp(0.0, _crossTime);
+    final pace = _walkOver / (_crossTime - ease / 2);
+    return t < ease ? pace * t * t / (2 * ease) : pace * (t - ease / 2);
   }
 
-  /// The ground he covers: the short bridge and just enough land either side
-  /// that it begins off the screen.
-  static const double _crossing = 490;
+  /// Where he is across the screen on the way over.
+  double _crossingAt(double gone) =>
+      RecapPickup.stop +
+      (_landsAt - RecapPickup.stop) *
+          Curves.easeInOut.transform(recapSpan(gone, 0, _crossTime));
+
+  /// How far the camera has gone.
+  double _cameraOver(double gone) =>
+      _walkedOver(gone) - (_crossingAt(gone) - RecapPickup.stop);
 
   /// The trophy screen, and after its last tap the bridge into the next walk:
   /// this land leaves on the left as that one comes in on the right.
@@ -501,9 +547,11 @@ class RecapScriptScene extends RecapScene {
     final whole = RecapDimens.screen(height);
     final onward = _onward;
     final gone = onward == null ? -1.0 : t - _crossAt;
-    final p = _across(gone);
     // How far short of where the next chapter begins.
-    final short = _crossing * (1 - p);
+    final short = gone <= 0
+        ? recapBridgeGround
+        : recapBridgeGround - _cameraOver(gone);
+    final p = 1 - short / recapBridgeGround;
 
     final soft = trophy.blur(t);
     canvas.save();
@@ -528,7 +576,7 @@ class RecapScriptScene extends RecapScene {
           RecapJourney.overlap +
           short +
           RecapDimens.tortyX;
-      final moved = -_crossing * p;
+      final moved = -recapBridgeGround * p;
       canvas.save();
       canvas.clipPath(_ledge(edge, height), doAntiAlias: false);
       canvas.translate(moved, 0);
@@ -558,14 +606,10 @@ class RecapScriptScene extends RecapScene {
       _paintCrossing(canvas, height, gone, short);
     } else {
       final bend = trophy.bend(t);
-      // With no walk to hand over to, he leaves the screen as usual.
-      final off = _shift(t, frame.leaveAt);
-      final shift = off +
-          RecapDimens.centreShift *
-              (1 -
-                  Curves.easeInOut.transform(
-                      recapSpan(t, RecapTrophy.walk, RecapTrophy.arrive)));
-      final x = RecapDimens.tortyLeft + RecapDimens.torty.width / 2 + shift;
+      // With no walk to hand over to, he walks back to the middle.
+      final away = onward == null ? t - frame.leaveAt : 0.0;
+      final k = RecapPickup.back(away);
+      final x = RecapPickup.x(t) + (_middle - RecapPickup.stop) * k;
       final feet = RecapStage.feet(height);
       trophy.paintRays(canvas, stage, height, t);
       canvas.save();
@@ -574,11 +618,19 @@ class RecapScriptScene extends RecapScene {
       canvas.scale(1 + 0.06 * bend, 1 - 0.2 * bend);
       canvas.translate(-x, -feet);
       final cheering = t > RecapTrophy.opens + RecapCard.lands && t < trophy.drop;
-      stage.torty(canvas, height, off != 0 ? _stride(off) : trophy.pose(t),
-          shift: shift,
-          lift: cheering
-              ? 3 * sin(stage.world.clock * 5).abs()
-              : (frame.resting ? _breath : 0));
+      final walking = (away > 0.3 && k < 1) || RecapPickup.walking(t);
+      stage.torty(
+          canvas,
+          height,
+          walking
+              ? recapStride(stage.world.scroll + x - RecapDimens.tortyX)
+              : trophy.pose(t)!,
+          shift: x - RecapDimens.tortyX,
+          lift: walking
+              ? 0
+              : (cheering
+                  ? 3 * sin(stage.world.clock * 5).abs()
+                  : (frame.resting ? _breath : 0)));
       canvas.restore();
     }
     trophy.paint(canvas, stage, _found!, height, t);
@@ -610,17 +662,20 @@ class RecapScriptScene extends RecapScene {
   void _paintCrossing(
       Canvas canvas, double height, double gone, double short) {
     final journey = _onward!.journey;
-    final u = (-short - journey.entry) / RecapJourney.entryLength;
+    final h = _crossingAt(gone);
+    final u = (h - RecapDimens.tortyX - short - journey.entry) /
+        RecapJourney.entryLength;
     final over = u > 0 && u < 1;
     final drop = over ? RecapScenery.drop(u) : 0.0;
-    final hop = over ? 4 * sin(gone * 9).abs() : 0.0;
-    // Frames follow the ground covered, never above 18 a second.
-    final stride =
-        max(RecapDimens.stride, _crossing / (recapCrossing - _ease) / 18);
-    final step = -(short ~/ stride) % 8;
+    // The camera carries on from where it was.
+    stage.camera = stage.world.scroll + recapBridgeGround - short;
     stage.torty(
-        canvas, height, RecapPose.values[RecapPose.walk0.index + step],
-        lift: hop - drop, shadow: !over);
+        canvas,
+        height,
+        recapStride(_walkedOver(gone) - _walkOver + _landsAt - RecapDimens.tortyX),
+        shift: h - RecapDimens.tortyX,
+        lift: -drop,
+        shadow: !over);
   }
 
   /// He walks off, the land sinks and the share card rises.
@@ -664,8 +719,8 @@ class RecapScriptScene extends RecapScene {
       (0.5 + 0.5 * sin(stage.world.clock * 2 * pi / RecapTimings.breath));
 
   /// The walk frame for ground covered beyond the world's own.
-  RecapPose _stride(double distance) => RecapPose.values[
-      RecapPose.walk0.index + (distance.abs() ~/ RecapDimens.stride) % 8];
+  RecapPose _stride(double distance) =>
+      recapStride(stage.world.scroll + distance);
 
   RecapPose? _emote(double t) {
     for (final (from, to, pose) in spec.emotes) {
@@ -689,8 +744,8 @@ class RecapScriptScene extends RecapScene {
       final stride = world.speed > RecapTimings.walkSpeed * 2
           ? RecapDimens.sprintStride
           : RecapDimens.stride;
-      return RecapPose
-          .values[RecapPose.walk0.index + (world.scroll ~/ stride) % 8];
+      return recapStride(
+          world.scroll + _middle - RecapDimens.tortyX, stride);
     }
     if (world.still < RecapTimings.turnFrame) return RecapPose.side;
     if (world.still < RecapTimings.turnFrame * 2) return RecapPose.frontQuarter;
