@@ -41,11 +41,7 @@ are ours and released as CC0. No sound is taken from a game.
 | `step_echo_1.wav` | Footsteps: tunnel (A) | Fantozzi's Footsteps: StoneL1, echo added by script | CC0 |
 | `step_echo_2.wav` | Footsteps: tunnel (A) | Fantozzi's Footsteps: StoneR1, echo added by script | CC0 |
 | `step_echo_3.wav` | Footsteps: tunnel (A) | Fantozzi's Footsteps: StoneL2, echo added by script | CC0 |
-| `amb_snow.ogg` | Snow: winter wind (A) | Script | CC0 |
 | `amb_rain.ogg` | Rain (A) | Script | CC0 |
-| `amb_autumn.ogg` | Autumn: breeze and dry leaves (A) | Script | CC0 |
-| `amb_breeze.ogg` | Sunny and spring: breeze and a bird (A) | Script | CC0 |
-| `amb_night.ogg` | Night: crickets (A) | Script | CC0 |
 | `item_pop.wav` | Item pickup pop (A) | Script | CC0 |
 | `item_pop_b.wav` | Item pickup pop (B) | Kenney, Interface Sounds: drop_001 | CC0 |
 | `chime.wav` | Achievement chime (A) | Script | CC0 |

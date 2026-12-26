@@ -1,6 +1,6 @@
 {
  "volumes": {
-  "weather": 0.15,
+  "weather": 0.075,
   "steps": 0.25,
   "moment": 0.35,
   "item": 0.45,
@@ -128,20 +128,6 @@
    }
   },
   {
-   "id": "amb_snow",
-   "name": "Snow: winter wind",
-   "group": "weather",
-   "loop": true,
-   "options": {
-    "A": {
-     "files": [
-      "amb_snow.ogg"
-     ],
-     "seconds": 8.0
-    }
-   }
-  },
-  {
    "id": "amb_rain",
    "name": "Rain",
    "group": "weather",
@@ -152,48 +138,6 @@
       "amb_rain.ogg"
      ],
      "seconds": 6.0
-    }
-   }
-  },
-  {
-   "id": "amb_autumn",
-   "name": "Autumn: breeze and dry leaves",
-   "group": "weather",
-   "loop": true,
-   "options": {
-    "A": {
-     "files": [
-      "amb_autumn.ogg"
-     ],
-     "seconds": 8.0
-    }
-   }
-  },
-  {
-   "id": "amb_breeze",
-   "name": "Sunny and spring: breeze and a bird",
-   "group": "weather",
-   "loop": true,
-   "options": {
-    "A": {
-     "files": [
-      "amb_breeze.ogg"
-     ],
-     "seconds": 12.0
-    }
-   }
-  },
-  {
-   "id": "amb_night",
-   "name": "Night: crickets",
-   "group": "weather",
-   "loop": true,
-   "options": {
-    "A": {
-     "files": [
-      "amb_night.ogg"
-     ],
-     "seconds": 8.0
     }
    }
   },

@@ -1,21 +1,26 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 
-/// How many bars, and how wide each is as a share of the item's width.
+/// How many rays, and how wide each is where it starts and where it ends, as
+/// shares of the item's width.
 const int _bars = 12;
-const double _wide = 0.1;
-const double _opacity = 0.3;
+const double _narrow = 0.05, _wide = 0.17;
 
-/// Where a bar starts, hidden behind the item, and how far past the item's
-/// edge it reaches at its shortest and longest, as shares of the item's width.
-const double _inner = 0.2, _shortest = 0.15, _longest = 0.45;
+/// How strong a ray is at the item's edge, halfway out and at its end.
+const List<double> _strength = [0.48, 0.3, 0.04];
 
-/// Seconds for one turn of the ring, for one bar to grow and shrink, and for
-/// the bars to shrink away once the item is taken.
-const double _turn = 14, _beat = 2, _away = 0.25;
+/// Where a ray starts, hidden behind the item, and how far past the item's
+/// edge it reaches at its longest, as shares of the item's width. It never
+/// draws in to less than [_least] of that.
+const double _inner = 0.2, _longest = 0.45, _least = 0.75;
+
+/// Seconds for one turn of the ring, for one ray to grow and shrink, and for
+/// the rays to shrink away once the item is taken.
+const double _turn = 14, _beat = 3.2, _away = 0.25;
 
 Color _tint(RecapItem item) => switch (item) {
       // Soft cream yellow.
@@ -45,7 +50,7 @@ Color _tint(RecapItem item) => switch (item) {
       _ => const Color(0xFFFFF4BF),
     };
 
-/// The slow turning bars of light behind an item still to be picked up, drawn
+/// The slow turning rays of light behind an item still to be picked up, drawn
 /// before the item. [centre] is the item's middle, [side] its width, [t] a
 /// clock that never stops and [taken] seconds since he took it, negative while
 /// it waits.
@@ -56,20 +61,35 @@ void recapRays(Canvas canvas, Offset centre, RecapItem item,
     double alpha = 1}) {
   final left = taken < 0 ? 1.0 : 1 - recapSpan(taken, 0, _away);
   if (left <= 0 || alpha <= 0) return;
-  final paint = Paint()
-    ..color = _tint(item).withValues(alpha: _opacity * alpha);
+  final tint = _tint(item);
   canvas.save();
   canvas.translate(centre.dx, centre.dy);
   canvas.rotate(2 * pi * (t % _turn) / _turn);
   for (var i = 0; i < _bars; i++) {
-    // Each a little behind the one before, so the growth goes round.
+    // Each a little behind the one before, so the shimmer goes round.
     final grown = 0.5 - 0.5 * cos(2 * pi * (t / _beat - i / _bars));
-    final reach = side *
-        (0.5 + _shortest + (_longest - _shortest) * grown) *
-        left;
+    final edge = side * 0.5 * left;
+    final reach =
+        edge + side * _longest * (_least + (1 - _least) * grown) * left;
     final from = side * _inner * left;
-    canvas.drawRect(
-        Rect.fromLTRB(from, -side * _wide / 2, reach, side * _wide / 2), paint);
+    final near = side * _narrow / 2 * left, far = side * _wide / 2 * left;
+    canvas.drawPath(
+        Path()
+          ..addPolygon([
+            Offset(from, -near),
+            Offset(reach, -far),
+            Offset(reach, far),
+            Offset(from, near),
+          ], true),
+        Paint()
+          ..shader = ui.Gradient.linear(Offset(edge, 0), Offset(reach, 0), [
+            for (final strong in _strength)
+              tint.withValues(alpha: strong * alpha),
+          ], const [
+            0,
+            0.5,
+            1
+          ]));
     canvas.rotate(2 * pi / _bars);
   }
   canvas.restore();

@@ -77,7 +77,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String heatBlock = 'the best in you';
   static const String heatWithout = 'Without a contest';
   static const String heatWith = 'With a contest';
-  static const String heatDays = '10K\u00A0days';
+  static const String heatDays = 'Days you hit 10K';
   static const String heatReached = '10K on ', heatOfDays = ' of days';
   static String heatRate(int rate) => '$heatReached$rate%$heatOfDays';
   static const List<String> heatLegend = ['Under 10K', '10K+'];

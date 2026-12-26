@@ -86,12 +86,14 @@ double recapSlotArt(double side) => side * 32 / 38;
 Offset recapSlotCentre(Rect slot) => slot.center - const Offset(0, 1);
 
 void recapSlot(Canvas canvas, ui.Image art, Rect slot, RecapSlot state,
-    {double alpha = 1}) {
+    {double alpha = 1, bool lit = false}) {
   final paint = Paint()..isAntiAlias = false;
   void fill(Rect r, int colour) =>
       canvas.drawRect(r, paint..color = Color(colour).withValues(alpha: alpha));
   final side = slot.width;
-  fill(slot, 0xFFEBCB92);
+  // The one being unlocked stands on a lighter slot.
+  fill(slot,
+      lit && state == RecapSlot.active ? 0xFFFFE9BC : 0xFFEBCB92);
   fill(Rect.fromLTWH(slot.left, slot.top, side, 2), 0xFFC99A5B);
   fill(Rect.fromLTWH(slot.left, slot.top, 2, side), 0xFFC99A5B);
   fill(Rect.fromLTWH(slot.left, slot.bottom - 2, side, 2), 0xFFFFF3D6);
@@ -99,7 +101,7 @@ void recapSlot(Canvas canvas, ui.Image art, Rect slot, RecapSlot state,
   final shown = alpha *
       switch (state) {
         RecapSlot.active => 1.0,
-        RecapSlot.found => 0.4,
+        RecapSlot.found => 0.3,
         RecapSlot.missing => 0.2,
       };
   canvas.drawImageRect(
@@ -113,10 +115,31 @@ void recapSlot(Canvas canvas, ui.Image art, Rect slot, RecapSlot state,
         ..filterQuality = FilterQuality.none
         ..isAntiAlias = false
         ..color = const Color(0xFF000000).withValues(alpha: shown)
-        ..colorFilter = state == RecapSlot.missing
-            ? const ColorFilter.mode(Color(0xFF1E1A22), BlendMode.srcIn)
-            : null);
+        ..colorFilter = switch (state) {
+          RecapSlot.missing =>
+            const ColorFilter.mode(Color(0xFF1E1A22), BlendMode.srcIn),
+          RecapSlot.found => _muted,
+          RecapSlot.active => null,
+        });
+  if (state != RecapSlot.found) return;
+  // Flat glass over it, with light along its top and left.
+  void glass(Rect r, Color colour) => canvas.drawRect(
+      r, paint..color = colour.withValues(alpha: colour.a * alpha));
+  final inside = slot.deflate(2);
+  glass(inside, const Color(0x59F9ECD9));
+  glass(Rect.fromLTWH(inside.left, inside.top, inside.width, 1),
+      const Color(0xD9FFFFFF));
+  glass(Rect.fromLTWH(inside.left, inside.top + 1, 1, inside.height - 1),
+      const Color(0xD9FFFFFF));
 }
+
+/// Most of the colour taken out.
+const ColorFilter _muted = ColorFilter.matrix([
+  0.41, 0.54, 0.05, 0, 0, //
+  0.16, 0.79, 0.05, 0, 0, //
+  0.16, 0.54, 0.30, 0, 0, //
+  0, 0, 0, 1, 0, //
+]);
 
 /// The panel that hugs [slots], in the share card's paper and ink.
 void recapItemPanel(Canvas canvas, List<Rect> slots, {double alpha = 1}) {

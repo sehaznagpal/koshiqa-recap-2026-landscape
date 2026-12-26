@@ -129,26 +129,9 @@ class _RecapPlayerState extends State<RecapPlayer> {
     final sound = RecapSound.current;
     if (sound == null) return;
     final world = scene.stage.world;
-    double of(List<RecapSeason> seasons) =>
-        seasons.fold(0.0, (sum, season) => sum + world.share(season));
-    // Side stuff paints its own sky, which lightens as he climbs.
-    final dark = of(const [RecapSeason.midnight, RecapSeason.dusk]);
-    final high = scene.spec.side != null &&
-        scene.spec.side! > 0 &&
-        !scene.darkSky;
-    sound.surroundings({
-      'amb_snow': of(const [RecapSeason.winter]),
-      'amb_rain': of(const [RecapSeason.monsoon]),
-      'amb_autumn': of(const [RecapSeason.autumn]),
-      'amb_breeze': of(const [
-            RecapSeason.openSky,
-            RecapSeason.spring,
-            RecapSeason.blossom,
-            RecapSeason.golden,
-          ]) +
-          (high ? dark : 0),
-      'amb_night': high ? 0 : dark,
-    });
+    // Rain is the only weather heard, as much as is on screen.
+    sound.surroundings(
+        {'amb_rain': world.weather[RecapSeason.monsoon]!});
   }
 
   @override

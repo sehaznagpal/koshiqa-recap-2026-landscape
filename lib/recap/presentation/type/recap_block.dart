@@ -14,7 +14,8 @@ import 'package:koshiqa/recap/presentation/type/recap_line.dart';
 import 'package:koshiqa/recap/presentation/type/recap_part.dart';
 
 class _Placed {
-  _Placed(this.part, this.set, this.box, [this.digits, this.old]);
+  _Placed(this.part, this.set, this.box, [this.digits, this.old, this.unit]);
+  final RecapSet? unit;
   final RecapPart part;
 
   /// What a flipping number turns over from.
@@ -39,17 +40,24 @@ class RecapBlock {
   /// height. The ending's words are [centred] as a whole instead.
   RecapBlock(List<RecapPart> parts, {this.floor, this.centred = false}) {
     RecapPart? before;
+    RecapSet? last;
     for (final part in parts) {
       // A phrase's box is padded in step with its smaller words.
       final side = part.fill == RecapFill.white
           ? RecapSpace.x12
           : RecapSpace.x16;
+      final unit = part.unit == null
+          ? null
+          : RecapSet(part.unit!, part.role,
+              style: RecapFonts.work(part.role.size * _unitShare)
+                  .copyWith(height: 1));
+      final extra = unit == null ? 0.0 : unit.width + _unitGap;
       final digits = switch (part.enter) {
         RecapEnter.countUp ||
         RecapEnter.rollIn ||
         RecapEnter.grow =>
           RecapDigits(part.text, part.role,
-              max: RecapSpace.boxWide - RecapDigits.side * 2),
+              max: RecapSpace.boxWide - RecapDigits.side * 2 - extra),
         _ => null,
       };
       final set = part.art != null || digits != null
@@ -65,21 +73,23 @@ class RecapBlock {
                       side * 2);
       final Size box;
       if (digits != null) {
-        box = Size(digits.width + RecapDigits.side * 2,
+        box = Size(digits.width + extra + RecapDigits.side * 2,
             RecapSpace.snap(part.role.cap) + RecapSpace.x8 * 2);
       } else if (set == null) {
         box = part.artSize;
       } else if (part.fill == RecapFill.none) {
-        box = Size(set.width, RecapSpace.snap(set.height));
+        box = Size(set.width, set.height);
       } else {
         final ink = set.height + (set.hangs ? part.role.drop : 0);
         box = Size(set.width + side * 2,
             RecapSpace.snap(ink) + RecapSpace.x8 * 2);
       }
-      _gaps.add(before == null ? 0 : _gap(before, part));
+      _gaps.add(before == null ? 0 : part.gap ?? _gap(before, part, last));
       _parts.add(_Placed(part, set, box, digits,
-          part.before == null ? null : RecapSet(part.before!, part.role)));
+          part.before == null ? null : RecapSet(part.before!, part.role),
+          unit));
       before = part;
+      last = set;
     }
     // The main number takes the fixed place; failing that the boxed phrase,
     // and failing that the big number with no box.
@@ -91,12 +101,28 @@ class RecapBlock {
     _hero = max(0, hero);
   }
 
+  /// 8 between a highlight and the words beside it, as the eye sees them; else
   /// 32 between thoughts, 16 beside a box or a drawing, 12 within a sentence.
-  static double _gap(RecapPart before, RecapPart next) {
+  static double _gap(RecapPart before, RecapPart next, RecapSet? above) {
+    bool high(RecapPart p) =>
+        p.boxed ||
+        p.art == null &&
+            (p.fill != RecapFill.none || p.role == RecapRole.number);
+    bool words(RecapPart p) => p.art == null && !high(p);
+    if (high(before) && words(next)) return RecapSpace.x8;
+    if (words(before) && high(next)) {
+      // Letters that hang are part of what is seen.
+      return RecapSpace.x8 +
+          ((above?.hangs ?? false) ? before.role.drop : 0);
+    }
     if (next.thought) return RecapSpace.x32;
     bool solid(RecapPart p) => p.fill != RecapFill.none || p.art != null;
     return solid(before) || solid(next) ? RecapSpace.x16 : RecapSpace.x12;
   }
+
+  /// The word beside a number: its size as a share of the number's, and the
+  /// space between them.
+  static const double _unitShare = 0.45, _unitGap = 6;
 
   final double Function(double height)? floor;
   final bool centred;
@@ -106,6 +132,10 @@ class RecapBlock {
 
   /// Nothing comes nearer the top than the chapter's name.
   static const double _ceiling = 64;
+
+  /// Where a drawing has to give way first, the words above it may come just
+  /// under the name, and it may shrink this far on the shortest screens.
+  static const double _underName = 48, _least = 0.6;
 
   /// A drawing is never made smaller than this share of itself.
   static const double _smallest = 0.3;
@@ -137,6 +167,30 @@ class RecapBlock {
         over += gaps[i];
       }
       if (over <= 0) return;
+      // A drawing with its own limit gives way before any gap.
+      for (final i in parts) {
+        final limit = _parts[i].part.smallest;
+        if (limit == null) continue;
+        final high = _parts[i].box.height;
+        var k = max(limit, 1 - over / high);
+        // Past its limit only where nothing else would keep the words clear.
+        var spare = 0.0;
+        for (final g in between) {
+          spare += max(0, gaps[g] - RecapSpace.x8);
+        }
+        if (over - high * (1 - k) > spare) {
+          k = max(_least, 1 - (over - spare) / high);
+        }
+        scales[i] = k;
+        over -= high * (1 - k);
+        if (over > 0) {
+          final given = spare <= 0 ? 0.0 : min(1.0, over / spare);
+          for (final g in between) {
+            gaps[g] -= max(0, gaps[g] - RecapSpace.x8) * given;
+          }
+        }
+        return;
+      }
       var spare = 0.0;
       for (final i in between) {
         spare += max(0, gaps[i] - RecapSpace.x4);
@@ -178,7 +232,12 @@ class RecapBlock {
       final middle = units * RecapSpace.highlightAt;
       final half = _parts[_hero].box.height / 2;
       squeeze([for (var i = 0; i < _hero; i++) i],
-          [for (var i = 1; i <= _hero; i++) i], middle - half - _ceiling);
+          [for (var i = 1; i <= _hero; i++) i],
+          middle -
+              half -
+              (_parts.any((p) => p.part.smallest != null)
+                  ? _underName
+                  : _ceiling));
       squeeze([for (var i = _hero + 1; i < count; i++) i],
           [for (var i = _hero + 1; i < count; i++) i], foot - middle - half);
       tops[_hero] = middle - half;
@@ -335,7 +394,7 @@ class RecapBlock {
         ? RecapTone.white
         : part.boxColour ?? tone.box;
     if (placed.digits case final digits?) {
-      _number(canvas, digits, part.enter, since, area, fill, ink);
+      _number(canvas, digits, placed.unit, part.enter, since, area, fill, ink);
       return;
     }
     switch (part.enter) {
@@ -445,20 +504,37 @@ class RecapBlock {
   static const Curve _soft = recapNumberEase;
 
   /// A number and its box as one finished object, moved and faded whole.
-  void _number(Canvas canvas, RecapDigits digits, RecapEnter enter,
-      double since, Rect area, Color fill, Color ink) {
+  void _number(Canvas canvas, RecapDigits digits, RecapSet? unit,
+      RecapEnter enter, double since, Rect area, Color fill, Color ink) {
     final frame = digits.frame(enter, since,
         travel: area.height, calm: RecapMotion.calm);
+    final extra = unit == null ? 0.0 : unit.width + _unitGap;
+    // The digits' own middle, with their word after them.
+    final place = area.shift(Offset(-extra / 2, 0));
+    final top = area.top + (area.height - digits.cap) / 2;
     canvas.save();
-    canvas.translate(area.center.dx, area.center.dy + frame.rise);
-    canvas.scale(frame.scale);
-    canvas.translate(-area.center.dx, -area.center.dy);
+    // With a word in the box, the box and the word stay still.
+    if (unit == null) {
+      canvas.translate(area.center.dx, area.center.dy + frame.rise);
+      canvas.scale(frame.scale);
+      canvas.translate(-area.center.dx, -area.center.dy);
+    }
     _faded(canvas, area.inflate(8), frame.alpha, () {
       recapBlock(canvas, area, fill);
       canvas.saveLayer(area.inflate(8),
           Paint()..colorFilter = ColorFilter.mode(ink, BlendMode.srcIn));
-      digits.paint(canvas, area, area.top + (area.height - digits.cap) / 2,
-          frame.glyphs);
+      if (unit != null) {
+        // On the number's baseline.
+        unit.paint(canvas, place.center.dx + digits.width / 2 + _unitGap +
+            unit.width / 2, top + digits.cap - unit.role.cap);
+        // Growing toward the word, from the baseline they share.
+        final foot = Offset(
+            place.center.dx + digits.width / 2, top + digits.cap);
+        canvas.translate(foot.dx, foot.dy);
+        canvas.scale(frame.scale);
+        canvas.translate(-foot.dx, -foot.dy);
+      }
+      digits.paint(canvas, place, top, frame.glyphs);
       canvas.restore();
     });
     canvas.restore();
@@ -613,6 +689,7 @@ class RecapBlock {
       placed.digits?.dispose();
       placed.set?.dispose();
       placed.old?.dispose();
+      placed.unit?.dispose();
     }
   }
 }

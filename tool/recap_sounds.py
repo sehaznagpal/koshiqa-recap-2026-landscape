@@ -149,13 +149,6 @@ def wave(n, cycles, depth, phase=0.0):
 
 # Weather and surroundings.
 
-def snow():
-    n = 8 * RATE
-    low = noise(n, 150, 500) * wave(n, 2, 0.6)
-    high = noise(n, 600, 1100) * wave(n, 3, 0.8, 2)
-    return low + high * 0.3
-
-
 def rain():
     n = 6 * RATE
     bed = noise(n, 500, 4200) * 0.55
@@ -165,42 +158,6 @@ def rain():
         drops.append((rng.uniform(0, 6), d * np.exp(-np.linspace(0, 6, len(d))),
                       rng.uniform(0.15, 0.55)))
     return loop(6, bed, drops)
-
-
-def autumn():
-    n = 8 * RATE
-    bed = noise(n, 200, 900) * wave(n, 2, 0.55)
-    leaves = []
-    for start in (0.9, 3.6, 6.1):
-        for _ in range(14):
-            c = noise(int(0.025 * RATE), 1800, 4800)
-            leaves.append((start + rng.uniform(0, 0.7), swell(c, 0.2),
-                           rng.uniform(0.08, 0.3)))
-    return loop(8, bed, leaves)
-
-
-def breeze():
-    n = 12 * RATE
-    bed = noise(n, 180, 750) * wave(n, 3, 0.45)
-    chirps = []
-    for start, pitch in ((2.2, 2300), (8.4, 2000)):
-        for i, (a, b) in enumerate(((1.0, 1.25), (1.2, 0.95))):
-            chirps.append((start + i * 0.17,
-                           sweep(0.11, pitch * a, pitch * b), 0.13))
-    return loop(12, bed, chirps)
-
-
-def night():
-    n = 8 * RATE
-    bed = noise(n, 120, 400) * 0.25
-    crickets = []
-    for start in np.arange(0.3, 8, 1.33):
-        for i in range(4):
-            t = time(0.028)
-            crickets.append((start + i * 0.047,
-                             np.sin(2 * np.pi * 3900 * t) * np.sin(np.pi * t / 0.028),
-                             0.11))
-    return loop(8, bed, crickets)
 
 
 # Small moments, items and the chime.
@@ -332,14 +289,9 @@ def main():
     add('step_echo', 'Footsteps: tunnel', 'steps',
         files('step_echo', [echo(x) for x in stone[:3]]))
 
-    # Weather.
-    for id, name, make in (
-            ('amb_snow', 'Snow: winter wind', snow),
-            ('amb_rain', 'Rain', rain),
-            ('amb_autumn', 'Autumn: breeze and dry leaves', autumn),
-            ('amb_breeze', 'Sunny and spring: breeze and a bird', breeze),
-            ('amb_night', 'Night: crickets', night)):
-        add(id, name, 'weather', one(id, make(), loops=True), loops=True)
+    # Weather: rain only.
+    add('amb_rain', 'Rain', 'weather',
+        one('amb_rain', rain(), loops=True), loops=True)
 
     # Items.
     add('item_pop', 'Item pickup pop', 'item',
@@ -387,7 +339,7 @@ def main():
     if os.path.exists(path):
         with open(path) as f:
             settings = json.load(f)
-    settings.setdefault('volumes', {'weather': 0.15, 'steps': 0.25, 'moment': 0.35,
+    settings.setdefault('volumes', {'weather': 0.075, 'steps': 0.25, 'moment': 0.35,
                                     'item': 0.45, 'chime': 0.6, 'music': 0.3})
     # The weather's volume while an item card is open, as a share of its own.
     settings.setdefault('cardWeather', 0.3)

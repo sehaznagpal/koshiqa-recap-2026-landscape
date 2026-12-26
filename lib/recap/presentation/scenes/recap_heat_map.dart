@@ -14,17 +14,19 @@ import 'package:koshiqa/recap/presentation/type/recap_line.dart';
 typedef _Rows = ({
   double title,
   double best,
+  double days,
+  double card,
   double label,
   double rate,
-  double days,
   double map,
-  double pitch,
+  double side,
+  int across,
   double legend,
 });
 
 /// Sixty days without a contest beside sixty with one, in two shades: under
-/// 10K and 10K or more. Set on the sky itself, "the best in you" at the height
-/// every screen's highlight stands.
+/// 10K and 10K or more, each on its own soft white card. "the best in you"
+/// stands at the height every screen's highlight does.
 class RecapHeatMap {
   RecapHeatMap(this.heat)
       : _without = _days(heat.without, 7),
@@ -33,13 +35,18 @@ class RecapHeatMap {
   final RecapHeat heat;
   final List<bool> _without, _with;
 
-  static const int _across = 8, _count = 60, _deep = 8;
-  static const double _gap = RecapSpace.x24;
-  static const double _column = (RecapSpace.textWide - _gap) / 2;
+  static const int _count = 60;
+  static const double _between = RecapSpace.x12, _pad = RecapSpace.x12;
+  static const double _column = (RecapSpace.boxWide - _between) / 2;
+  static const double _inside = _column - _pad * 2;
   static const double _centre = RecapSpace.screen / 2;
-  static const double _left = _centre - (_column + _gap) / 2,
-      _right = _centre + (_column + _gap) / 2;
-  static const double _rateTall = 56, _key = 12;
+  static const double _left = _centre - (_column + _between) / 2,
+      _right = _centre + (_column + _between) / 2;
+
+  /// The percentage and its box, about four fifths of a stat's number.
+  static const double _share = 0.8;
+  static const double _rateTall = 44, _key = 12, _space = 3;
+  static const Color _card = Color(0xE6FFFFFF);
   static const Color _under = Color(0xFFD9CBF4);
   static const Color _over = RecapTone.deep;
 
@@ -55,43 +62,47 @@ class RecapHeatMap {
       _cache['$text|${role.name}|$colour'] ??=
           RecapSet(text, role, max: RecapSpace.textWide, colour: colour);
 
-  /// The gaps give way first on a short screen, and then the squares.
+  /// Squares fill the card's width. On a short screen there are more across,
+  /// so fewer and smaller rows.
   _Rows _rows(double height) {
     final middle = height / recapUnit * RecapSpace.highlightAt;
     final foot = RecapStage.headTop(height) / recapUnit - RecapSpace.x8;
-    final cap = RecapSpace.snap(RecapRole.phrase.cap);
-    final small = RecapSpace.snap(RecapRole.label.cap);
-    _Rows laid(double wide, double near) {
-      final best = middle - RecapRole.phrase.cap / 2;
-      final label = best + cap + wide;
-      final rate = label + small + near;
-      final days = rate + _rateTall + near;
-      final map = days + small + near * 2;
-      final room = foot - map - wide / 2 - _key;
-      final pitch = min(15.0, room / _deep);
-      return (
-        title: best - near * 2 - RecapSpace.snap(RecapRole.lead.cap),
-        best: best,
-        label: label,
-        rate: rate,
-        days: days,
-        map: map,
-        pitch: pitch,
-        legend: map + pitch * _deep + wide / 2,
-      );
+    final best = middle - RecapRole.phrase.cap / 2;
+    final days =
+        best + RecapRole.phrase.cap + RecapRole.phrase.drop + RecapSpace.x20;
+    final card = days + RecapRole.label.cap + RecapSpace.x12;
+    final label = card + _pad;
+    final rate = label + RecapRole.label.cap + RecapSpace.x8;
+    final map = rate + _rateTall + RecapSpace.x12;
+    var across = 10;
+    var side = 0.0, deep = 0.0;
+    for (final wide in const [10, 12, 15]) {
+      across = wide;
+      side = (_inside - (wide - 1) * _space) / wide;
+      deep = (_count / wide).ceil() * (side + _space) - _space;
+      if (map + deep + _pad + RecapSpace.x12 + _key <= foot) break;
     }
-
-    final roomy = laid(RecapSpace.x32, RecapSpace.x8);
-    return roomy.pitch >= 13 ? roomy : laid(RecapSpace.x16, RecapSpace.x4);
+    return (
+      title: best - RecapSpace.x8 - RecapRole.lead.cap,
+      best: best,
+      days: days,
+      card: card,
+      label: label,
+      rate: rate,
+      map: map,
+      side: side,
+      across: across,
+      legend: map + deep + _pad + RecapSpace.x12,
+    );
   }
 
   /// Where it stands, in design units.
   Rect area(double height) {
     final rows = _rows(height);
     return Rect.fromLTRB(
-        (_centre - RecapSpace.textWide / 2) * recapUnit,
+        (_centre - RecapSpace.boxWide / 2) * recapUnit,
         rows.title * recapUnit,
-        (_centre + RecapSpace.textWide / 2) * recapUnit,
+        (_centre + RecapSpace.boxWide / 2) * recapUnit,
         (rows.legend + _key) * recapUnit);
   }
 
@@ -118,41 +129,32 @@ class RecapHeatMap {
     final set = _set('$rate%', RecapRole.number, tone.onBox);
     final box = Rect.fromCenter(
         center: Offset(x, top + _rateTall / 2),
-        width: (set.width + RecapSpace.x16 * 2) * p,
+        width: (set.width * _share + RecapSpace.x12 * 2) * p,
         height: _rateTall * (0.6 + 0.4 * p));
     recapBlock(canvas, box, tone.box);
     canvas.save();
     canvas.clipRect(box);
-    set.paint(canvas, x, top + (_rateTall - set.height) / 2);
+    canvas.translate(x, top + (_rateTall - set.height * _share) / 2);
+    canvas.scale(_share);
+    set.paint(canvas, 0, 0);
     canvas.restore();
   }
 
   /// Both fill together, so the difference is seen as it grows.
   void _cells(Canvas canvas, List<bool> days, double x, _Rows rows,
-      double since, RecapTone tone) {
-    final pitch = rows.pitch;
-    final side = pitch - max(1.5, pitch * 0.2);
-    final left = x - (_across * pitch - (pitch - side)) / 2;
+      double since) {
+    final side = rows.side, pitch = side + _space;
+    final left = x - _inside / 2;
     for (var i = 0; i < days.length; i++) {
       final at = i / days.length * 1.4;
       final p = RecapMotion.calm
           ? (since < 0 ? 0.0 : 1.0)
           : Curves.easeOut.transform(recapSpan(since, at, at + 0.15));
       if (p <= 0) continue;
-      final square = Rect.fromLTWH(left + (i % _across) * pitch,
-          rows.map + (i ~/ _across) * pitch, side, side);
       canvas.drawRect(
-          square,
-          Paint()
-            ..isAntiAlias = false
-            ..color = (days[i] ? _over : _under).withValues(alpha: p));
-      // An edge, so neither shade is lost in the sky.
-      canvas.drawRect(
-          square,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 0.75
-            ..color = tone.text.withValues(alpha: 0.4 * p));
+          Rect.fromLTWH(left + (i % rows.across) * pitch,
+              rows.map + (i ~/ rows.across) * pitch, side, side),
+          Paint()..color = (days[i] ? _over : _under).withValues(alpha: p));
     }
   }
 
@@ -168,16 +170,24 @@ class RecapHeatMap {
         rows.title, since);
     _show(canvas, _set(RecapStrings.heatBlock, RecapRole.phrase, deep),
         _centre, rows.best, since - 0.2);
+    _show(canvas, _set(RecapStrings.heatDays, RecapRole.label, ink), _centre,
+        rows.days, since - 0.3);
+    final shade = recapSpan(since, 0.3, 0.6);
     for (final (x, name, rate, days) in [
       (_left, RecapStrings.heatWithout, heat.without, _without),
       (_right, RecapStrings.heatWith, heat.during, _with),
     ]) {
-      _show(canvas, _set(name, RecapRole.label, ink), x, rows.label,
+      if (shade > 0) {
+        recapBlock(
+            canvas,
+            Rect.fromLTRB(x - _column / 2, rows.card, x + _column / 2,
+                rows.legend - RecapSpace.x12),
+            _card.withValues(alpha: _card.a * shade));
+      }
+      _show(canvas, _set(name, RecapRole.label, tone.onWhite), x, rows.label,
           since - 0.4);
       _rate(canvas, rate, x, rows.rate, since - 0.6, tone);
-      _show(canvas, _set(RecapStrings.heatDays, RecapRole.label, ink), x,
-          rows.days, since - 0.7);
-      _cells(canvas, days, x, rows, since - 0.9, tone);
+      _cells(canvas, days, x, rows, since - 0.9);
     }
 
     final legend = [

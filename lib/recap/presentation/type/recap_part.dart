@@ -64,8 +64,12 @@ class RecapPart {
       this.enter = RecapEnter.rise,
       this.boxColour,
       this.onBoxColour,
-      this.before})
-      : art = null,
+      this.before,
+      this.unit,
+      this.gap})
+      : boxed = false,
+        smallest = null,
+        art = null,
         artSize = Size.zero,
         shrinks = false;
 
@@ -74,8 +78,12 @@ class RecapPart {
       {this.at = 0,
       this.thought = false,
       this.text = '',
-      this.shrinks = true})
-      : before = null,
+      this.shrinks = true,
+      this.boxed = false,
+      this.smallest,
+      this.gap})
+      : unit = null,
+        before = null,
         role = RecapRole.label,
         fill = RecapFill.none,
         ink = RecapInkOf.main,
@@ -99,6 +107,19 @@ class RecapPart {
 
   /// What a flipping number turns over from.
   final String? before;
+
+  /// A word inside a counted number's box, after its digits.
+  final String? unit;
+
+  /// The space above it, where it is not the usual one.
+  final double? gap;
+
+  /// A drawing with its own highlight box.
+  final bool boxed;
+
+  /// Set on a drawing that gives way to this share of itself before any gap
+  /// does.
+  final double? smallest;
 
   /// Whether a drawing may be made smaller on a short screen. Words never are.
   final bool shrinks;

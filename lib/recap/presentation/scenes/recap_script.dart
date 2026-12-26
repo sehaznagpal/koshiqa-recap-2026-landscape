@@ -50,12 +50,16 @@ class RecapStat {
 
   String get label => heat == null
       ? parts
-          .map((part) => part.text.replaceAll('\n', ' '))
+          .map((part) => [
+                part.text.replaceAll('\n', ' '),
+                if (part.unit case final unit?) unit,
+              ].join(' '))
           .where((text) => text.isNotEmpty)
           .join(' ')
       : [
           RecapStrings.heatTitle,
           RecapStrings.heatBlock,
+          RecapStrings.heatDays,
           RecapStrings.heatWithout,
           RecapStrings.heatRate(heat!.without),
           RecapStrings.heatWith,
@@ -414,9 +418,10 @@ List<RecapScreenSpec> _totals(
     _stat(
         RecapStat([
           RecapPart(number.format(data.activeDays), RecapRole.number,
-              at: 0.2, fill: RecapFill.colour, enter: RecapEnter.rollIn),
-          const RecapPart(RecapStrings.daysWord, RecapRole.lead,
-              at: 1.75, enter: RecapEnter.fade),
+              at: 0.2,
+              fill: RecapFill.colour,
+              enter: RecapEnter.rollIn,
+              unit: RecapStrings.daysWord),
           const RecapPart(RecapStrings.daysShowed, RecapRole.support,
               at: 1.9, enter: RecapEnter.fade),
         ]),
@@ -433,9 +438,9 @@ List<RecapScreenSpec> _totals(
             RecapPart(number.format(best.steps), RecapRole.number,
                 at: dated + 0.84,
                 fill: RecapFill.colour,
-                enter: RecapEnter.grow),
-            RecapPart(RecapStrings.bestUnit, RecapRole.support,
-                at: dated + 1.85, enter: RecapEnter.fade),
+                enter: RecapEnter.grow,
+                unit: RecapStrings.bestUnit,
+                gap: RecapSpace.x20),
           ]),
           dated + 2.45,
           season: season,

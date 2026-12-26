@@ -287,7 +287,9 @@ class RecapSound extends ChangeNotifier {
         loop.gain = loop.target > loop.gain
             ? min(loop.target, loop.gain + dt / fade)
             : max(loop.target, loop.gain - dt / fade);
-        final volume = _level(_weather) * loop.gain * _duck[_weather]! * _card;
+        // Eased, so it comes and goes softly.
+        final soft = loop.gain * loop.gain * (3 - 2 * loop.gain);
+        final volume = _level(_weather) * soft * _duck[_weather]! * _card;
         final handle = loop.handle;
         if (handle != null) {
           if (loop.gain <= 0) {

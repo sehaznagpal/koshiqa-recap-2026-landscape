@@ -29,8 +29,8 @@ const double recapUnit = RecapDimens.designWidth / 358;
 enum RecapRole {
   number(56, 56, true),
   phrase(27, 32, true),
-  lead(22, 28, false),
-  support(18, 24, false),
+  lead(22, 22, false),
+  support(18, 18, false),
   bubble(16, 24, false),
   label(14, 20, false),
   cardNumber(36, 36, true),
@@ -38,7 +38,7 @@ enum RecapRole {
   cardText(16, 20, false),
   itemName(20, 24, true),
   cardTitle(28, 32, true),
-  cardSmall(14, 20, false);
+  cardSmall(14, 14, false);
 
   const RecapRole(this.size, this.line, this.sora);
 
@@ -52,7 +52,11 @@ enum RecapRole {
   TextStyle style([Color colour = RecapColors.opaque]) => sora
       ? RecapFonts.sora(size).copyWith(
           height: line / size, color: colour, letterSpacing: -size * 0.03)
-      : RecapFonts.work(size).copyWith(height: line / size, color: colour);
+      // The words around a stat are set regular.
+      : (this == lead || this == support || this == cardSmall
+              ? RecapFonts.workRegular(size)
+              : RecapFonts.work(size))
+          .copyWith(height: line / size, color: colour);
 }
 
 /// Every face used anywhere.
@@ -65,6 +69,15 @@ abstract final class RecapFonts {
   static TextStyle work(double size) => GoogleFonts.workSans(
       fontSize: size,
       fontWeight: FontWeight.w500,
+      color: RecapColors.opaque);
+
+  static TextStyle workRegular(double size) =>
+      work(size).copyWith(fontWeight: FontWeight.w400);
+
+  /// An item's name as Torty says it.
+  static TextStyle soraBold(double size) => GoogleFonts.sora(
+      fontSize: size,
+      fontWeight: FontWeight.w700,
       color: RecapColors.opaque);
 
   /// The heat maps' result lines.
@@ -81,6 +94,8 @@ abstract final class RecapFonts {
   static Future<void> preload() async {
     sora(16);
     work(16);
+    GoogleFonts.workSans(fontWeight: FontWeight.w400);
+    soraBold(16);
     workBold(16);
     pixel(16);
     await GoogleFonts.pendingFonts();
@@ -89,7 +104,8 @@ abstract final class RecapFonts {
 
 /// Every gap and padding.
 abstract final class RecapSpace {
-  static const double x4 = 4, x8 = 8, x12 = 12, x16 = 16, x24 = 24, x28 = 28,
+  static const double x4 = 4, x8 = 8, x12 = 12, x16 = 16, x20 = 20,
+      x24 = 24, x28 = 28,
       x32 = 32;
 
   /// The widest text, the widest number box and the screen itself.

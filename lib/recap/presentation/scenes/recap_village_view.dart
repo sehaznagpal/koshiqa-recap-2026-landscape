@@ -113,7 +113,7 @@ class RecapVillageView {
         RecapSpace.snap(ink) + RecapSpace.x8 * 2);
     final row = by.width + RecapSpace.x8 + box.width + comma.width;
     final fits = row <= RecapSpace.boxWide;
-    final over = fits ? 0.0 : RecapRole.lead.line;
+    final over = fits ? 0.0 : RecapRole.lead.cap + RecapSpace.x8;
     return RecapPart.art((canvas, since) {
       final left = fits ? -row / 2 + by.width + RecapSpace.x8 : -box.width / 2;
       final words = over + (box.height - ink) / 2;
@@ -124,7 +124,7 @@ class RecapVillageView {
           fits ? baseline : 0);
       comma.paint(canvas, left + box.width + comma.width / 2, baseline);
     }, Size(fits ? row : box.width, over + box.height),
-        at: 1.1, thought: true, shrinks: false);
+        at: 1.1, thought: true, shrinks: false, boxed: true);
   }
 
   final RecapVillageBeat beat;

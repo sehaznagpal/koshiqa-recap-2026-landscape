@@ -6,7 +6,9 @@ import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/type/recap_line.dart';
 import 'package:koshiqa/recap/presentation/type/recap_part.dart';
 
-const Size _page = Size(112, 126);
+/// The page with its stack and the rings that stand [_rings] above it.
+const Size _page = Size(112, 132);
+const double _rings = 6;
 const Color _strip = RecapTone.crimson;
 const Color _ink = RecapTone.navy;
 
@@ -41,6 +43,7 @@ RecapPart recapCalendarPart(DateTime date, {required double at}) {
   }
 
   return RecapPart.art((canvas, since) {
+    canvas.translate(0, _rings);
     canvas.drawRRect(
         RRect.fromRectAndRadius(const Rect.fromLTWH(-48, 16, 96, 109),
             const Radius.circular(11)),
@@ -77,5 +80,5 @@ RecapPart recapCalendarPart(DateTime date, {required double at}) {
               Rect.fromLTWH(x, -6, 4, 14), const Radius.circular(2)),
           Paint()..color = _ink);
     }
-  }, _page, at: at, text: DateFormat('d MMMM').format(date));
+  }, _page, at: at, smallest: 0.85, text: DateFormat('d MMMM').format(date));
 }

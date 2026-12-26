@@ -245,7 +245,13 @@ class RecapItemStat {
               169 + (i ~/ across) * 14.0, side, 10, i < _value ? block : empty);
         }
       case RecapItem.yoyo:
-        _rect(canvas, 74, 172, 164 * p, 4, empty);
+        // Edge to edge between the dots, through their middles.
+        for (final (from, to) in const [(81.0, 149.5), (176.5, 245.0)]) {
+          final end = min(to, 81 + 164 * p);
+          if (end <= from) continue;
+          canvas.drawRect(
+              Rect.fromLTRB(from, 172, end, 176), Paint()..color = empty);
+        }
         for (var i = 0; i < 3 && p >= i * 0.35; i++) {
           final c = Offset(67 + i * 96.0, 174);
           if (i == 1) {
@@ -287,12 +293,15 @@ class RecapItemStat {
         final across = max(1, (_value / 3).ceil());
         final pitch = min(14.0, 288 / across);
         final from = _mid - across * pitch / 2;
+        // Dark on a light sky, to stand out from it.
+        final dark =
+            look == RecapTone.night ? RecapTone.white : RecapTone.plum;
         for (var i = 0; i < in_(_value); i++) {
           final x = from + (i % across) * pitch;
           final y = 154 + (i ~/ across) * 23.0 + (i.isEven ? 0 : 3);
-          _rect(canvas, x + 2, y, 5, 2, block);
-          _rect(canvas, x + 1, y + 2, 7, 8, block);
-          _rect(canvas, x + 2, y + 12, 5, 5, block);
+          _rect(canvas, x + 2, y, 5, 2, dark);
+          _rect(canvas, x + 1, y + 2, 7, 8, dark);
+          _rect(canvas, x + 2, y + 12, 5, 5, dark);
         }
       case RecapItem.bandage:
         const beat = [

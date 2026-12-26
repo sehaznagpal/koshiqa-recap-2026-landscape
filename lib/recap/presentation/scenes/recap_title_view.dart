@@ -24,7 +24,9 @@ class RecapTitleView {
   static const double _size = 149.33, _first = 164, _second = 260;
 
   late final RecapSet _presents =
-      RecapSet(RecapStrings.presents, RecapRole.lead, colour: _ink);
+      RecapSet(RecapStrings.presents, RecapRole.lead,
+          style: RecapFonts.work(RecapRole.lead.size)
+              .copyWith(height: 28 / RecapRole.lead.size, color: _ink));
   late final TextPainter _go = _lay(RecapStrings.start, 36, RecapTone.white);
   final Map<String, TextPainter> _cache = {};
 

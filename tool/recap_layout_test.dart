@@ -153,7 +153,9 @@ void main() {
           final hero = block.rect(block.hero, height);
           final text = parts.first.text;
           check((hero.center.dy - middle).abs() < 0.5, '$text $tall: highlight');
-          check(block.area(height).top >= 60 * recapUnit,
+          // A drawing that gives way lets its title come nearer the name.
+          final least = parts.any((p) => p.smallest != null) ? 46 : 60;
+          check(block.area(height).top >= least * recapUnit,
               '$text $tall: top ${block.area(height).top}');
           check(block.area(height).bottom <= head,
               '$text $tall: bottom ${block.area(height).bottom} past $head');

@@ -38,7 +38,7 @@ class RecapSet {
 
   static double _max(double a, double b) => max(a, b);
 
-  /// [strong], where the line holds it, is set in Sora SemiBold.
+  /// [strong], where the line holds it, is set in Sora Bold.
   static TextPainter _lay(String text, TextStyle style, [String? strong]) {
     final at = strong == null ? -1 : text.indexOf(strong);
     final span = at < 0
@@ -47,7 +47,7 @@ class RecapSet {
             TextSpan(text: text.substring(0, at)),
             TextSpan(
                 text: strong,
-                style: RecapFonts.sora(style.fontSize!)
+                style: RecapFonts.soraBold(style.fontSize!)
                     .copyWith(color: style.color, height: style.height)),
             TextSpan(text: text.substring(at + strong!.length)),
           ]);

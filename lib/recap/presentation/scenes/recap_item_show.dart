@@ -228,7 +228,8 @@ class RecapItemShow {
                 : (i == _slot && !flying
                     ? RecapSlot.active
                     : RecapSlot.missing),
-            alpha: alpha);
+            alpha: alpha,
+            lit: true);
       }
       if (!calm) _glow(canvas, slot, recapSpan(u, _lands, _landed));
       canvas.restore();
