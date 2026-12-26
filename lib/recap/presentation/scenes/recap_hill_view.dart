@@ -431,7 +431,7 @@ class RecapHillView {
   /// Where the dialog's foot sits over him on the way down.
   double foot(double t, double height) =>
       RecapStage.headTop(height) -
-      28 +
+      32 +
       height * _comingDown(t);
 
   void paint(Canvas canvas, double t, double height, double leaveAt,
@@ -525,7 +525,7 @@ class RecapHillView {
         canvas, t, height, steps ? RecapTone.night : RecapTone.day,
         leaveAt: leaveAt);
     _dialog?.paint(canvas, t, height, leaveAt,
-        foot: feet.dy - RecapDimens.torty.height * size - 28 + drop,
+        foot: feet.dy - RecapDimens.torty.height * size - 32 + drop,
         head: _mid);
   }
 

@@ -2,11 +2,11 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
 
   static String hello(String name) =>
       'Hey $name. You left a few things behind in 2026. '
-      "Come, let's walk back and find them.";
+      "Come, let’s walk back and find them.";
   static const String presents = 'Koshiqa presents';
   static const String titleTop = 'RECAP';
   static const String titleBottom = '2026';
-  static const String start = "LET'S WALK";
+  static const String start = "LET’S WALK";
   static const String tapToContinue = 'Tap to continue';
   static const String newItem = 'NEW ITEM';
 
@@ -18,17 +18,17 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   /// How far [steps] would have taken them.
   static String howFar(int steps) {
     final km = steps * 0.00075;
-    if (km >= 6400) return "That's India, top to bottom, and back again.";
-    if (km >= 3200) return "That's India, top to bottom, on foot.";
-    if (km >= 1400) return "That's Delhi to Mumbai, on foot.";
-    if (km >= 600) return "That's Mumbai to Goa, on foot.";
-    if (km >= 230) return "That's Delhi to Agra, on foot.";
-    return "That's ${km.round()} km, on foot.";
+    if (km >= 6400) return "That’s India, top to bottom, and back again.";
+    if (km >= 3200) return "That’s India, top to bottom, on foot.";
+    if (km >= 1400) return "That’s Delhi to Mumbai, on foot.";
+    if (km >= 600) return "That’s Mumbai to Goa, on foot.";
+    if (km >= 230) return "That’s Delhi to Agra, on foot.";
+    return "That’s ${km.round()} km, on foot.";
   }
 
-  static const String topOne = "You're in the top 1% on Koshiqa.";
+  static const String topOne = "You’re in the top 1% on Koshiqa.";
   static String aheadOf(int percentile) =>
-      "You're ahead of $percentile% of people on Koshiqa.";
+      "You’re ahead of $percentile% of people on Koshiqa.";
 
   // Everyone's totals, under the person's own.
   static String treesTogether(String n) => 'Together, we planted $n trees.';
@@ -49,7 +49,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String streakAfter = 'days in a row.';
   static String streakBoard(int rank) => '#$rank on the streak board';
   static const String intoShell =
-      "Into the shell it goes. Now, let's cross over into different states.";
+      "Into the shell it goes. Now, let’s cross over into different states.";
 
   // The walk across the contest lands.
   static String joined(String month) => 'In $month, you joined';
@@ -59,7 +59,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static String firstTry(int days) => 'of $days days. Quite the first try.';
   static String satOut(String month, String place) =>
       'You sat out $place in\u00A0$month.';
-  static const String itsOkay = "It's okay.";
+  static const String itsOkay = "It’s okay.";
   static const String blameRain = 'We blame the rain.';
   static String missed(String place) => 'You missed $place.';
   static const String cameBack = 'You came right back.';
@@ -84,7 +84,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String pleaseWave = 'Please wave, your majesty.';
 
   static const String bolt = 'LIGHTNING BOLT';
-  static const String boltMessage = "Blink and we'd have missed you!";
+  static const String boltMessage = "Blink and we’d have missed you!";
   static const String flame = 'THE FLAME';
   static String flameMessage(String from, String to) =>
       '${from.replaceAll(' ', '\u00A0')} to ${to.replaceAll(' ', '\u00A0')}. '
@@ -104,8 +104,8 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String gloves = 'BOXING GLOVES';
   static String glovesStat(int won, int played) =>
       '$won of $played Step\u00A0Matches won';
-  static const String glovesMessage = "That's a strong year. Who can beat you?";
-  static const String whistle = "TORTY'S WHISTLE";
+  static const String glovesMessage = "That’s a strong year. Who can beat you?";
+  static const String whistle = "TORTY’S WHISTLE";
   static String whistleStat(int hours) => '$hours Torty\u00A0Hours joined';
   static const String whistleMessage =
       'You kept showing up for me. I noticed.';
@@ -119,7 +119,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String keptShowing =
       'You kept showing up,\nbuilt new habits,\nand made it look easy.';
   static const String titleLine = 'RECAP 2026';
-  static String cardOwner(String name) => "${name.toUpperCase()}'S";
+  static String cardOwner(String name) => "${name.toUpperCase()}’S";
   static const Map<String, String> cardNames = {
     'trophy': 'TROPHY',
     'star': 'STAR',
@@ -131,7 +131,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
     'clock': 'ALARM CLOCK',
     'bingo': 'BINGO CARD',
     'gloves': 'BOXING GLOVES',
-    'whistle': "TORTY'S WHISTLE",
+    'whistle': "TORTY’S WHISTLE",
     'backpack': 'BACKPACK',
     'torch': 'TORCH',
     'wateringCan': 'WATERING CAN',
@@ -159,22 +159,22 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
 
 
   // Your pattern.
-  static const String afternoonsAnswer = "We don't talk about afternoons.";
+  static const String afternoonsAnswer = "We don’t talk about afternoons.";
   static const String boltLabel = 'The Lightning Bolt';
   static const String boltOn = 'On';
   static const String boltDays = 'days,';
   static String boltFit(String steps) =>
       'you fit $steps+ steps into one hour.';
-  static const String boltBlink = "Blink and we'd have missed you.";
+  static const String boltBlink = "Blink and we’d have missed you.";
   static const String movedMost = 'You moved most around';
   static const String favouriteHour = 'Your favourite hour to walk';
   static String hour(int h) =>
       '${h % 12 == 0 ? 12 : h % 12} ${h < 12 ? 'AM' : 'PM'}';
   static const String afternoons =
-      "Afternoons? We don't talk about afternoons.";
+      "Afternoons? We don’t talk about afternoons.";
   static String inAnHour(String steps) =>
       '$steps+ steps in a single hour, on';
-  static const String blink = "days. Blink and we'd have missed you.";
+  static const String blink = "days. Blink and we’d have missed you.";
   static const String tenKEveryDay = 'You hit 10K every day for';
   static const String daysUnit = 'days.';
   static String streakBroke(int n) => 'Your streak broke $n times.';
@@ -216,7 +216,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String tree = 'tree.';
   static const String koshiqaYear = 'Koshiqa, 2026';
   static const String walkingToday =
-      "They're walking today because of you.";
+      "They’re walking today because of you.";
   static const String streakBroken = 'Streak broken';
   static const String youPlanted = 'You planted';
   static const String bigShade = 'Small seeds, big shade.';

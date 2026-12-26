@@ -70,8 +70,8 @@ class RecapDialog {
         box.height);
   }
 
-  /// 16 from the tail to the top of his head.
-  static double _base(double height) => RecapStage.headTop(height) - 28;
+  /// The tail's tip stands 16 above his head.
+  static double _base(double height) => RecapStage.headTop(height) - 32;
 
   /// [foot] is where the box ends and [head] how far across he is, if he is
   /// not standing in his usual place.
