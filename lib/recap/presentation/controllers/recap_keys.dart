@@ -39,6 +39,10 @@ class RecapKeys extends ChangeNotifier {
   final RecapButtonSoundCallback? onButtonSound;
   final VoidCallback _haptic;
 
+  /// Whether the story has left the console for the full screen. Set by the
+  /// player.
+  bool full = false;
+
   /// Moves the story's world along. Set by the player.
   void Function(double seconds)? onTick;
 

@@ -102,9 +102,9 @@ class _SandboxChapterPageState extends State<SandboxChapterPage> {
       child: LayoutBuilder(builder: (context, box) {
         final console =
             RecapConsoleLayout(box.biggest, MediaQuery.paddingOf(context));
-        // The bare chin above the two pills, clear of the screen and keys.
-        final spot = console.pixels(console.control(
-            Rect.fromCircle(center: const Offset(195, 796), radius: 24)));
+        // In a corner, clear of the tap hint.
+        final spot = Rect.fromLTWH(
+            box.maxWidth - 44, box.maxHeight - 44, 40, 40);
         return Stack(children: [
           RecapScreen(
             key: ValueKey(_playback),
@@ -114,7 +114,9 @@ class _SandboxChapterPageState extends State<SandboxChapterPage> {
           onButtonSound: GetIt.instance<SandboxKeySound>().play,
           ),
           Positioned.fromRect(
-            rect: console.pixels(console.opening),
+            rect: widget.chapter == null
+                ? console.pixels(console.opening)
+                : Offset.zero & box.biggest,
             child: IgnorePointer(
               child: AnimatedOpacity(
                 opacity: _covered ? 1 : 0,
@@ -122,7 +124,9 @@ class _SandboxChapterPageState extends State<SandboxChapterPage> {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(
-                        RecapConsoleDimens.openingRadius * console.scale),
+                        widget.chapter == null
+                          ? RecapConsoleDimens.openingRadius * console.scale
+                          : 0),
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,

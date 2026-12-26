@@ -12,6 +12,7 @@ import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
+import 'package:koshiqa/recap/presentation/motion/recap_jump.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
@@ -120,7 +121,7 @@ class RecapSideView {
   static const double _cloudIn = 0.7, _stops = 1.6;
 
   /// He looks at it, crouches, leaps, and it dips before it rises.
-  static const double _crouch = 2.0, _leap = 2.2, _lands = 2.65;
+  static const double _leap = 2.2, _lands = 2.65;
   static const double _boards = _lands + 0.4, _up = _boards + 1.85;
 
   /// When the dark of the doorway fills the screen.
@@ -139,6 +140,17 @@ class RecapSideView {
 
   static double _landAt(int step, RecapItem item) =>
       _from(step) + _lookFor(step) + _jumpTime(item);
+
+  /// Off the ground, per item.
+  static double _air(RecapItem item) => switch (item) {
+        RecapItem.clock => 2.05,
+        RecapItem.backpack => 1.35,
+        _ => 0.8,
+      };
+
+  /// When he crouches to jump, having looked long enough.
+  static double _leaves(int step, RecapItem item) =>
+      _landAt(step, item) - _air(item) - RecapJump.crouch;
 
   /// When the screen waits for its tap, or for the way down, ends.
   static double restOf(int step, List<RecapItem> items) {
@@ -227,7 +239,7 @@ class RecapSideView {
     _noticed?.sound(_previous, time, leaveAt, keys);
     if (step < items.length) {
       final land = _landAt(step, items[step]);
-      if (crossed(_from(step) + _lookFor(step))) keys.cue(RecapKey.up);
+      if (crossed(_leaves(step, items[step]))) keys.cue(RecapKey.up);
       if (crossed(land + 0.9)) keys.cue(RecapKey.o);
       if (crossed(land + _react)) keys.buzz();
     }
@@ -237,7 +249,7 @@ class RecapSideView {
   void paint(Canvas canvas, double t, double height, double leaveAt,
       {required double breath, VoidCallback? behind}) {
     canvas.save();
-    canvas.clipRect(Rect.fromLTWH(0, 0, _w, height));
+    canvas.clipRect(RecapDimens.screen(height));
     if (step >= items.length) {
       _wayDown(canvas, t, height, breath);
     } else if (step == 0 && t < _intro) {
@@ -253,7 +265,7 @@ class RecapSideView {
 
   void _fill(Canvas canvas, double height, List<Color> sky) {
     canvas.drawRect(
-        Rect.fromLTWH(0, 0, _w, height),
+        RecapDimens.screen(height),
         Paint()
           ..shader = ui.Gradient.linear(
               Offset.zero, Offset(0, height), sky, const [0, 0.55, 1]));
@@ -293,7 +305,8 @@ class RecapSideView {
   /// Torty with his feet at [at], facing left if [flip].
   void _torty(Canvas canvas, double height, Offset at, RecapPose pose,
       {double lean = 0,
-      double squash = 0,
+      double sx = 1,
+      double sy = 1,
       double turn = 0,
       bool flip = false,
       bool shadow = false}) {
@@ -304,7 +317,7 @@ class RecapSideView {
     canvas.rotate(turn * way);
     canvas.translate(0, 60);
     canvas.rotate(lean * way);
-    canvas.scale(way * (1 + 0.1 * squash), 1 - 0.18 * squash);
+    canvas.scale(way * sx, sy);
     canvas.translate(-RecapDimens.tortyX, -feet);
     stage.torty(canvas, height, pose, shadow: shadow);
     canvas.restore();
@@ -386,7 +399,7 @@ class RecapSideView {
     // The pink cloud drifts in and stops beside him, a little off the ground.
     final arrives =
         Curves.easeOutCubic.transform(recapSpan(since, _cloudIn, _stops));
-    final dip = 9 * sin(pi * recapSpan(since, _lands, _boards));
+    final dip = RecapJump.dip(since - _lands);
     // Up it goes, as the ground falls away under it.
     final cloudTop = feet -
         24 +
@@ -399,13 +412,14 @@ class RecapSideView {
     if (arrives > 0) _pinkCloud(canvas, cloudX, cloudTop);
 
     // The same hop as on the way down.
-    final hop = recapSpan(since, _leap, _lands);
-    final at = since < _leap
-        ? Offset(x, feet)
-        : (since < _lands
-            ? Offset.lerp(Offset(x, feet), Offset(meet, cloudTop + 2), hop)! -
-                Offset(0, 48 * sin(pi * hop))
-            : Offset(cloudX, cloudTop + 2 - breath * rise));
+    final top = Offset(meet, cloudTop + 2);
+    final jump = RecapJump.at(since - (_leap - RecapJump.crouch),
+        air: _lands - _leap,
+        from: const Offset(x, 0) + Offset(0, feet),
+        to: top,
+        high: 48);
+    final landed = since >= _lands + RecapJump.settle;
+    final at = landed ? Offset(cloudX, cloudTop + 2 - breath * rise) : jump.at;
     _torty(
         canvas,
         height,
@@ -414,16 +428,18 @@ class RecapSideView {
             ? _stride(since)
             : (since < _stops
                 ? _stand()
-                : (since < _leap
-                    ? RecapPose.curious
-                    : (since < _lands ? RecapPose.laugh : RecapPose.happy))),
-        squash: since < _leap ? recapSpan(since, _crouch, _leap) : 0,
+                : (jump.turned
+                    ? RecapPose.side
+                    : (since < _leap ? RecapPose.curious : RecapPose.happy))),
+        sx: jump.sx,
+        sy: jump.sy,
         shadow: since < _leap);
+    RecapJump.puff(canvas, top, since - _lands);
 
     // Eyes adjusting.
     final adjusting = 1 - recapSpan(since, 0, 0.4);
     if (adjusting > 0) {
-      canvas.drawRect(Rect.fromLTWH(0, 0, _w, height),
+      canvas.drawRect(RecapDimens.screen(height),
           Paint()..color = RecapTunnel.dark.withValues(alpha: adjusting));
     }
   }
@@ -498,9 +514,7 @@ class RecapSideView {
       // Toward the middle of the screen.
       final inward = k.isOdd ? -1.0 : 1.0;
       final since = t - land;
-      final sink = k == step + 1 && since >= 0
-          ? 9 * exp(-since * 3) * sin(since * 9)
-          : 0.0;
+      final sink = k == step + 1 ? RecapJump.dip(since) : 0.0;
       final alpha = k > step + 1 ? 1 - 0.75 * fade : 1.0;
       _cloud(canvas, at.dx + inward * 20, at.dy + sink,
           _widths[k % _widths.length], alpha);
@@ -518,8 +532,8 @@ class RecapSideView {
       double breath) {
     final feet = RecapStage.feet(height);
     final item = items[step];
-    final from = _from(step) + _lookFor(step);
-    final land = from + _jumpTime(item);
+    final from = _leaves(step, item);
+    final land = _landAt(step, item);
 
     // The camera only ever moves up.
     final camera =
@@ -538,7 +552,7 @@ class RecapSideView {
     canvas.save();
     if (shown > 0.01) {
       canvas.saveLayer(
-          Rect.fromLTWH(0, 0, _w, height),
+          RecapDimens.screen(height),
           Paint()
             ..imageFilter = ui.ImageFilter.blur(
                 sigmaX: 4 * shown, sigmaY: 4 * shown, tileMode: TileMode.clamp));
@@ -620,52 +634,47 @@ class RecapSideView {
       RecapItem item,
       double from,
       double land) {
-    final p = recapSpan(t, from, land);
     // Which way the jump goes.
     final way = end.dx > start.dx ? 1.0 : -1.0;
-    var at = start;
+    // Bingo is jumped from the edge he tiptoes to.
+    final edge = item == RecapItem.bingo ? Offset(18 * way, 0) : Offset.zero;
+    final air = _air(item);
+    final jump = RecapJump.at(t - from,
+        air: air, from: start + edge, to: end, high: 90);
+    // Through the air, 0 to 1.
+    final p = recapSpan(t, from + RecapJump.crouch, land);
+    var at = jump.at;
     var pose = _stand();
-    var squash = 0.0, turn = 0.0, lean = 0.0;
+    var turn = 0.0;
+
+    Offset arc(Offset a, Offset b, double q, double high) =>
+        Offset.lerp(a, b, q)! - Offset(0, high * 4 * q * (1 - q));
 
     if (t < from) {
       // He looks up, sees it and wants it.
       final since = t - _from(step);
       final look = _lookFor(step);
       pose = since < 0.3 ? RecapPose.curious : RecapPose.starstruck;
-      if (item == RecapItem.gloves) squash = recapSpan(since, 0, look) * 1.4;
       if (item == RecapItem.clock) pose = RecapPose.yawn;
       if (item == RecapItem.bingo) {
         // On tiptoe at the edge, one eye shut.
-        at += Offset(18 * way * recapSpan(since, 0, look), 0);
+        at += edge * (recapSpan(since, 0, look) - 1);
         pose = RecapPose.wink;
-        squash = -0.4 * recapSpan(since, 0, look);
       }
-    } else if (p < 1) {
-      Offset arc(Offset a, Offset b, double q, double high) =>
-          Offset.lerp(a, b, q)! - Offset(0, high * sin(pi * q));
-      pose = RecapPose.laugh;
+    } else if (p > 0 && p < 1) {
       switch (item) {
-        case RecapItem.gloves:
-          // Out of a deep crouch.
-          squash = 1.4 * (1 - recapSpan(p, 0, 0.15));
-          at = arc(start, end, recapSpan(p, 0.1, 1), 130);
-        case RecapItem.bingo:
-          at = arc(start + Offset(18 * way, 0), end,
-              Curves.easeInOut.transform(p), 70);
-          pose = RecapPose.wink;
         case RecapItem.clock:
           // Short of it: he hangs, then pulls himself up.
           final short = end + Offset(-52 * way, 66);
           if (p < 0.45) {
             at = arc(start, short, p / 0.45, 70);
-            pose = RecapPose.yawn;
           } else {
             final up = _ease(p, 0.68, 1);
             at = Offset.lerp(short, end, up)!;
             turn = 0.08 * sin(p * 30) * (1 - up);
-            pose = RecapPose.worried;
           }
         case RecapItem.backpack:
+          // Off the small cloud and right over.
           final mid = Offset.lerp(start, end, 0.55)! + const Offset(0, 26);
           if (p < 0.45) {
             at = arc(start, mid, p / 0.45, 60);
@@ -675,18 +684,12 @@ class RecapSideView {
             turn = q * 2 * pi;
           }
         default:
-          squash = 1 - recapSpan(p, 0, 0.15);
-          at = arc(start, end, recapSpan(p, 0.1, 1), 90);
       }
-    } else {
-      at = end;
-      final s = t - land;
-      squash = 0.8 * sin(pi * recapSpan(s, 0, 0.3));
-      lean = 0.22 * sin(pi * recapSpan(s, 0.4, 0.9));
     }
+    if (jump.turned) pose = RecapPose.side;
 
     // He faces the way he jumps, then in toward the middle.
-    final flip = p > 0 && p < 1 ? way < 0 : at.dx > _w / 2;
+    final flip = jump.turned ? way < 0 : at.dx > _w / 2;
     final s = t - land;
     final away = t - leaveAt;
     if (p >= 1 && s >= 0.9) {
@@ -696,7 +699,7 @@ class RecapSideView {
             ? RecapPose.curious
             : (since < 0.8 ? RecapPose.zapped : RecapPose.laugh),
         RecapItem.gloves =>
-          since < 0.3 ? RecapPose.happy : RecapPose.proud,
+          since < 1 ? RecapPose.laugh : RecapPose.proud,
         RecapItem.bingo => since < 0.45
             ? RecapPose.wink
             : (since < 1
@@ -707,14 +710,22 @@ class RecapSideView {
             : (since < 1 ? RecapPose.zapped : RecapPose.happy),
         _ => since < 0.8 ? RecapPose.hug : RecapPose.proud,
       };
-      // The whistle makes him jump.
-      if (item == RecapItem.whistle) {
-        at -= Offset(0, 16 * sin(pi * recapSpan(since, 0.3, 0.7)));
-      }
       if (since > 2.4) pose = _stand();
     }
+    var sx = jump.sx, sy = jump.sy;
+    // The whistle makes him jump, on the spot.
+    if (item == RecapItem.whistle && p >= 1 && s >= 0.9) {
+      final hop = RecapJump.at(s - 1.2 + RecapJump.crouch,
+          air: 0.3, from: end, to: end, high: 16);
+      if (s >= 1.2 - RecapJump.crouch) {
+        at = hop.at;
+        sx = hop.sx;
+        sy = hop.sy;
+      }
+    }
     _torty(canvas, height, at - Offset(0, p >= 1 ? breath : 0), pose,
-        lean: lean, squash: squash, turn: turn, flip: flip);
+        sx: sx, sy: sy, turn: turn, flip: flip);
+    RecapJump.puff(canvas, end, s);
     if (p >= 1 && s >= 0.6) _holding(canvas, item, at, s, away, height);
   }
 
@@ -736,29 +747,6 @@ class RecapSideView {
       case RecapItem.whistle:
         at = Offset.lerp(at, beside(12, -66),
             _ease(since, 0, 0.2) - _ease(since, 0.8, 1.1))!;
-      case RecapItem.gloves:
-        if (since >= 0.2) {
-          // The left one on his left hand, the right on his right, jabbing.
-          const side = 56.0;
-          final wrists = <Offset>[];
-          for (final left in const [true, false]) {
-            final jab = since < 1.6
-                ? max(0.0, sin(since * 11 + (left ? 0 : pi))) * 16
-                : 0.0;
-            final middle = feet +
-                Offset((left ? -38 : 38) + jab, -52 - jab * 0.3) +
-                Offset(left ? side / 4 : -side / 4, 0);
-            recapGlove(canvas, stage.art.items[RecapItem.gloves]!, middle,
-                side, left);
-            wrists.add(recapWrist(middle, side, left));
-          }
-          // Over each shoulder, and away behind his neck.
-          for (final (i, way) in const [(0, -1.0), (1, 1.0)]) {
-            recapCord(canvas, wrists[i], feet + Offset(34 * way, -82),
-                feet + Offset(13 * way, -64), side / 54);
-          }
-          return;
-        }
       case RecapItem.bingo:
         _dart(canvas, feet, face, since);
       case RecapItem.clock:
@@ -912,18 +900,39 @@ class RecapSideView {
     RecapTunnel.back(canvas, stage, door, feet);
     canvas.restore();
     cloud();
-    final hop = recapSpan(t, 0.7, 1.1);
-    final off = recapSpan(t, 4.1, 4.5);
-    final at = t < 1.1
-        ? Offset(perch.dx + (meet - perch.dx) * hop,
-            perch.dy - 30 * sin(pi * hop))
-        : Offset(ride, cloudY - 14 * sin(pi * off));
-    _torty(
-        canvas,
-        height,
-        at - Offset(0, t < 4.1 ? breath : 0),
-        hop > 0 && hop < 1 ? RecapPose.laugh : RecapPose.happy,
-        flip: t < 1.1 && face < 0);
+    // Onto the cloud, and later off it again.
+    const on = 0.7, onAir = 0.4, off = 3.85, offAir = 0.25;
+    final Offset at;
+    var sx = 1.0, sy = 1.0;
+    var pose = RecapPose.happy;
+    var flip = false;
+    if (t < off) {
+      final top = Offset(meet, perch.dy);
+      final jump = RecapJump.at(t - (on - RecapJump.crouch),
+          air: onAir, from: perch, to: top, high: 30);
+      final riding = t >= on + onAir + RecapJump.settle;
+      at = riding ? Offset(ride, cloudY) : jump.at + Offset(ride - meet, 0) *
+          (t >= on + onAir ? 1 : 0);
+      sx = jump.sx;
+      sy = jump.sy;
+      if (jump.turned) {
+        pose = RecapPose.side;
+        flip = face < 0;
+      }
+      RecapJump.puff(canvas, top, t - (on + onAir));
+    } else {
+      final jump = RecapJump.at(t - off,
+          air: offAir,
+          from: Offset(ride, cloudY),
+          to: Offset(ride, cloudY),
+          high: 14);
+      at = jump.at;
+      sx = jump.sx;
+      sy = jump.sy;
+      if (jump.turned) pose = RecapPose.side;
+    }
+    _torty(canvas, height, at - Offset(0, t < off ? breath : 0), pose,
+        sx: sx, sy: sy, flip: flip);
   }
 
   /// A blossom tree in lilac.

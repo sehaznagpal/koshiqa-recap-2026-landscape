@@ -441,8 +441,7 @@ class RecapEndingView {
     final rise = Curves.easeOutCubic.transform(recapSpan(
         t, RecapTimings.cardFrom, RecapTimings.cardFrom + 0.6));
     if (rise <= 0) return;
-    _ground(canvas,
-        Rect.fromLTWH(0, 0, RecapDimens.designWidth, height), rise);
+    _ground(canvas, RecapDimens.screen(height), rise);
     final (at, scale) = _place(height);
     canvas.save();
     canvas.translate(at.dx, at.dy + (1 - rise) * height);

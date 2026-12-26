@@ -469,6 +469,9 @@ class RecapJourney {
               big: RecapStrings.medals(data.medals),
               closing: RecapStrings.medalsAfter,
               pill: RecapStrings.club,
+              together: RecapStrings.medalsTogether(
+                  NumberFormat.decimalPattern('en_IN')
+                      .format(data.communityMedals)),
               leadAt: 0.4,
               numberAt: 0.9,
               medals: places,

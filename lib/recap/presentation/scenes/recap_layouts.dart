@@ -1037,7 +1037,11 @@ class _Contest extends RecapTextLayout {
     final number = _line(parts.first, big);
     final club = _line(parts.last, type.displayAt(RecapLayout.statement));
     final medals = _medalHigh + 6 + _labels.first.height;
-    final tall = lead.optical +
+    final everyone = stat.together == null
+        ? null
+        : _line(stat.together!, type.bodyAt(RecapLayout.label));
+    final tall = (everyone == null ? 0 : _far + everyone.optical) +
+        lead.optical +
         _near +
         hero.optical +
         _near +
@@ -1070,6 +1074,11 @@ class _Contest extends RecapTextLayout {
     y += medals + _far;
     _row(canvas, after, t, y, _navy, exit, stat.closingAt);
     y += after.optical + _near;
+
+    if (everyone != null) {
+      _row(canvas, everyone, t, y + number.optical + _far,
+          _navy.withValues(alpha: 0.8), exit, stat.closingAt + 1.2);
+    }
 
     final from = stat.closingAt + 0.4;
     final seen =

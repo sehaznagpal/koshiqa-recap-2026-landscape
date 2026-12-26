@@ -57,6 +57,9 @@ class RecapWorld {
   /// Windows lit in the neighbourhood.
   int windows = 0;
 
+  /// How far the street's sweep of light has got: 0 all dark, 1 all lit.
+  double lit = 1;
+
   /// How much of [set] is underfoot.
   double landShare(RecapLandSet set) =>
       (set == land ? _landMix : 0) + (set == _landFrom ? 1 - _landMix : 0);

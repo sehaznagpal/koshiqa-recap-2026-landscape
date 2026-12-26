@@ -50,6 +50,11 @@ class _RecapScreenState extends State<RecapScreen>
       RecapKeys(
       playback: _playback, onButtonSound: widget.onButtonSound);
   late final Ticker _ticker;
+
+  /// From the console, 0, into its screen, 1.
+  late final ValueNotifier<double> _zoom =
+      ValueNotifier(widget.startChapter == null ? 0 : 1);
+  static const double _zoomFor = 0.9;
   Duration _last = Duration.zero;
 
   @override
@@ -59,6 +64,12 @@ class _RecapScreenState extends State<RecapScreen>
       final delta = (elapsed - _last).inMicroseconds / 1e6;
       _last = elapsed;
       _keys.tick(delta.clamp(0, 0.1));
+      // Watching again starts back in the console.
+      _zoom.value = widget.startChapter != null
+          ? 1
+          : (_keys.full
+              ? (_zoom.value + delta.clamp(0, 0.1) / _zoomFor).clamp(0, 1)
+              : 0);
     })
       ..start();
   }
@@ -67,6 +78,7 @@ class _RecapScreenState extends State<RecapScreen>
   void dispose() {
     _ticker.dispose();
     _keys.dispose();
+    _zoom.dispose();
     if (widget.playback == null) _playback.dispose();
     super.dispose();
   }
@@ -79,6 +91,7 @@ class _RecapScreenState extends State<RecapScreen>
         backgroundColor: RecapColors.consoleOuter,
         body: RecapConsole(
           keys: _keys,
+          zoom: _zoom,
           screen: ColoredBox(
             color: RecapColors.background,
             child: Consumer<RecapStoryController>(

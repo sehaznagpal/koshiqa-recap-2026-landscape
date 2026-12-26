@@ -55,6 +55,7 @@ class RecapStat {
       this.unit,
       this.closing,
       this.pill,
+      this.together,
       this.laterLead,
       this.laterClosing,
       this.suffix = '',
@@ -84,6 +85,9 @@ class RecapStat {
 
   /// A small detail in a tilted pill.
   final String? pill;
+
+  /// Everyone's total, small under their own.
+  final String? together;
 
 
 
@@ -126,6 +130,7 @@ class RecapStat {
         unit,
         closing,
         pill,
+        together,
         laterClosing
       ].whereType<String>().where((part) => part.isNotEmpty).join(' ');
 }
@@ -522,8 +527,8 @@ List<RecapScreenSpec> _totals(
 /// Down the hill into the morning, then everything goes into the album.
 List<RecapScreenSpec> _ending(RecapDataEntity data) {
   // He talks as he walks the path, then stops on it for the second.
-  const walked = RecapHillView.arrives + 0.2;
-  const then = walked + RecapTimings.textLeave + RecapTimings.quiet;
+  final walked = RecapHillView.endingGone;
+  final then = walked + RecapTimings.textLeave + RecapTimings.quiet;
   final end = then +
       recapTalkLength(RecapStrings.yours) +
       RecapTimings.settled;
@@ -537,11 +542,12 @@ List<RecapScreenSpec> _ending(RecapDataEntity data) {
       walkOff: false,
       hill: RecapHillBeat.down,
       cues: [
-        const RecapCue(RecapBeat.talk(RecapStrings.sameTime), 1.5, walked),
+        RecapCue(const RecapBeat.talk(RecapStrings.sameTime),
+            RecapHillView.asks, walked),
         RecapCue(const RecapBeat.talk(RecapStrings.yours), then, end),
       ],
       stops: [
-        const RecapStop(walked, walked),
+        RecapStop(walked, walked),
         RecapStop(end, end),
       ],
     ),

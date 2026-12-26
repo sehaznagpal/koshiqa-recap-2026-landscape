@@ -143,5 +143,6 @@ Future<RecapArt> sandboxLoadArt(int? chapter) async {
       if (!album && !found.contains(value)) item(value),
   ]));
 
+  await RecapArt.darkStreet(vector);
   return RecapArt(torty: torty, vector: vector, items: items);
 }

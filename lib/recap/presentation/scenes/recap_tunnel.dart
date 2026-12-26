@@ -69,7 +69,7 @@ abstract final class RecapTunnel {
     final middle = Offset(centre + offset, feet + 8 - 55);
     final full = max(
             max(middle.dx, RecapDimens.designWidth - middle.dx) / 46,
-            max(middle.dy, height - middle.dy) / 50) *
+            max(middle.dy + RecapDimens.safeTop, height - middle.dy) / 50) *
         1.05;
     final scale =
         1 + (full - 1) * Curves.easeInOutCubic.transform(p.clamp(0, 1));

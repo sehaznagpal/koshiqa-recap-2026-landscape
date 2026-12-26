@@ -100,10 +100,33 @@ class RecapHillView {
           chapter: 5,
           waits: false);
     }
+    if (beat == RecapHillBeat.down) {
+      TextStyle dark(TextStyle style) => style.copyWith(color: navy);
+      _ending = RecapSkyGroup([
+        RecapSkyRow([
+          (
+            NumberFormat.decimalPattern('en_IN').format(data.totalSteps),
+            dark(type.displayAt(RecapLayout.longNumber))
+          )
+        ], at: _counted),
+        RecapSkyRow([
+          (
+            RecapStrings.endingUnit,
+            dark(type.subAt(RecapLayout.statement))
+          )
+        ], at: _counted + 0.15),
+        RecapSkyRow(
+            [(RecapStrings.endingFirst, dark(type.bodyAt(22)))],
+            at: _counted + 1.2, gap: RecapLayout.punch),
+        RecapSkyRow(
+            [(RecapStrings.endingSecond, dark(type.bodyAt(22)))],
+            at: _counted + 1.3),
+      ], textScale);
+    }
     label = switch (beat) {
       RecapHillBeat.steps => '$said ${_first.label}',
       RecapHillBeat.trees => _second.label,
-      RecapHillBeat.down => '',
+      RecapHillBeat.down => _ending!.label,
     };
   }
 
@@ -114,7 +137,14 @@ class RecapHillView {
   late final RecapSkyGroup _first, _second;
   late final TextPainter _name;
   RecapDialog? _dialog;
+  RecapSkyGroup? _ending;
   late final String label;
+
+  /// On the way down: the year's steps, then what he asks once they are in.
+  static const double _counted = 1.5;
+  static const double asks = _counted + 2.3;
+  static final double endingGone = max(arrives + 0.2,
+      asks + recapTalkLength(RecapStrings.sameTime) + RecapTimings.settled);
 
   static const double _climbAt = 0, _topAt = 3.8;
 
@@ -253,7 +283,7 @@ class RecapHillView {
       Canvas canvas, double height, List<Color> colours, double alpha) {
     if (alpha <= 0) return;
     canvas.drawRect(
-        Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
+        RecapDimens.screen(height),
         Paint()
           ..shader = ui.Gradient.linear(Offset.zero, Offset(0, height),
               [for (final c in colours) c.withValues(alpha: alpha)], _stops));
@@ -449,7 +479,7 @@ class RecapHillView {
       {required double breath}) {
     const w = RecapDimens.designWidth;
     const x = RecapDimens.tortyX;
-    final whole = Rect.fromLTWH(0, 0, w, height);
+    final whole = RecapDimens.screen(height);
     canvas.save();
     canvas.clipRect(whole);
     if (beat == RecapHillBeat.down) {
@@ -525,6 +555,12 @@ class RecapHillView {
     _words(canvas, t, textTop, t - leaveAt);
     _dialog?.paint(canvas, t, height, leaveAt,
         foot: feet.dy - RecapDimens.torty.height * size - 26 + drop);
+    // Up in the morning sky until the tap.
+    _ending?.paint(
+        canvas,
+        t,
+        _ending!.top(height, RecapStage.feet(height) - 250),
+        t - min(leaveAt, endingGone));
   }
 
   /// The group, its number lit from inside on the first screen and shone
@@ -840,6 +876,7 @@ class RecapHillView {
   void dispose() {
     _first.dispose();
     _second.dispose();
+    _ending?.dispose();
     _name.dispose();
     _dialog?.dispose();
     _glow.dispose();

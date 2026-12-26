@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -77,6 +79,34 @@ class RecapArt {
   final List<ui.Image> torty;
   final Map<String, ui.Image> vector;
   final Map<RecapItem, ui.Image> items;
+
+  /// Adds the street as it is before its lights come on.
+  static Future<void> darkStreet(Map<String, ui.Image> vector) async {
+    for (final name in ['depth_hood_mid', 'depth_hood_backprops']) {
+      vector['${name}_off'] = await _unlit(vector[name]!);
+    }
+  }
+
+  /// [lit] with its warm window and lamp pixels gone dark.
+  static Future<ui.Image> _unlit(ui.Image lit) async {
+    final data = await lit.toByteData();
+    if (data == null) return lit;
+    final pixels = data.buffer.asUint8List();
+    for (var i = 0; i < pixels.length; i += 4) {
+      final r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+      final warm = r - b > 60 && g > 150;
+      // The bright glint in a lamp's glass.
+      final glint = r > 230 && g > 220 && b > 200 && r - b > 15;
+      if (!warm && !glint) continue;
+      pixels[i] = r * 92 ~/ 255;
+      pixels[i + 1] = g * 74 ~/ 255;
+      pixels[i + 2] = min(255, b * 3 ~/ 4 + 24);
+    }
+    final image = Completer<ui.Image>();
+    ui.decodeImageFromPixels(pixels, lit.width, lit.height,
+        ui.PixelFormat.rgba8888, image.complete);
+    return image.future;
+  }
 
   /// Every depth layer, kept beside the vectors.
   static const List<String> depthLayers = [
@@ -162,7 +192,7 @@ class RecapArt {
 
   static Future<RecapArt> load() async {
     await _loadFonts();
-    return RecapArt(
+    final art = RecapArt(
       torty: [
         for (final pose in RecapPose.values)
           await recapImage(RecapAssets.torty(pose.file)),
@@ -178,6 +208,8 @@ class RecapArt {
           item: await recapImage(RecapAssets.item(item.name)),
       },
     );
+    await darkStreet(art.vector);
+    return art;
   }
 
   /// Offline first launch falls back to the system font.

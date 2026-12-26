@@ -170,7 +170,7 @@ class RecapJourneyView {
         (s == from ? 1 - mix : 0) + (s == to ? mix : 0);
     final feet = RecapStage.feet(height);
     double screen(double x) => x - camera + _home;
-    final view = Rect.fromLTWH(0, 0, _w, height);
+    final view = RecapDimens.screen(height);
 
     // The bridge he is on: the land behind, and how far the next has slid in.
     var sliding = -1, progress = 0.0, onBridge = 0.0;
@@ -291,7 +291,7 @@ class RecapJourneyView {
 
   /// The water under it.
   void paintRiver(Canvas canvas, double height) =>
-      _scenery.river(canvas, Rect.fromLTWH(0, 0, _w, height), height);
+      _scenery.river(canvas, RecapDimens.screen(height), height);
 
   /// The sun, clouds and kites it opens on, for the walk into it.
   void paintArrivingSky(Canvas canvas, double height, double amount) {
@@ -307,7 +307,7 @@ class RecapJourneyView {
       {bool colours = true, double kites = 1}) {
     if (colours) {
       canvas.drawRect(
-          Rect.fromLTWH(0, 0, _w, height),
+          RecapDimens.screen(height),
           Paint()
             ..shader = ui.Gradient.linear(Offset.zero, Offset(0, height),
                 theme.sky, RecapColors.skyStops));
@@ -347,7 +347,7 @@ class RecapJourneyView {
   void paintWeather(Canvas canvas, double height,
       {double cleared = 1, double eased = 0}) {
     final clear = 56 * cleared - 40 * (1 - cleared);
-    final whole = Rect.fromLTWH(0, 0, _w, height);
+    final whole = RecapDimens.screen(height);
     canvas.saveLayer(whole, Paint());
     stage.weather(canvas, height, alpha: 1 - 0.8 * eased);
     canvas.drawRect(

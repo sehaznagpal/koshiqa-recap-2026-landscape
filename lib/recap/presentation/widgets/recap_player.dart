@@ -89,6 +89,10 @@ class _RecapPlayerState extends State<RecapPlayer> {
           _playback.time, _playback.leaveAt, dt, widget.keys,
           resting: _playback.ready, leaving: _playback.leaving);
       widget.keys.ready = _playback.ready;
+      final pressAt = _scenes[_playback.index].spec.pressAt;
+      widget.keys.full = widget.startChapter != null ||
+          _playback.index > 0 ||
+          (pressAt != null && _playback.time >= pressAt);
       final view = _onCard ? _scenes[_playback.index].ending : null;
       widget.keys.onPick =
           view != null && _playback.time >= view.actionsAt ? view.step : null;
@@ -135,10 +139,11 @@ class _RecapPlayerState extends State<RecapPlayer> {
     if (bytes != null && mounted) widget.onShare(bytes.buffer.asUint8List());
   }
 
-  Widget _action(Rect rect, double scale, String label, VoidCallback onTap) =>
+  Widget _action(Rect rect, double scale, double top, String label,
+          VoidCallback onTap) =>
       Positioned.fromRect(
-        rect: Rect.fromLTRB(rect.left * scale, rect.top * scale,
-            rect.right * scale, rect.bottom * scale),
+        rect: Rect.fromLTRB(rect.left * scale, rect.top * scale + top,
+            rect.right * scale, rect.bottom * scale + top),
         child: Semantics(
           button: true,
           label: label,
@@ -173,11 +178,16 @@ class _RecapPlayerState extends State<RecapPlayer> {
                 // The card waits for the user; a stray tap does nothing there.
                 onTapUp: (details) {
                   if (!_onCard) {
-                    widget.keys.press(RecapKey.right);
+                    // With the keys gone, the left quarter goes back.
+                    final back = widget.keys.full &&
+                        details.localPosition.dx < size.width / 4;
+                    widget.keys.press(back ? RecapKey.left : RecapKey.right);
                     return;
                   }
+                  final top = media.padding.top;
                   _scenes[_playback.index].ending!.tap(
-                      details.localPosition / scale, size.height / scale);
+                      (details.localPosition - Offset(0, top)) / scale,
+                      (size.height - top) / scale);
                 },
                 onHorizontalDragEnd: (details) {
                   final speed = details.primaryVelocity ?? 0;
@@ -207,6 +217,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
                                   scenes: _scenes,
                                   playback: _playback,
                                   textScale: textScale,
+                                  safeTop: media.padding.top,
                                   stillIndex: still ? index : null,
                                 ),
                               ),
@@ -219,7 +230,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
                   Positioned(
                     left: 0,
                     right: 0,
-                    bottom: _TapHint.above * scale,
+                    bottom: _TapHint.above * scale + media.padding.bottom,
                     // A tap on the words is a tap on the screen.
                     child: IgnorePointer(
                       child: _TapHint(
@@ -227,6 +238,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
                         scenes: _scenes,
                         screen: _screen,
                         scale: scale,
+                        bottomInset: media.padding.bottom,
                         still: media.disableAnimations,
                       ),
                     ),
@@ -235,7 +247,8 @@ class _RecapPlayerState extends State<RecapPlayer> {
                     child: ListenableBuilder(
                       listenable: _playback,
                       builder: (context, _) {
-                        final height = size.height / scale;
+                        final top = media.padding.top;
+                        final height = (size.height - top) / scale;
                         return Stack(children: [
                           if (_onCard &&
                               _playback.time >=
@@ -243,9 +256,9 @@ class _RecapPlayerState extends State<RecapPlayer> {
                                       .ending!
                                       .actionsAt) ...[
                             _action(RecapEndingView.shareButton(height), scale,
-                                RecapStrings.share, _share),
+                                top, RecapStrings.share, _share),
                             _action(RecapEndingView.watchLink(height), scale,
-                                RecapStrings.watchAgain, _watchAgain),
+                                top, RecapStrings.watchAgain, _watchAgain),
                           ],
                         ]);
                       },
@@ -264,6 +277,7 @@ class _TapHint extends StatefulWidget {
     required this.scenes,
     required this.screen,
     required this.scale,
+    required this.bottomInset,
     required this.still,
   });
 
@@ -273,7 +287,7 @@ class _TapHint extends StatefulWidget {
   final RecapPlaybackController playback;
   final List<RecapScriptScene> scenes;
   final GlobalKey screen;
-  final double scale;
+  final double scale, bottomInset;
 
   /// Reduced motion: no fading or breathing.
   final bool still;
@@ -379,7 +393,8 @@ class _TapHintState extends State<_TapHint>
       final across = image.width, down = image.height;
       image.dispose();
       if (data != null) {
-        final bottom = down - _TapHint.above * widget.scale;
+        final bottom =
+            down - _TapHint.above * widget.scale - widget.bottomInset;
         final left = (across - words.width) / 2;
         final ground = <Color>[
           for (var y = bottom - words.height; y < bottom; y += 2)

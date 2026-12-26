@@ -832,7 +832,7 @@ class RecapItemCard {
       // The target sits a little higher.
       final down = card.kind == RecapCardKind.bullseye ? 48.0 : 72.0;
       _from = from - Offset(centre - width / 2, down);
-      canvas.saveLayer(Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
+      canvas.saveLayer(RecapDimens.screen(height),
           Paint()..color = RecapColors.opaque.withValues(alpha: stay));
       canvas.translate(centre - width / 2, down);
       _content(canvas, s);
@@ -1058,7 +1058,10 @@ class RecapItemCard {
     final reach = 270 * (0.6 + 0.4 * bloom);
     canvas.save();
     canvas.clipRect(Rect.fromLTRB(
-        0, 0, RecapDimens.designWidth, RecapStage.headTop(height) - 4));
+        0,
+        -RecapDimens.safeTop,
+        RecapDimens.designWidth,
+        RecapStage.headTop(height) - 4));
     final paint = Paint()
       ..shader = ui.Gradient.radial(centre, reach, [
         const Color(0xFFFFE9A0).withValues(alpha: 0.95 * bloom),

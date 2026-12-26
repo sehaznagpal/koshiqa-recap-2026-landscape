@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:koshiqa/recap/constants/recap_console_dimens.dart';
@@ -7,9 +10,17 @@ import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/widgets/recap_console_layout.dart';
 import 'package:koshiqa/recap/presentation/widgets/recap_console_painter.dart';
 
-/// The handheld around the story. It never moves; [screen] changes inside it.
+/// The handheld around the story's opening. As [zoom] goes to 1 the view goes
+/// into its screen until the frame has left, and [screen] fills the phone.
 class RecapConsole extends StatefulWidget {
-  const RecapConsole({super.key, required this.keys, required this.screen});
+  const RecapConsole(
+      {super.key,
+      required this.keys,
+      required this.screen,
+      required this.zoom});
+
+  /// 0 in the console, 1 full screen.
+  final ValueListenable<double> zoom;
 
   final RecapKeys keys;
   final Widget screen;
@@ -41,41 +52,67 @@ class _RecapConsoleState extends State<RecapConsole> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: LayoutBuilder(builder: (context, constraints) {
-        final layout = RecapConsoleLayout(constraints.biggest, media.padding);
-        final opening = layout.pixels(layout.opening);
-        return Stack(children: [
-          Positioned.fromRect(
-            rect: opening,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(
-                  RecapConsoleDimens.openingRadius * layout.scale),
-              // The console covers the safe areas, so the screen has none.
-              child: MediaQuery(
-                data: media.removePadding(
-                  removeLeft: true,
-                  removeTop: true,
-                  removeRight: true,
-                  removeBottom: true,
-                ),
-                child: widget.screen,
-              ),
-            ),
-          ),
-          if (art != null)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    painter: RecapConsolePainter(
-                        art: art, keys: widget.keys, layout: layout),
+        return ValueListenableBuilder<double>(
+          valueListenable: widget.zoom,
+          child: widget.screen,
+          builder: (context, value, screen) {
+            final layout =
+                RecapConsoleLayout(constraints.biggest, media.padding);
+            final opening = layout.pixels(layout.opening);
+            final whole = Offset.zero & constraints.biggest;
+            final z = Curves.easeInOutCubic.transform(value);
+            // The console grows evenly until its opening covers the phone.
+            final cover = max(
+                whole.width / opening.width, whole.height / opening.height);
+            final grown = 1 + (cover * 1.001 - 1) * z;
+            final centre = Offset.lerp(opening.center, whole.center, z)!;
+            final hole = Rect.fromCenter(
+                center: centre,
+                width: opening.width * grown,
+                height: opening.height * grown);
+            return Stack(children: [
+              Positioned.fromRect(
+                rect: z >= 1 ? whole : hole.intersect(whole),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(
+                      RecapConsoleDimens.openingRadius *
+                          layout.scale *
+                          (1 - z)),
+                  // The console covers the safe areas; full screen does not.
+                  child: MediaQuery(
+                    data: media.copyWith(padding: media.padding * z),
+                    child: screen!,
                   ),
                 ),
               ),
-            ),
-          _touch(layout, RecapConsoleDimens.dpadTouch, _direction(layout)),
-          _touch(layout, RecapConsoleDimens.buttonOTouch, (_) => RecapKey.o),
-          ..._labels(layout),
-        ]);
+              if (art != null && z < 1)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Transform(
+                      transform: Matrix4.identity()
+                        ..translateByDouble(centre.dx, centre.dy, 0, 1)
+                        ..scaleByDouble(grown, grown, 1, 1)
+                        ..translateByDouble(
+                            -opening.center.dx, -opening.center.dy, 0, 1),
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: RecapConsolePainter(
+                              art: art, keys: widget.keys, layout: layout),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (value == 0) ...[
+                _touch(
+                    layout, RecapConsoleDimens.dpadTouch, _direction(layout)),
+                _touch(layout, RecapConsoleDimens.buttonOTouch,
+                    (_) => RecapKey.o),
+                ..._labels(layout),
+              ],
+            ]);
+          },
+        );
       }),
     );
   }

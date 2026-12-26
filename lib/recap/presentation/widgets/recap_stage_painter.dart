@@ -8,12 +8,16 @@ class RecapStagePainter extends CustomPainter {
     required this.scenes,
     required this.playback,
     required this.textScale,
+    this.safeTop = 0,
     this.stillIndex,
   }) : super(repaint: playback);
 
   final List<RecapScene> scenes;
   final RecapPlaybackController playback;
   final double textScale;
+
+  /// The status bar's height, which only the sky reaches behind.
+  final double safeTop;
 
   /// With reduced motion, the scene whose hold frame is shown.
   final int? stillIndex;
@@ -23,10 +27,12 @@ class RecapStagePainter extends CustomPainter {
     final scale = size.width / RecapDimens.designWidth;
     final still = stillIndex;
     final scene = scenes[still ?? playback.index];
-    final height = size.height / scale;
+    RecapDimens.safeTop = safeTop / scale;
+    final height = size.height / scale - RecapDimens.safeTop;
     canvas.save();
     canvas.clipRect(Offset.zero & size);
     canvas.scale(scale);
+    canvas.translate(0, RecapDimens.safeTop);
     scene.paint(
         canvas,
         RecapFrame(
@@ -43,5 +49,6 @@ class RecapStagePainter extends CustomPainter {
   bool shouldRepaint(RecapStagePainter old) =>
       old.scenes != scenes ||
       old.textScale != textScale ||
+      old.safeTop != safeTop ||
       old.stillIndex != stillIndex;
 }

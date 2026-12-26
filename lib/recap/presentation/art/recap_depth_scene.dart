@@ -77,6 +77,7 @@ class RecapDepthScene {
       double alpha = 1,
       double mist = 0,
       int windows = 0,
+      double lit = 1,
       bool mistOver = true,
       RecapSlide? slide}) {
     final painted = _painted.contains(land);
@@ -85,11 +86,18 @@ class RecapDepthScene {
       if (image == null) return;
       final travel = scroll * speed;
       final bottom = height + drop * _scale;
-      _slid(canvas, view, slide, speed, () {
+      void band(ui.Image image) {
         if (!painted || own < 1) {
           _band(canvas, image, view, bottom, travel, alpha, tint);
         }
         if (painted) _band(canvas, image, view, bottom, travel, alpha * own);
+      }
+
+      _slid(canvas, view, slide, speed, () {
+        final dark = lit < 1 ? _image(land, '${name}_off') : null;
+        if (dark == null) return band(image);
+        band(dark);
+        _swept(canvas, view, lit, () => band(image));
       });
     }
 
@@ -106,13 +114,37 @@ class RecapDepthScene {
           view,
           slide,
           RecapDepthDimens.propSpeed,
-          () => _band(canvas, lights, view, height,
-              scroll * RecapDepthDimens.propSpeed, alpha));
+          () => _swept(
+              canvas,
+              view,
+              lit,
+              () => _band(canvas, lights, view, height,
+                  scroll * RecapDepthDimens.propSpeed, alpha)));
     }
     if (mistOver) {
       this.mist(canvas, view, height, scroll, land, theme,
           alpha: alpha, winter: mist);
     }
+  }
+
+  /// Shows what [draw] draws only as far as the light has swept, left to
+  /// right, with a soft edge.
+  void _swept(Canvas canvas, Rect view, double lit, VoidCallback draw) {
+    if (lit >= 1) return draw();
+    if (lit <= 0) return;
+    const soft = 120.0;
+    final edge = view.left + (view.width + soft) * lit;
+    canvas.saveLayer(view, Paint());
+    draw();
+    canvas.drawRect(
+        view,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = ui.Gradient.linear(
+              Offset(edge - soft, 0),
+              Offset(edge, 0),
+              const [RecapColors.opaque, RecapColors.clear]));
+    canvas.restore();
   }
 
   /// Draws a layer only on its own side of the seam as one land slides in

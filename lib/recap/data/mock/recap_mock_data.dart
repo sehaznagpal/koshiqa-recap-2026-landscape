@@ -55,7 +55,10 @@ Map<String, dynamic> recapMockJson(List<Map<String, Object>> stickers) => {
         'referrals': 3,
         'treesPlanted': 2,
         'communitySteps': 30400000000,
-        'communityTrees': 24664,
+        'communityTrees': 24664, // PLACEHOLDER
+        'communityReferrals': 12000, // PLACEHOLDER
+        'communityMedals': 50000, // PLACEHOLDER
+        'communityFinishers': 18000, // PLACEHOLDER, no screen shows it yet
         'totalSteps': 4312480,
         'activeDays': 331,
         'bestDay': {

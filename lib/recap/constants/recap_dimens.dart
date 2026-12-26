@@ -3,6 +3,14 @@ import 'dart:ui';
 /// Story layout in the units of the Figma console screen, 346 wide.
 abstract final class RecapDimens {
   static const double designWidth = 346;
+
+  /// The status bar, in design units. Scenes are laid out below it, and only
+  /// their skies reach up behind it.
+  static double safeTop = 0;
+
+  /// All of a screen [height] tall, the strip above it included.
+  static Rect screen(double height) =>
+      Rect.fromLTRB(0, -safeTop, designWidth, height);
   static const double pagePadding = 24;
   static const double maxTextScale = 1.3;
 

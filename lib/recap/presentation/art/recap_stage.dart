@@ -96,7 +96,7 @@ class RecapStage {
     final theme = world.theme;
     _sky.shader = ui.Gradient.linear(
         Offset.zero, Offset(0, height), theme.sky, RecapColors.skyStops);
-    canvas.drawRect(Rect.fromLTWH(0, 0, _w, height), _sky);
+    canvas.drawRect(RecapDimens.screen(height), _sky);
 
     final feetY = feet(height);
     vector(canvas, 'open_sky', const Rect.fromLTWH(-22, -100, 390, 844),
@@ -186,6 +186,7 @@ class RecapStage {
           alpha: alpha,
           mist: world.share(RecapSeason.winter),
           windows: land == RecapLandSet.hood ? world.windows : 0,
+          lit: land == RecapLandSet.hood ? world.lit : 1,
           mistOver: behind == null || land != world.land);
       // Landmarks stand behind the mist.
       if (behind != null && land == world.land) {
@@ -229,8 +230,7 @@ class RecapStage {
   void weather(Canvas canvas, double height,
       {double phase = 0, double alpha = 1}) {
     canvas.save();
-    canvas.clipRect(
-        Rect.fromLTRB(0, 0, _w, height));
+    canvas.clipRect(RecapDimens.screen(height));
     for (final MapEntry(key: season, value: look) in _seasons.entries) {
       final shown = world.weather[season]! * alpha;
       if (shown <= 0 || look.fall == 0) continue;

@@ -56,11 +56,13 @@ class RecapStepsText {
         .copyWith(fontFeatures: const [ui.FontFeature.tabularFigures()]);
     _number = RecapInkLine(number, style);
     _then = [
-      ..._wrapped(RecapStrings.stepsThen, statement,
+      ..._wrapped(RecapStrings.youWalked, statement,
           at: thenAt, gap: _between, optical: true),
       RecapRow([_number], at: rollAt, gap: _between, optical: true),
-      ..._wrapped(RecapStrings.stepsMore, statement,
+      ..._wrapped(RecapStrings.stepsYear, statement,
           at: rollAt + 1.45, gap: _between, optical: true),
+      ..._wrapped(_far(number), type.bodyAt(RecapLayout.support),
+          at: rollAt + 2.1, gap: RecapLayout.punch, optical: true),
     ];
     final painter = TextPainter(
         text: TextSpan(text: number, style: _number.style),
@@ -81,7 +83,7 @@ class RecapStepsText {
 
   // The first line is all in by 0.62 and is held 1.5 before it leaves.
   static const double _turn = 2.15, thenAt = 2.5, rollAt = 3;
-  static const double rest = 6;
+  static const double rest = 6.8;
   static const double _between = 18;
 
   final String number;
@@ -90,9 +92,12 @@ class RecapStepsText {
   final List<(double, double)> _at = [];
   final Map<String, RecapTextImage> _glyphs = {};
 
-  String get label =>
-      '${RecapStrings.stepsLead} ${RecapStrings.stepsThen} $number '
-      '${RecapStrings.stepsMore}';
+  static String _far(String number) =>
+      RecapStrings.howFar(int.parse(number.replaceAll(',', '')));
+
+  static String labelOf(String number) =>
+      '${RecapStrings.stepsLead} ${RecapStrings.youWalked} $number '
+      '${RecapStrings.stepsYear} ${_far(number)}';
 
   void paint(Canvas canvas, double t, double height, double leaveAt, Color sky) {
     final colour = RecapType.of(0).on(sky);
@@ -260,7 +265,9 @@ class RecapEveningText {
   Offset _disc(double t, double height, double scroll) {
     final p = Curves.easeInOutCubic.transform(recapSpan(t, _comes, _settles));
     final rest = _rest(height, scroll);
-    final from = _rises ? rest + _radius * 2 + 60 : -_radius - 20;
+    final from = _rises
+        ? rest + _radius * 2 + 60
+        : -_radius - 20 - RecapDimens.safeTop;
     return Offset(RecapDimens.designWidth / 2, from + (rest - from) * p);
   }
 
@@ -297,7 +304,7 @@ class RecapEveningText {
         ],
     };
     canvas.drawRect(
-        Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
+        RecapDimens.screen(height),
         Paint()
           ..shader = ui.Gradient.linear(Offset.zero, Offset(0, height), [
             for (final colour in colours) colour.withValues(alpha: shown),
@@ -794,7 +801,10 @@ class RecapTrophyPlate {
     final reach = side * 1.15 * min(1.0, strength + 0.6);
     canvas.save();
     canvas.clipRect(Rect.fromLTRB(
-        0, 0, RecapDimens.designWidth, RecapStage.headTop(height) - 4));
+        0,
+        -RecapDimens.safeTop,
+        RecapDimens.designWidth,
+        RecapStage.headTop(height) - 4));
     final paint = Paint()
       ..shader = ui.Gradient.radial(centre, reach, [
         const Color(0xFFFFE08A).withValues(alpha: 0.7 * strength),

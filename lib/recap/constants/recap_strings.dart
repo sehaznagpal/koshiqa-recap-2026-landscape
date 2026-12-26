@@ -12,8 +12,25 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String newItem = 'NEW ITEM';
 
   static const String stepsLead = 'It all began with one step.';
-  static const String stepsThen = 'Then came';
-  static const String stepsMore = 'more steps.';
+  static const String youWalked = 'You walked';
+  static const String stepsYear = 'steps in 2026.';
+
+  /// How far [steps] would have taken them.
+  static String howFar(int steps) {
+    final km = steps * 0.00075;
+    if (km >= 6400) return "That's India, top to bottom, and back again.";
+    if (km >= 3200) return "That's India, top to bottom, on foot.";
+    if (km >= 1400) return "That's Delhi to Mumbai, on foot.";
+    if (km >= 600) return "That's Mumbai to Goa, on foot.";
+    if (km >= 230) return "That's Delhi to Agra, on foot.";
+    return "That's ${km.round()} km, on foot.";
+  }
+
+  // Everyone's totals, under the person's own.
+  static String treesTogether(String n) => 'Together, we planted $n trees.';
+  static String peopleTogether(String n) =>
+      'Together, we brought in $n people.';
+  static String medalsTogether(String n) => 'Together, we won $n medals.';
 
   static const String daysLead = 'You showed up on';
   static String days(String n) => '$n days.';
@@ -100,7 +117,10 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
 
   static const String yours =
       "That's everything you left behind. Here, they're yours.";
-  static const String sameTime = 'Best walk I\'ve had. Same time next year?';
+  static const String sameTime = 'Same time next year?';
+  static const String endingUnit = 'steps.';
+  static const String endingFirst = 'And you only ever took them';
+  static const String endingSecond = 'one at a time.';
   static const String titleLine = 'RECAP 2026';
   static String cardOwner(String name) => "${name.toUpperCase()}'S";
   static const Map<String, String> cardNames = {
@@ -110,7 +130,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
     'queencrown': 'CROWN',
     'bolt': 'LIGHTNING BOLT',
     'flame': 'FLAME',
-    'bandage': 'BANDAGE',
+    'bandage': 'MENDED HEART',
     'clock': 'ALARM CLOCK',
     'bingo': 'BINGO CARD',
     'gloves': 'BOXING GLOVES',
@@ -161,7 +181,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String tenKEveryDay = 'You hit 10K every day for';
   static const String daysUnit = 'days.';
   static String streakBroke(int n) => 'Your streak broke $n times.';
-  static const String patchedIt = 'You patched it';
+  static const String patchedIt = 'You revived your streak';
   static const String times = 'times.';
   static const String goodAsNew = 'Good as new.';
 
@@ -192,10 +212,10 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   // Community.
   static const String started = 'You started Hyderabad';
   static const String alone = 'alone.';
-  static const String hadTeam = 'By Madhya\u00A0Pradesh, you were';
+  static const String hadTeam = 'By Madhya\u00A0Pradesh,';
   static String team(int n) => 'a team of $n.';
   static const String broughtIn = 'You brought in';
-  static const String teamOf = 'a team of ';
+  static const String teamOf = 'you were a team of';
   static const String people = 'people.';
   static const String person = 'person.';
   static const String tree = 'tree.';
@@ -211,6 +231,6 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
       'Look up, $name. You were never walking alone.';
   static const String together = 'Together, we walked';
   static const String billionSteps = 'billion steps.';
-  static const String planted = 'And planted';
+  static const String planted = 'Together, we planted';
   static const String treesWord = 'trees.';
 }

@@ -136,8 +136,8 @@ class RecapPatternView {
   // Bolt: up out of his hands, the sky darkens, one strike.
   static const double _zap = 3, _dizzy = 3.8, _shoot = 4.6, _strike = 5.6;
 
-  // Shoe: sniffed, scrunched at, held up, then its card.
-  static const double _sniff = 3.4, _scrunch = 4.2, _proud = 4.9;
+  // Shoe: held up, then its card.
+  static const double _proud = 4.9;
   static const double _opens = 5.6;
   static const double _closes = _opens + RecapItemCard.shoeSettles + 2.5;
 
@@ -234,8 +234,7 @@ class RecapPatternView {
 
   void paint(Canvas canvas, double t, double height, double leaveAt,
       {required double breath, VoidCallback? behind}) {
-    const w = RecapDimens.designWidth;
-    final whole = Rect.fromLTWH(0, 0, w, height);
+    final whole = RecapDimens.screen(height);
     final away = t - leaveAt;
     final gone = away <= 0 ? 0.0 : recapSpan(away, 0, _drop);
 
@@ -303,7 +302,7 @@ class RecapPatternView {
   void _night(Canvas canvas, double height, double night) {
     final feet = RecapStage.feet(height);
     canvas.drawRect(
-        Rect.fromLTWH(0, 0, RecapDimens.designWidth, height),
+        RecapDimens.screen(height),
         Paint()
           ..shader = ui.Gradient.linear(Offset.zero, Offset(0, height), [
             const Color(0xFFF7BE45).withValues(alpha: 0.97 * night),
@@ -380,11 +379,8 @@ class RecapPatternView {
       if (t < _blurAt + 0.4) return RecapPose.hug;
       return _stand();
     }
-    if (t < _sniff) return RecapPose.happy;
-    if (t < _scrunch) return RecapPose.sniff;
-    if (t < _proud) return RecapPose.scrunch;
-    if (t < _closes) return RecapPose.proud;
-    return _stand();
+    // The closed-eye smile for as long as the shoe is his.
+    return RecapPose.proud;
   }
 
   bool get _zapping => beat == RecapBeatOfDay.bolt;
@@ -410,16 +406,12 @@ class RecapPatternView {
       shake = sin(t * 60) * 3;
       hop = 8 * sin(pi * recapSpan(t, _zap + 0.1, _zap + 0.5));
     }
-    // Sniffs.
-    final sniffing = beat == RecapBeatOfDay.shoe && t >= _sniff && t < _scrunch;
-    final sniff = sniffing ? 2 * sin((t - _sniff) * 16).abs() : 0.0;
-
     canvas.save();
     canvas.translate(x + shake, feet);
     canvas.rotate(0.14 * lean + 0.2 * bend + 0.16 * tilt);
     canvas.scale(1 + 0.05 * bend, 1 - 0.18 * bend);
     canvas.translate(-x, -feet);
-    stage.torty(canvas, height, _pose(t, leaveAt), lift: hop + sniff + breath);
+    stage.torty(canvas, height, _pose(t, leaveAt), lift: hop + breath);
     canvas.restore();
 
     if (_zapping && t >= _zap + 0.1 && t < _dizzy) _sparks(canvas, t, height);
@@ -478,47 +470,24 @@ class RecapPatternView {
     if (beat != RecapBeatOfDay.shoe) return;
     // The shoe, until its card takes it.
     if (t >= _Find.grab && t < _opens) {
-      final nose = Offset(x + 24, head + 52);
-      var at = Offset.lerp(floor, hands, ease(_Find.grab, _sniff - 0.1))!;
-      at = Offset.lerp(at, nose, ease(_sniff - 0.1, _sniff + 0.2))!;
-      // Held well away from his face.
-      at = Offset.lerp(at, hands, ease(_scrunch, _scrunch + 0.2))!;
+      var at = Offset.lerp(floor, hands, ease(_Find.grab, _Find.held))!;
       at = Offset.lerp(at, overhead, ease(_proud, _proud + 0.3))!;
       _image(canvas, RecapItem.shoe, at, size);
     }
-    // The bandage, hugged until the last tap.
+    // The mended heart, held in front of him until the last tap.
     final away = t - leaveAt;
     if (t >= bandageAt + _Find.grab && away < _drop) {
-      final chest = Offset(x, head + 82);
+      final chest = Offset(x, feet - 40);
       var at = Offset.lerp(
           floor, chest, ease(bandageAt + _Find.grab, bandageAt + _Find.held))!;
-      var side = size;
+      var side = size +
+          10 * ease(bandageAt + _Find.grab, bandageAt + _Find.held);
       if (away > 0) {
         final p = Curves.easeInCubic.transform(recapSpan(away, 0, _drop));
         at = Offset.lerp(chest, _shell(height), p)!;
-        side = size + (20 - size) * p;
+        side += (20 - side) * p;
       }
       _image(canvas, RecapItem.bandage, at, side);
-      // His arms round it.
-      if (t >= _hugs && away <= 0) {
-        for (final way in const [-1.0, 1.0]) {
-          final arm = Path()
-            ..moveTo(x + way * 34, head + 74)
-            ..lineTo(x + way * 6, head + 92 + way * 4);
-          for (final (colour, width) in const [
-            (Color(0xFF1C140E), 14.0),
-            (Color(0xFFB4D83A), 9.0),
-          ]) {
-            canvas.drawPath(
-                arm,
-                Paint()
-                  ..style = PaintingStyle.stroke
-                  ..strokeCap = StrokeCap.round
-                  ..strokeWidth = width
-                  ..color = colour);
-          }
-        }
-      }
     }
   }
 

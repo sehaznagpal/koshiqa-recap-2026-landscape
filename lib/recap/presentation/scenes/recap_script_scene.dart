@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
-import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
@@ -131,12 +130,7 @@ class RecapScriptScene extends RecapScene {
 
   @override
   String get semanticsLabel => [
-        if (spec.steps case final count?) ...[
-          RecapStrings.stepsLead,
-          RecapStrings.stepsThen,
-          count,
-          RecapStrings.stepsMore,
-        ],
+        if (spec.steps case final count?) RecapStepsText.labelOf(count),
         if (_journey case final journey?) journey.label,
         if (_pattern case final pattern?) pattern.label,
         if (_side case final side?) side.label,
@@ -302,7 +296,7 @@ class RecapScriptScene extends RecapScene {
     _paintScene(canvas, frame);
     if (spec.fromDark && frame.time < 0.4) {
       canvas.drawRect(
-          Rect.fromLTWH(0, 0, RecapDimens.designWidth, frame.height),
+          RecapDimens.screen(frame.height),
           Paint()
             ..color = const Color(0xFF1B1733)
                 .withValues(alpha: 1 - recapSpan(frame.time, 0, 0.4)));
@@ -445,7 +439,7 @@ class RecapScriptScene extends RecapScene {
     final t = frame.time;
     final height = frame.height;
     const width = RecapDimens.designWidth;
-    final whole = Rect.fromLTWH(0, 0, width, height);
+    final whole = RecapDimens.screen(height);
     final onward = _onward;
     final gone = onward == null ? -1.0 : t - _crossAt;
     final p = _across(gone);
@@ -484,7 +478,8 @@ class RecapScriptScene extends RecapScene {
       // The next land slides in from the right.
       canvas.save();
       canvas.clipRect(Rect.fromLTRB(
-          max(0, short + journey.entry + RecapDimens.tortyX), 0, width, height));
+          max(0, short + journey.entry + RecapDimens.tortyX),
+          -RecapDimens.safeTop, width, height));
       canvas.translate(short, 0);
       onward.paint(canvas, 0, height, double.infinity,
           shift: 0,
