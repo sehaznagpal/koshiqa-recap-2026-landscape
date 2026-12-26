@@ -78,6 +78,7 @@ class RecapItemStat {
       case RecapItem.bingo:
         _lead = RecapStrings.cardBingoLead;
         _big = n(data.bingoCards);
+        _value = data.bingoCards;
         _tail = RecapStrings.cardBingoTail(data.bingoCards);
       case RecapItem.clock:
         _lead = RecapStrings.cardClockLead;
@@ -338,7 +339,7 @@ class RecapItemStat {
               i < _value ? block : empty);
         }
       case RecapItem.bingo:
-        const c = Offset(_mid, 112);
+        final c = const Offset(_mid, 112) + _shake(s);
         final open = RecapMotion.calm
             ? 1.0
             : Curves.easeOutCubic.transform(recapSpan(s, 0, 0.5));
@@ -352,6 +353,7 @@ class RecapItemStat {
         ]) {
           canvas.drawCircle(c, r * open, fill(colour));
         }
+        _arrows(canvas, c, s);
       case RecapItem.backpack:
         for (var i = 0; i < in_(7); i++) {
           final x = 28 + i * 40.0;
@@ -399,6 +401,56 @@ class RecapItemStat {
           canvas.restore();
         });
     }
+  }
+
+  /// Where each arrow sticks, from the middle, and the way it came in.
+  static const List<(Offset, double)> _hits = [
+    (Offset(-24, -14), -2.5),
+    (Offset(20, -22), -0.8),
+    (Offset(16, 18), 0.7),
+    (Offset(-16, 22), 2.3),
+    (Offset(3, -1), -1.7),
+  ];
+
+  /// One arrow for each challenge finished, up to five, flying in one after
+  /// another, each with a tiny shake of the target.
+  void _arrows(Canvas canvas, Offset middle, double s) {
+    for (var i = 0; i < min(_value, _hits.length); i++) {
+      final at = 0.3 + i * 0.25;
+      final fly = RecapMotion.calm
+          ? 1.0
+          : Curves.easeIn.transform(recapSpan(s, at, at + 0.2));
+      if (fly <= 0) continue;
+      final (hit, angle) = _hits[i];
+      final out = Offset.fromDirection(angle);
+      final tip = middle + hit + out * (90 * (1 - fly));
+      final end = tip + out * 28;
+      final shaft = Paint()
+        ..color = _wood
+        ..strokeWidth = 3;
+      canvas.drawLine(tip, end, shaft);
+      final feather = Paint()
+        ..color = const Color(0xFF1668E3)
+        ..strokeWidth = 4;
+      for (final turn in const [-0.7, 0.7]) {
+        for (final back in const [0.0, 6.0]) {
+          final from = end - out * back;
+          canvas.drawLine(
+              from, from + Offset.fromDirection(angle + turn, 9), feather);
+        }
+      }
+    }
+  }
+
+  /// The target's shake as each arrow lands.
+  Offset _shake(double s) {
+    for (var i = 0; i < min(_value, _hits.length); i++) {
+      final since = s - (0.5 + i * 0.25);
+      if (since >= 0 && since < 0.18 && !RecapMotion.calm) {
+        return Offset(sin(since * 70) * 2.5 * (1 - since / 0.18), 0);
+      }
+    }
+    return Offset.zero;
   }
 
   /// Up to five of [one], one for each counted, in a centred row, and the rest

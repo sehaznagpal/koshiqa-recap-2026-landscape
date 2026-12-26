@@ -70,78 +70,59 @@ class RecapSideView {
   static final double _door =
       max(4, _saidAt + recapTalkLength(RecapStrings.hiddenGems) + 1.2);
 
-  // At the door he walks in, the camera follows, and inside a rocky passage
-  // the pink cloud picks him up.
-  static const double _enter = 1.3, _push = 0.8;
-  static const double _cloudIn = 0.7, _stops = 1.6;
-
-  /// He looks at it, crouches, leaps, and it dips before it rises.
-  static const double _leap = 2.2, _lands = 2.65;
-  static const double _boards = _lands + 0.4, _up = _boards + 1.85;
+  // At the door he walks in and the camera follows. He walks out of the far
+  // end onto the first cloud, the bank already over him.
+  static const double _enter = 1.3, _push = 0.8, _out = 1.2;
 
   /// When the dark of the doorway fills the screen.
   static final double _through = _door + _enter + _push;
 
-  /// The way in, before the first jump.
-  static final double _intro = _through + _up + 0.1;
-  /// From landing to standing beside the item, its stat entering.
-  static const double _react = 0.3;
+  // Every move to an item is the same: the bank parts, one small jump, the
+  // scene eases down and the bank closes over him.
+  static const double _parts = 0.4, _air = 0.6, _react = 1.15;
   static const double _drop = 0.5;
-  static const double _down = 7;
 
-  static double _from(int step) => step == 0 ? _intro : 0;
-  static double _lookFor(int step) => step == 0 ? 0.3 : 0.9;
-  static double _jumpTime(RecapItem item) =>
-      item == RecapItem.clock ? 2.2 : 1.5;
+  // The way down: the parachute arrives, lifts him, floats him down, and he
+  // walks on into the tunnel.
+  static const double _grab = 0.9, _floats = 1.5, _touch = 4.0;
+  static const double _walks = 4.9, _inside = 6.5, _down = 7.3;
 
-  static double _landAt(int step, RecapItem item) =>
-      _from(step) + _lookFor(step) + _jumpTime(item);
-
-  /// Off the ground, per item.
-  static double _air(RecapItem item) => switch (item) {
-        RecapItem.clock => 2.05,
-        RecapItem.backpack => 1.35,
-        _ => 0.9,
-      };
-
-  /// When he crouches to jump, having looked long enough.
-  static double _leaves(int step, RecapItem item) =>
-      _landAt(step, item) - _air(item) - RecapJump.crouch;
+  /// When the bank starts to part.
+  static double _from(int step) => step == 0 ? _through + _out : 0;
+  static double _leaves(int step) => _from(step) + _parts;
+  static double _landAt(int step) => _leaves(step) + RecapJump.crouch + _air;
 
   /// When the screen waits for its tap, or for the way down, ends.
   static double restOf(int step, List<RecapItem> items) {
     if (step >= items.length) return _down;
-    return _landAt(step, items[step]) +
-        _react +
-        RecapItemShow.settled(items[step]);
+    return _landAt(step) + _react + RecapItemShow.settled(items[step]);
   }
 
   static const double tail = _drop;
 
-  // The zigzag: platform k holds item k, right then left. The pink cloud is
-  // where he jumps from to the first.
+  // The zigzag: cloud k holds item k, right then left. Cloud 0 is the pink
+  // one he walks out onto.
 
-  /// From cloud to cloud: an item's is at the middle of the screen while the
-  /// one he is on is at his feet, about a third of the screen below.
-  static double _rise(double height) => RecapStage.feet(height) - height / 2;
+  /// From one cloud to the next: under his own height.
+  static const double _rise = 112;
 
   /// How far to one side of where he lands the item waits.
   static const double _beside = 72;
   static const double _w = RecapDimens.designWidth;
   static const List<double> _widths = [176, 160, 184, 156, 170, 164];
-  static const List<double> _jitter = [0, 8, -6, 10, -8, 4];
+  static const List<double> _jitter = [0, 3, -3, 4, -4, 2];
   static const Color _pink = Color(0xFFFFB3D1);
 
-  static double _xOf(int k) => _w * (k.isOdd ? 0.73 : 0.27);
-  // The pink cloud, at level 0, waits where he stands: see [_clouds].
+  static double _xOf(int k) => _w * (k.isOdd ? 0.66 : 0.34);
 
-  /// Platform [k] with the camera at level [camera].
+  /// Cloud [k] with the camera at level [camera].
   Offset _at(int k, double camera, double height) => Offset(
       _xOf(k),
       RecapStage.feet(height) -
-          (k - camera) * _rise(height) +
+          (k - camera) * _rise +
           _jitter[k % _jitter.length]);
 
+  // Night to morning, the sky and the bank of cloud over it.
   static const List<List<Color>> _skies = [
     [Color(0xFF120C3A), Color(0xFF231A5E), Color(0xFF3A2D7C)],
     [Color(0xFF3B2477), Color(0xFF59379A), Color(0xFF7D52B5)],
@@ -149,21 +130,39 @@ class RecapSideView {
     [Color(0xFFF29CC0), Color(0xFFF9BACF), Color(0xFFFFD9DC)],
     [Color(0xFFFFBE5C), Color(0xFFFFD884), Color(0xFFFFEFC0)],
   ];
+  static const List<Color> _banks = [
+    Color(0xFF241C5E),
+    Color(0xFF3D2F7E),
+    Color(0xFFCDBBEF),
+    Color(0xFFFFD3DF),
+    Color(0xFFFFF0C8),
+  ];
 
-  List<Color> _skyAt(double level) {
+  /// Where [level] falls between two of the five times of day.
+  (int, double) _time(double level) {
     final at = (level / max(1, items.length)).clamp(0.0, 1.0) *
         (_skies.length - 1);
     final low = min(at.floor(), _skies.length - 2);
+    return (low, at - low);
+  }
+
+  List<Color> _skyAt(double level) {
+    final (low, part) = _time(level);
     return [
       for (var i = 0; i < 3; i++)
-        Color.lerp(_skies[low][i], _skies[low + 1][i], at - low)!,
+        Color.lerp(_skies[low][i], _skies[low + 1][i], part)!,
     ];
   }
 
-  /// Whether the top of the sky is dark enough for white over it.
+  Color _bankAt(double level) {
+    final (low, part) = _time(level);
+    return Color.lerp(_banks[low], _banks[low + 1], part)!;
+  }
+
+  /// Whether the bank at the top is dark enough for white over it.
   bool get darkSky =>
       step < items.length &&
-      _skyAt(step.toDouble()).first.computeLuminance() < 0.22;
+      _bankAt(step + 1.0).computeLuminance() < 0.22;
 
   double _ease(double t, double from, double to) =>
       Curves.easeInOut.transform(recapSpan(t, from, to));
@@ -192,23 +191,16 @@ class RecapSideView {
     bool crossed(double at) => _previous < at && time >= at && at < leaveAt;
     _dialog?.sound(_previous, time, leaveAt, keys);
     final sound = RecapSound.current;
-    if (step == 0) {
-      if (crossed(_through + _leap)) sound?.play('hop');
-      if (crossed(_through + _lands)) sound?.play('puff');
-    }
-    // Onto the pink cloud on the way down, and the little hop off it.
+    // Lifted off the cloud, and down on the ground.
     if (down) {
-      for (final (from, to) in const [(0.7, 1.1), (4.0, 4.25)]) {
-        if (crossed(from)) sound?.play('hop');
-        if (crossed(to)) sound?.play('puff');
-      }
+      if (crossed(_grab)) sound?.play('hop');
+      if (crossed(_touch)) sound?.play('puff');
     }
     if (step < items.length) {
-      final off = _leaves(step, items[step]) + RecapJump.crouch;
-      if (crossed(off)) sound?.play('hop');
-      if (crossed(_landAt(step, items[step]))) sound?.play('puff');
-      final land = _landAt(step, items[step]);
-      if (crossed(_leaves(step, items[step]))) keys.cue(RecapKey.up);
+      final land = _landAt(step);
+      if (crossed(_leaves(step) + RecapJump.crouch)) sound?.play('hop');
+      if (crossed(land)) sound?.play('puff');
+      if (crossed(_leaves(step))) keys.cue(RecapKey.up);
       final since = land + _react;
       _show!.advance(_previous - since, time - since, leaveAt - since, keys);
     }
@@ -221,8 +213,8 @@ class RecapSideView {
     canvas.clipRect(RecapDimens.screen(height));
     if (step >= items.length) {
       _wayDown(canvas, t, height, breath);
-    } else if (step == 0 && t < _intro) {
-      _wayIn(canvas, t, height, breath, behind);
+    } else if (step == 0 && t < _through) {
+      _wayIn(canvas, t, height, behind);
     } else {
       _clouds(canvas, t, height, leaveAt, breath);
     }
@@ -254,6 +246,90 @@ class RecapSideView {
           Paint()..color = RecapColors.opaque.withValues(alpha: alpha * twinkle));
     }
   }
+
+  /// A pixel cloud puff, in 4 wide steps.
+  void _puff(Canvas canvas, Offset centre, double r, Color colour) {
+    final paint = Paint()
+      ..isAntiAlias = false
+      ..color = colour;
+    double grid(double v, [double step = 4]) => (v / step).round() * step;
+    final x = grid(centre.dx, 2), y = grid(centre.dy, 2);
+    for (var dy = -grid(r); dy < grid(r); dy += 4) {
+      final half = grid(sqrt(max(0, r * r - (dy + 2) * (dy + 2))));
+      canvas.drawRect(
+          Rect.fromLTRB(x - half, y + dy, x + half, y + dy + 4), paint);
+    }
+  }
+
+  /// Puffs with their shade below them, one colour so what is behind them is
+  /// all cloud.
+  void _puffs(Canvas canvas, List<(Offset, double)> puffs, Color body,
+      [double alpha = 1]) {
+    const violet = Color(0xFF7A5FC4);
+    final shade = Color.lerp(body, violet, 0.45)!;
+    final rim = Color.lerp(body, violet, 0.2)!;
+    for (final (colour, down) in [(shade, 8.0), (rim, 4.0), (body, 0.0)]) {
+      for (final (centre, r) in puffs) {
+        _puff(canvas, centre + Offset(0, down), r,
+            colour.withValues(alpha: alpha));
+      }
+    }
+  }
+
+  /// The thick bank over the top of the screen, its foot at [edge], drifting
+  /// very slowly.
+  void _bank(Canvas canvas, double edge, Color body, [double alpha = 1]) {
+    if (alpha <= 0) return;
+    const pitch = 34.0;
+    const shapes = [(32.0, 0.0), (24.0, -8.0), (36.0, 6.0), (28.0, -4.0)];
+    final drift = stage.world.clock * 3;
+    final first = (drift / pitch).floor();
+    _puffs(
+        canvas,
+        [
+          for (var i = first - 1; (i - 1) * pitch - drift < _w; i++)
+            (
+              Offset(i * pitch - drift,
+                  edge + shapes[i % 4].$2 - shapes[i % 4].$1),
+              shapes[i % 4].$1
+            ),
+        ],
+        body,
+        alpha);
+    canvas.drawRect(
+        Rect.fromLTRB(0, -RecapDimens.safeTop, _w, edge - 34),
+        Paint()
+          ..isAntiAlias = false
+          ..color = body.withValues(alpha: alpha));
+  }
+
+  /// The lower part of the bank, hanging over where cloud [k] will show,
+  /// [open] of the way parted.
+  void _hanging(Canvas canvas, double height, int k, double open, Color body) {
+    if (open >= 1) return;
+    final edge = height * _edge;
+    final x = _xOf(k) + (k.isOdd ? -30.0 : 30.0);
+    final low = RecapStage.headTop(height) - edge;
+    for (final way in const [-1.0, 1.0]) {
+      final aside = Offset(way * 90 * open, -24 * open);
+      _puffs(
+          canvas,
+          [
+            for (final (dx, down, r) in const [
+              (22.0, 0.0, 38.0),
+              (62.0, 0.15, 28.0),
+              (30.0, 0.6, 30.0),
+              (8.0, 0.85, 24.0),
+            ])
+              (Offset(x + way * dx, edge + down * low - 8) + aside, r),
+          ],
+          body,
+          1 - open);
+    }
+  }
+
+  /// The bank's foot, as a share of the screen's height.
+  static const double _edge = 0.56;
 
   void _cloud(Canvas canvas, double centre, double top, double wide,
           [double alpha = 1]) =>
@@ -295,7 +371,7 @@ class RecapSideView {
     canvas.restore();
   }
 
-  // The way in: along the path, into the tunnel, through a passage and up.
+  // The way in: along the path and into the tunnel.
 
   RecapPose _stride(double t) => recapStride(t * 54);
 
@@ -332,241 +408,90 @@ class RecapSideView {
     canvas.restore();
   }
 
-  void _wayIn(Canvas canvas, double t, double height, double breath,
-      VoidCallback? behind) {
-    const x = RecapDimens.tortyX;
-    final feet = RecapStage.feet(height);
-    if (t < _through) {
-      // On from the middle, easing back as he walks.
-      const middle = RecapDimens.designWidth / 2;
-      final from = middle + (x - middle) * _ease(t, 0, _door);
-      // The tunnel comes up with the path, then neither moves again.
-      final door = 177 + 300 * (1 - _ease(t, 0, _door));
-      _entering(canvas, height,
-          door: door,
-          from: from,
-          p: recapSpan(t, _door, _door + _enter),
-          push: recapSpan(t, _door + _enter, _through),
-          t: t,
-          standing: t < _door ? _walk(from) : _stand(),
-          scene: () => stage.paint(canvas, height, sunk: 1, behind: behind));
-      return;
-    }
-
-    final since = t - _through;
-    final rise = _ease(since, _boards, _up);
-    // The same sky and stars the climb starts under.
-    _fill(canvas, height, _skyAt(0));
-    _stars(canvas, height, 1, 200);
-    if (rise > 0) {
-      canvas.save();
-      canvas.translate(0, -(1 - rise) * height);
-      _platforms(canvas, height, 0);
-      canvas.restore();
-    }
-    if (rise < 1) {
-      canvas.save();
-      canvas.translate(0, rise * height * 0.6);
-      _passage(canvas, height, 150 * _ease(since, 0, 1.5));
-      canvas.restore();
-    }
-
-    // The pink cloud drifts in and stops beside him, a little off the ground.
-    final arrives =
-        Curves.easeOutCubic.transform(recapSpan(since, _cloudIn, _stops));
-    final dip = RecapJump.dip(since - _lands);
-    // Up it goes, as the ground falls away under it.
-    final cloudTop = feet -
-        24 +
-        (24 + _jitter[1] - 2) * rise -
-        60 * sin(pi * rise) +
-        dip;
-    const meet = x + 100;
-    final under = meet + (x - meet) * rise;
-    final cloudX = under + (_w + 80 - under) * (1 - arrives);
-    if (arrives > 0) _pinkCloud(canvas, cloudX, cloudTop);
-
-    // The same hop as on the way down.
-    final top = Offset(meet, cloudTop + 2);
-    final jump = RecapJump.at(since - (_leap - RecapJump.crouch),
-        air: _lands - _leap,
-        from: const Offset(x, 0) + Offset(0, feet),
-        to: top,
-        high: 48);
-    final landed = since >= _lands + RecapJump.settle;
-    final at = landed ? Offset(cloudX, cloudTop + 2 - breath * rise) : jump.at;
-    stage.inTunnel = since < 1.5;
-    _torty(
-        canvas,
-        height,
-        at,
-        since < 1.5
-            ? _stride(since)
-            : (since < _stops
-                ? _stand()
-                : (jump.turned
-                    ? jump.pose
-                    : (since < _leap ? RecapPose.curious : RecapPose.happy))),
-        sx: jump.sx,
-        sy: jump.sy,
-        shadow: since < _leap);
-    stage.inTunnel = false;
-    RecapJump.puff(canvas, top, since - _lands);
-
-    // Eyes adjusting.
-    final adjusting = 1 - recapSpan(since, 0, 0.4);
-    if (adjusting > 0) {
-      canvas.drawRect(RecapDimens.screen(height),
-          Paint()..color = RecapTunnel.dark.withValues(alpha: adjusting));
-    }
-  }
-
-  /// Uneven stone ground, low rock walls and a few old timbers, open to the
-  /// sky, [travel] units along.
-  void _passage(Canvas canvas, double height, double travel) {
-    final feet = RecapStage.feet(height);
-    final paint = Paint()..isAntiAlias = false;
-    void block(Rect rect, Color colour) =>
-        canvas.drawRect(rect, paint..color = colour);
-    const wide = 26.0;
-    final first = (travel / wide).floor();
-    // The wall, never above 35% of the screen.
-    for (var i = first; i * wide - travel < _w; i++) {
-      final x = i * wide - travel;
-      final top = height * 0.66 + ((i * 37 + i * i * 11) % 7) * 6.0;
-      block(Rect.fromLTRB(x, top, x + wide + 1, feet),
-          const Color(0xFF3F3552));
-      for (var y = top + 3; y < feet - 4; y += 22) {
-        final row = ((y - top) / 22).round();
-        block(
-            Rect.fromLTWH(x + 2 + (row.isEven ? 0 : 4), y, wide - 6, 17),
-            (i + row) % 3 == 0
-                ? const Color(0xFF75698A)
-                : const Color(0xFF5B4F73));
-      }
-      block(Rect.fromLTWH(x + 4, top - 4, wide - 12, 6),
-          const Color(0xFF8D819F));
-    }
-    // Two posts and their beam, a lantern hanging at each end.
-    final beam = max(height * 0.66, feet - 176);
-    final left = 96 - travel + 60, right = 270 - travel + 60;
-    const wood = Color(0xFF6B4527), grain = Color(0xFF8A5C36);
-    for (final x in [left, right]) {
-      block(Rect.fromLTRB(x - 6, beam, x + 6, feet), wood);
-      block(Rect.fromLTRB(x - 3, beam, x, feet), grain);
-    }
-    block(Rect.fromLTRB(left - 22, beam, right + 22, beam + 11), wood);
-    block(Rect.fromLTRB(left - 22, beam, right + 22, beam + 3), grain);
-    for (final x in [left + 30, right - 30]) {
-      block(Rect.fromLTWH(x - 1, beam + 11, 2, 8), RecapTunnel.dark);
-      stage.vector(
-          canvas, 'lantern', Rect.fromLTWH(x - 17, beam + 17, 34, 37));
-    }
-    // The ground under his feet.
-    block(Rect.fromLTRB(0, feet, _w, height), const Color(0xFF4A3F62));
-    for (var i = first; i * wide - travel < _w; i++) {
-      final x = i * wide - travel;
-      block(Rect.fromLTWH(x + 1, feet - ((i % 3) * 2), wide - 3, 9),
-          const Color(0xFF8D819F));
-      for (var row = 0; row < 4; row++) {
-        block(
-            Rect.fromLTWH(x + (row.isEven ? 3 : 15), feet + 14 + row * 20,
-                wide - 8, 12),
-            (i + row).isEven
-                ? const Color(0xFF5B4F73)
-                : const Color(0xFF3F3552));
-      }
-    }
+  void _wayIn(
+      Canvas canvas, double t, double height, VoidCallback? behind) {
+    // On from the middle, easing back as he walks.
+    const middle = RecapDimens.designWidth / 2;
+    final from =
+        middle + (RecapDimens.tortyX - middle) * _ease(t, 0, _door);
+    // The tunnel comes up with the path, then neither moves again.
+    final door = 177 + 300 * (1 - _ease(t, 0, _door));
+    _entering(canvas, height,
+        door: door,
+        from: from,
+        p: recapSpan(t, _door, _door + _enter),
+        push: recapSpan(t, _door + _enter, _through),
+        t: t,
+        standing: t < _door ? _walk(from) : _stand(),
+        scene: () => stage.paint(canvas, height, sunk: 1, behind: behind));
   }
 
   // The climb.
 
-  /// How strongly cloud [k] and what is on it show, [b] of the way from the
-  /// last item to this screen's own.
-  double _focus(int k, double b) {
-    const done = 0.4, next = 0.4, later = 0.15;
-    if (k < step) return done;
-    if (k == step) return 1 + (done - 1) * b;
-    if (k == step + 1) return next + (1 - next) * b;
-    if (k == step + 2) return later + (next - later) * b;
-    return later;
-  }
-
-  /// The platforms, with what waits on them. Only the one he is going to is at
-  /// full strength, with its rays.
+  /// The clouds as far as the one he is on, and the next one, [reveal] of the
+  /// way out from the bank. Nothing further is ever drawn.
   void _platforms(Canvas canvas, double height, double camera,
-      {double t = 0, double land = double.infinity, double faded = 0}) {
-    final bright = _ease(t - _from(step), 0, 0.5);
-    for (var k = max(1, step - 2); k <= items.length; k++) {
+      {double t = 0, double reveal = 0}) {
+    final land = _landAt(step);
+    for (var k = max(0, step - 2); k <= min(step + 1, items.length); k++) {
+      final next = k == step + 1;
+      final alpha = next ? reveal : 1.0;
       final at = _at(k, camera, height);
-      if (at.dy < -80 || at.dy > height + 80) continue;
+      if (alpha <= 0 || at.dy > height + 80) continue;
+      if (k == 0) {
+        _pinkCloud(canvas, at.dx, at.dy - 2);
+        continue;
+      }
       // Toward the middle of the screen.
       final inward = k.isOdd ? -1.0 : 1.0;
-      final since = t - land;
-      final sink = k == step + 1 ? RecapJump.dip(since) : 0.0;
-      // Those above him are behind the words, and give way to them.
-      final alpha = _focus(k, bright) * (k > step + 1 ? 1 - faded : 1);
+      final sink = next ? RecapJump.dip(t - land) : 0.0;
       _cloud(canvas, at.dx + inward * 20, at.dy + sink,
           _widths[k % _widths.length], alpha);
+      if (!next) continue;
       // Waiting on it, part hidden by a puff.
-      final picked = t >= land + _react + RecapItemShow.lifts;
       final lies = Offset(at.dx + inward * _beside, at.dy - 26 + sink);
-      if (k == step + 1 && bright > 0) {
-        // They grow out from it as it brightens.
-        canvas.save();
-        canvas.translate(lies.dx, lies.dy);
-        canvas.scale(bright);
-        canvas.translate(-lies.dx, -lies.dy);
-        recapFindRays(canvas, stage, items[k - 1],
-            lies: lies,
-            g: t - land - _react - RecapItemShow.lifts,
-            alpha: bright);
-        canvas.restore();
-      }
-      if (k > step && !(k == step + 1 && picked)) {
+      recapFindRays(canvas, stage, items[k - 1],
+          lies: lies,
+          g: t - land - _react - RecapItemShow.lifts,
+          alpha: alpha);
+      // From his landing it is the item show's to draw.
+      if (t < land) {
         _image(canvas, items[k - 1], lies, 60,
             flip: inward < 0, alpha: alpha);
-        _cloud(canvas, at.dx + inward * (_beside + 6), at.dy - 6 + sink, 56,
-            alpha);
       }
+      _cloud(canvas, at.dx + inward * (_beside + 6), at.dy - 6 + sink, 56,
+          alpha);
     }
   }
 
   void _clouds(Canvas canvas, double t, double height, double leaveAt,
       double breath) {
-    final feet = RecapStage.feet(height);
     final item = items[step];
-    final from = _leaves(step, item);
-    final land = _landAt(step, item);
-
+    final leaves = _leaves(step);
+    final land = _landAt(step);
     final arrives = land + _react;
     final grab = arrives + RecapItemShow.lifts;
-    // Still while he jumps; once he has landed the scene eases down, leaving
-    // the next item's cloud at the middle. It only ever moves up.
+    // Still while he jumps; then it eases down. It only ever moves up.
     final camera = step +
-        Curves.easeInOutSine.transform(recapSpan(t, land, land + 1.2));
-    final start = step == 0
-        ? Offset(RecapDimens.tortyX, feet + _jitter[1])
-        : _at(step, camera, height);
-    // The first jump leaves from the pink cloud, level with him.
-    final end = _at(step + 1, camera, height);
-
+        Curves.easeInOutSine.transform(recapSpan(t, land + 0.2, land + 1));
+    final reveal = _ease(t, _from(step), _from(step) + _parts);
+    // Morning comes with the alarm clock, and stays.
+    final clock = items.indexOf(RecapItem.clock);
+    final dawn = step == clock
+        ? _ease(t, grab, grab + 1.5)
+        : (clock >= 0 && step > clock ? 1.0 : 0.0);
     final sky = _skyAt(camera);
-    // How far the clouds behind the words have faded out for them.
-    final shown = _ease(t, arrives, arrives + 0.4) *
-        (1 - (t > leaveAt ? recapSpan(t, leaveAt, leaveAt + _drop) : 0));
-    final dawn =
-        item == RecapItem.clock ? _ease(t, grab, grab + 1.5) : 0.0;
-    canvas.save();
     _fill(canvas, height, [
       for (var i = 0; i < 3; i++) Color.lerp(sky[i], _skies.last[i], dawn)!,
     ]);
     _stars(canvas, height,
         (1 - camera / max(1, items.length) * 2.4).clamp(0.0, 1.0),
-        step == 0 ? 200 : camera * 20 + 180);
-    if (dawn > 0) {
-      // Up from behind the clouds, across from him.
-      final sun = Offset(_w - end.dx, feet - 80 - 190 * dawn);
+        camera * 20 + 180);
+    final end = _at(step + 1, camera, height);
+    if (dawn > 0 && step == clock) {
+      // Up from below the clouds, across from him.
+      final sun =
+          Offset(_w - end.dx, RecapStage.feet(height) - 40 - 150 * dawn);
       canvas.drawCircle(
           sun,
           70,
@@ -577,29 +502,30 @@ class RecapSideView {
             ]));
       canvas.drawCircle(sun, 30, Paint()..color = const Color(0xFFFFE27A));
     }
-    _platforms(canvas, height, camera, t: t, land: land, faded: shown);
-    if (item == RecapItem.backpack) {
-      // A small cloud to bounce off.
-      final mid = Offset.lerp(start, end, 0.55)!;
-      _cloud(canvas, mid.dx, mid.dy + 26, 70);
+    final body = Color.lerp(_bankAt(camera), _banks.last, dawn)!;
+    _bank(canvas, height * _edge, body);
+    // Parted over the next cloud until he is on it, then closed again over
+    // the one after.
+    if (t < land) {
+      _hanging(canvas, height, step + 1, reveal, body);
+    } else {
+      _hanging(canvas, height, step + 2,
+          1 - _ease(t, land + 0.5, land + 1.1), body);
     }
-    canvas.restore();
+    // The way out of the tunnel stays behind, on the first cloud.
+    if (step <= 2) {
+      final out = _at(0, camera, height).dy;
+      if (out < height + 240) RecapTunnel.back(canvas, stage, 20, out);
+    }
+    _platforms(canvas, height, camera, t: t, reveal: reveal);
 
-    if (step == 0) {
-      // It drifts away once he has left it.
-      final gone = _ease(t, from + 0.4, from + 2.4);
-      if (gone < 1) {
-        _pinkCloud(canvas, start.dx - 200 * gone,
-            start.dy - 2 + camera * _rise(height));
-      }
-    }
-    _climber(canvas, t, height, leaveAt, breath, start, end, item, from, land);
-    // The words, on the bare sky: dark or light to suit it.
-    final tone = RecapTone.on(
-        Color.lerp(sky[0], sky[1], RecapSpace.highlightAt / 0.55)!);
-    final leaves = leaveAt - arrives;
-    _show!.paintStat(canvas, t - arrives, height, leaves, tone);
-    _show!.paintOver(canvas, t - arrives, height, leaves, head: end.dx);
+    _climber(canvas, t, height, leaveAt, breath, _at(step, camera, height),
+        end, item, leaves, land);
+    // The words, on the bank: dark or light to suit it.
+    final tone = RecapTone.on(body);
+    _show!.paintStat(canvas, t - arrives, height, leaveAt - arrives, tone);
+    _show!.paintOver(canvas, t - arrives, height, leaveAt - arrives,
+        head: end.dx);
   }
 
   void _image(Canvas canvas, RecapItem item, Offset centre, double side,
@@ -612,7 +538,7 @@ class RecapSideView {
     canvas.restore();
   }
 
-  /// The jump, the pickup and what he makes of the thing.
+  /// The one jump, the pickup and what he makes of the thing.
   void _climber(
       Canvas canvas,
       double t,
@@ -622,88 +548,61 @@ class RecapSideView {
       Offset start,
       Offset end,
       RecapItem item,
-      double from,
+      double leaves,
       double land) {
     // Which way the jump goes.
     final way = end.dx > start.dx ? 1.0 : -1.0;
-    // Bingo is jumped from the edge he tiptoes to.
-    final edge = item == RecapItem.bingo ? Offset(18 * way, 0) : Offset.zero;
-    final air = _air(item);
-    final jump = RecapJump.at(t - from,
-        air: air,
-        from: start + edge,
-        to: end,
-        high: _rise(height) * 0.45);
-    // Through the air, 0 to 1.
-    final p = recapSpan(t, from + RecapJump.crouch, land);
-    var at = jump.at;
-    var pose = _stand();
-    var turn = 0.0;
-
-    Offset arc(Offset a, Offset b, double q, double high) =>
-        Offset.lerp(a, b, q)! - Offset(0, high * 4 * q * (1 - q));
-
-    if (t < from) {
-      // He looks up, sees it and wants it.
-      final since = t - _from(step);
-      final look = _lookFor(step);
-      pose = since < 0.3 ? RecapPose.curious : RecapPose.starstruck;
-      if (item == RecapItem.clock) pose = RecapPose.yawn;
-      if (item == RecapItem.bingo) {
-        // On tiptoe at the edge, one eye shut.
-        at += edge * (recapSpan(since, 0, look) - 1);
-        pose = RecapPose.wink;
-      }
-    } else if (p > 0 && p < 1) {
-      switch (item) {
-        case RecapItem.clock:
-          // Short of it: he hangs, then pulls himself up.
-          // Low enough to hang under the item, not across it.
-          final short = end + Offset(-52 * way, 130);
-          if (p < 0.45) {
-            at = arc(start, short, p / 0.45, 70);
-          } else {
-            final up = _ease(p, 0.68, 1);
-            at = Offset.lerp(short, end, up)!;
-            turn = 0.08 * sin(p * 30) * (1 - up);
-          }
-        case RecapItem.backpack:
-          // Off the small cloud and right over.
-          final mid = Offset.lerp(start, end, 0.55)! + const Offset(0, 26);
-          if (p < 0.45) {
-            at = arc(start, mid, p / 0.45, 60);
-          } else {
-            final q = (p - 0.45) / 0.55;
-            at = arc(mid, end, q, 95);
-            turn = q * 2 * pi;
-          }
-        default:
-      }
-    }
-    if (jump.turned) pose = jump.pose;
-
-    // He faces the way he jumps, then in toward the middle.
-    // Landed, or hauling himself up, he faces what he came for.
-    final facing = p >= 1 || (item == RecapItem.clock && p > 0.68);
-    final flip = facing
-        ? end.dx > _w / 2
-        : (jump.turned ? way < 0 : at.dx > _w / 2);
     final s = t - land;
     final g = s - _react - RecapItemShow.lifts;
+    final jump = RecapJump.at(t - leaves,
+        air: _air, from: start, to: end, high: 40);
+    var at = jump.at + Offset(0, RecapJump.dip(s));
+    var pose = _stand();
+    var flip = start.dx > _w / 2;
     var lean = 0.0;
-    var shift = Offset.zero;
-    if (p >= 1 && g >= 0) {
-      final since = g - RecapPlay.done(item);
-      pose = RecapPlay.pose(item, g) ??
-          (since > 1.2 ? _stand() : RecapPose.cheer);
-      final (across, up, tip) = RecapPlay.body(item, g);
-      shift = Offset(across, -up);
-      lean = tip;
+    var walking = false;
+
+    if (step == 0 && t < _from(0)) {
+      // Out of the tunnel onto the first cloud.
+      final p = recapSpan(t, _through, _from(0));
+      at = Offset(20 + (start.dx - 20) * p, start.dy);
+      walking = true;
+      pose = _stride(t);
+      flip = false;
+      RecapTunnel.shaded(canvas, 1 - recapSpan(p, 0, 0.6),
+          () => _torty(canvas, height, at, pose, shadow: true));
+    } else {
+      if (t < leaves) pose = RecapPose.curious;
+      if (jump.turned) {
+        pose = jump.pose;
+        flip = way < 0;
+      }
+      // Landed, he faces what he came for.
+      if (s >= 0) flip = end.dx > _w / 2;
+      var shift = Offset.zero;
+      if (s >= 0 && g >= 0) {
+        final since = g - RecapPlay.done(item);
+        pose = RecapPlay.pose(item, g) ??
+            (since > 1.2 ? _stand() : RecapPose.cheer);
+        final (across, up, tip) = RecapPlay.body(item, g);
+        shift = Offset(across, -up);
+        lean = tip;
+      }
+      _torty(canvas, height, at + shift - Offset(0, s >= 0 ? breath : 0),
+          pose,
+          sx: jump.sx, sy: jump.sy, lean: lean, flip: flip);
     }
-    _torty(canvas, height, at + shift - Offset(0, p >= 1 ? breath : 0), pose,
-        sx: jump.sx, sy: jump.sy, turn: turn, lean: lean, flip: flip);
+    if (walking) {
+      // Eyes adjusting.
+      final adjusting = 1 - recapSpan(t - _through, 0, 0.4);
+      if (adjusting > 0) {
+        canvas.drawRect(RecapDimens.screen(height),
+            Paint()..color = RecapTunnel.dark.withValues(alpha: adjusting));
+      }
+      return;
+    }
     RecapJump.puff(canvas, end, s);
-    if (p >= 1) {
+    if (s >= 0) {
       final face = end.dx > _w / 2 ? -1.0 : 1.0;
       _show!.paintItem(canvas, s - _react,
           lies: end + Offset(_beside * face, -26), at: end, face: face);
@@ -712,10 +611,48 @@ class RecapSideView {
 
   // The way down.
 
+  /// A small pixel parachute, its canopy's foot middle at [foot], strung to
+  /// [hand]. [open] squashes it flat as it folds.
+  void _chute(Canvas canvas, Offset foot, Offset hand,
+      {double open = 1, double alpha = 1}) {
+    if (alpha <= 0) return;
+    final paint = Paint()..isAntiAlias = false;
+    void block(double x, double y, double w, double h, Color colour) =>
+        canvas.drawRect(Rect.fromLTWH(x, y, w, h),
+            paint..color = colour.withValues(alpha: alpha));
+    final x = (foot.dx / 2).round() * 2.0, y = (foot.dy / 2).round() * 2.0;
+    // Strings in 2px steps.
+    for (final end in const [-38.0, -14.0, 14.0, 38.0]) {
+      final from = Offset(x + end * (0.5 + 0.5 * open), y);
+      for (var i = 0; i <= 24; i++) {
+        final at = Offset.lerp(from, hand, i / 24)!;
+        block((at.dx / 2).round() * 2.0, (at.dy / 2).round() * 2.0, 2, 2,
+            RecapTone.plum);
+      }
+    }
+    // The canopy, striped, in rows from its crown.
+    const rows = [16.0, 28.0, 36.0, 40.0, 44.0, 44.0];
+    final tall = 6 * open + 2;
+    final wide = 0.4 + 0.6 * open;
+    for (var r = 0; r < rows.length; r++) {
+      final top = y - (rows.length - r) * tall;
+      final half = rows[r] * wide;
+      for (var i = 0; i < 4; i++) {
+        block(x - half + i * half / 2, top, half / 2 + 0.5, tall,
+            i.isEven ? RecapTone.crimson : RecapTone.gold);
+      }
+    }
+    for (var i = 0; i < 4; i++) {
+      block(x - 44 * wide + i * 22 * wide + 2, y, 18 * wide, 4,
+          i.isEven ? RecapTone.crimson : RecapTone.gold);
+    }
+  }
+
   void _wayDown(Canvas canvas, double t, double height, double breath) {
     final feet = RecapStage.feet(height);
     final count = items.length;
-    final p = _ease(t, 1.1, 4.1);
+    // How far down he has floated.
+    final p = _ease(t, _floats, _touch);
     const lilac = [Color(0xFFB9A3E8), Color(0xFFD3C2F2), Color(0xFFF1E6FB)];
     final day = RecapColors.blossom.sky;
     final gold = _skies.last;
@@ -726,26 +663,32 @@ class RecapSideView {
             ? Color.lerp(gold[i], lilac[i], p * 2)!
             : Color.lerp(lilac[i], lower[i], p * 2 - 1)!,
     ]);
+    // The bank thins and lifts away.
+    final body = _bankAt(count.toDouble());
+    final thin = 1 - p;
+    _bank(canvas, height * _edge * (1 - 0.7 * p), body, thin);
+    _hanging(canvas, height, count + 1, min(1, p * 3), body);
 
-    // The platforms go by as the camera sinks.
+    // The clouds go by as the view sinks.
     final camera = count - 4.5 * p;
-    for (var k = max(1, count - 4); k <= count; k++) {
+    for (var k = max(0, count - 4); k <= count; k++) {
       final at = _at(k, camera, height);
-      if (at.dy > height + 80) continue;
+      if (at.dy > height + 80 || p >= 1) continue;
+      final alpha = 1 - recapSpan(p, 0.5, 0.9);
+      if (k == 0) {
+        if (p < 0.5) _pinkCloud(canvas, at.dx, at.dy - 2);
+        continue;
+      }
       final inward = k.isOdd ? -1.0 : 1.0;
-      _cloud(canvas, at.dx + inward * 20, at.dy, _widths[k % _widths.length],
-          (k == count ? 1 - 0.6 * _ease(t, 0, 0.5) : 0.4) *
-              (1 - recapSpan(p, 0.6, 1)));
+      _cloud(canvas, at.dx + inward * 20, at.dy,
+          _widths[k % _widths.length], alpha);
     }
 
-    final face = _xOf(count) > _w / 2 ? -1.0 : 1.0;
     final perch = _at(count, count.toDouble(), height);
-    // Where the pink cloud picks him up, and where it sets him down.
-    final meet = perch.dx + face * 90;
     const landing = _w * 0.27;
-    final ride = meet + (landing - meet) * p;
     // Spring land comes up to meet him, the tunnel already standing on it.
-    final rise = (1 - _ease(t, 2, 4.1)) * (height - feet + 340);
+    final rise =
+        (1 - _ease(t, _floats + 0.4, _touch)) * (height - feet + 340);
     const door = _w * 0.7 - RecapTunnel.offset;
 
     void land() {
@@ -758,25 +701,17 @@ class RecapSideView {
       canvas.restore();
     }
 
-    final comes = Curves.easeOutCubic.transform(recapSpan(t, 0, 0.7));
-    final cloudY = feet + (perch.dy - feet) * (1 - p);
-    void cloud() => _pinkCloud(
-        canvas,
-        ride - 260 * _ease(t, 4.5, 5.8),
-        cloudY - 2 + (height - cloudY + 40) * (1 - comes));
-
-    if (t >= 4.5) {
+    if (t >= _walks) {
       _entering(canvas, height,
           door: door,
           from: landing,
-          p: recapSpan(t, 4.5, 6.2),
-          push: recapSpan(t, 6.2, 7),
+          p: recapSpan(t, _walks, _inside),
+          push: recapSpan(t, _inside, _down),
           t: t,
           standing: RecapPose.happy,
           scene: () {
             _fill(canvas, height, lower);
             land();
-            cloud();
           });
       return;
     }
@@ -786,40 +721,54 @@ class RecapSideView {
     canvas.translate(0, rise);
     RecapTunnel.back(canvas, stage, door, feet);
     canvas.restore();
-    cloud();
-    // Onto the cloud, and later off it again.
-    const on = 0.7, onAir = 0.4, off = 3.85, offAir = 0.25;
-    final Offset at;
-    var sx = 1.0, sy = 1.0;
-    var pose = RecapPose.happy;
-    var flip = false;
-    if (t < off) {
-      final top = Offset(meet, perch.dy);
-      final jump = RecapJump.at(t - (on - RecapJump.crouch),
-          air: onAir, from: perch, to: top, high: 30);
-      final riding = t >= on + onAir + RecapJump.settle;
-      at = riding ? Offset(ride, cloudY) : jump.at + Offset(ride - meet, 0) *
-          (t >= on + onAir ? 1 : 0);
-      sx = jump.sx;
-      sy = jump.sy;
-      if (jump.turned) {
-        pose = jump.pose;
-        flip = face < 0;
-      }
-      RecapJump.puff(canvas, top, t - (on + onAir));
+
+    // Off the cloud, then down with a slow drift from side to side.
+    final lift = _ease(t, _grab, _floats);
+    final sway = 22 * sin(2 * pi * p * 1.5) * (1 - p);
+    final float = Offset(
+        perch.dx + (landing - perch.dx) * p + sway,
+        perch.dy + (feet - perch.dy) * p - 28 * lift * (1 - p) -
+            110 * sin(pi * p));
+    final at = t < _touch ? float : Offset(landing, feet);
+    final held = t >= _grab && t < _touch;
+    // His raised hand in that pose.
+    Offset hand(Offset at) => at + const Offset(-38, -88);
+    Offset over(Offset at) => at + const Offset(-18, -156);
+
+    if (t < _grab) {
+      // Down from the sky to him.
+      final coming =
+          Curves.easeOutCubic.transform(recapSpan(t, 0, _grab));
+      final from = Offset(
+          12 * sin(t * 6) * (1 - coming),
+          -(over(perch).dy + 40) * (1 - coming));
+      _chute(canvas, over(perch) + from, hand(perch) + from);
+    } else if (held) {
+      _chute(canvas, over(at), hand(at));
     } else {
-      final jump = RecapJump.at(t - off,
-          air: offAir,
-          from: Offset(ride, cloudY),
-          to: Offset(ride, cloudY),
-          high: 14);
-      at = jump.at;
-      sx = jump.sx;
-      sy = jump.sy;
-      if (jump.turned) pose = jump.pose;
+      // It folds, drops behind him and fades.
+      final fold = Curves.easeIn.transform(recapSpan(t, _touch, _touch + 0.5));
+      final drop =
+          Offset.lerp(over(at), Offset(at.dx - 56, feet - 6), fold)!;
+      _chute(canvas, drop, Offset.lerp(hand(at), drop, fold)!,
+          open: 1 - fold,
+          alpha: 1 - recapSpan(t, _touch + 0.4, _walks));
     }
-    _torty(canvas, height, at - Offset(0, t < off ? breath : 0), pose,
-        sx: sx, sy: sy, flip: flip);
+
+    final face = _xOf(count) > _w / 2;
+    final landed = t - _touch;
+    final squash = landed >= 0 && landed < 0.15;
+    _torty(
+        canvas,
+        height,
+        at - Offset(0, t < _grab ? breath : 0),
+        held
+            ? RecapPose.torchUp
+            : (squash ? RecapPose.sideLand : RecapPose.happy),
+        sx: squash ? 1.04 : 1,
+        sy: squash ? 0.95 : 1,
+        flip: t < _grab && face);
+    RecapJump.puff(canvas, Offset(landing, feet), landed);
   }
 
   /// A blossom tree in lilac.
