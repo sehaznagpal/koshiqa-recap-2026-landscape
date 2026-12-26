@@ -93,7 +93,7 @@ class RecapVillageView {
               ], at: _speaks + 1.1, gap: RecapLayout.punch),
             ],
           ],
-        RecapVillageBeat.seed => [
+        RecapVillageBeat.can => [
             [
               RecapSkyRow([(RecapStrings.youPlanted, lead)], at: 6),
               RecapSkyRow([('${data.treesPlanted}', number)], at: 6.2),
@@ -184,7 +184,7 @@ class RecapVillageView {
           150 * _ease(t, 0, 1.6) + _teamOn * _ease(away, 0.3, 1.5),
         RecapVillageBeat.torch =>
           _toTorch * _ease(t, 0, 1) + _torchOn * _ease(away, 0.6, 1.9),
-        RecapVillageBeat.seed => _toCan * _ease(t, 0, 0.6) +
+        RecapVillageBeat.can => _toCan * _ease(t, 0, 0.6) +
             _treeWalk(t) +
             _onward * _ease(away, 0, 1.6),
       };
@@ -201,7 +201,7 @@ class RecapVillageView {
     stage.world.lit = switch (beat) {
       RecapVillageBeat.team => 0,
       RecapVillageBeat.torch => _ease(time, _lights, _lights + _sweep),
-      RecapVillageBeat.seed => 1,
+      RecapVillageBeat.can => 1,
     };
     final covered = _walked(time, max(0.0, time - leaveAt));
     if (time >= _previous) stage.world.scroll += covered - _covered;
@@ -215,7 +215,7 @@ class RecapVillageView {
       case RecapVillageBeat.torch:
         if (crossed(1.6)) keys.cue(RecapKey.o);
         if (crossed(_lights)) keys.buzz();
-      case RecapVillageBeat.seed:
+      case RecapVillageBeat.can:
         if (crossed(1.1)) keys.cue(RecapKey.o);
         for (var i = 0; i < _trees; i++) {
           if (crossed(_pours + (i + 0.35) * _each)) keys.cue(RecapKey.o);
@@ -230,7 +230,7 @@ class RecapVillageView {
     final walked = _walked(t, away);
     stage.paint(canvas, height, ground: false);
     // The camera tilts up off the street into the night.
-    final up = beat == RecapVillageBeat.seed ? _ease(away, 0.25, 1.45) : 0.0;
+    final up = beat == RecapVillageBeat.can ? _ease(away, 0.25, 1.45) : 0.0;
     if (up > 0) RecapHillView.lookUp(canvas, stage, height, up);
     canvas.save();
     canvas.translate(0, up * height);
@@ -246,7 +246,7 @@ class RecapVillageView {
       final off = _toTorch + _teamOn * (1 - _ease(away, 0.3, 1.5));
       _lying(canvas, height, _x + 50 + off);
     }
-    if (beat == RecapVillageBeat.seed) {
+    if (beat == RecapVillageBeat.can) {
       _saplings(canvas, t, height, walked);
     }
 
@@ -263,7 +263,7 @@ class RecapVillageView {
         final ahead = _torchOn * (1 - _ease(away, 0.6, 1.9));
         _saplings(canvas, 0, height, -ahead);
         if (away > 0) _canLying(canvas, height, _x + 56 + ahead);
-      case RecapVillageBeat.seed:
+      case RecapVillageBeat.can:
         _can(canvas, t, height, away);
     }
     canvas.restore();
@@ -281,7 +281,7 @@ class RecapVillageView {
   double get _over => switch (beat) {
         RecapVillageBeat.team => 112,
         RecapVillageBeat.torch => 0,
-        RecapVillageBeat.seed => 0,
+        RecapVillageBeat.can => 0,
       };
 
   double _textTop(RecapSkyGroup group, double height) => max(
@@ -410,7 +410,7 @@ class RecapVillageView {
     for (var i = 0; i < _trees; i++) {
       final x = _sapling(i) - walked;
       final from = _pours + (i + 0.35) * _each + 0.2;
-      final grown = beat == RecapVillageBeat.seed
+      final grown = beat == RecapVillageBeat.can
           ? Curves.easeOutCubic.transform(recapSpan(t, from, from + 0.8))
           : 0.0;
       if (grown > 0) {
@@ -500,7 +500,7 @@ class RecapVillageView {
     final on = switch (beat) {
       RecapVillageBeat.team => away > 0.3 && away < 1.5,
       RecapVillageBeat.torch => away > 0.6 && away < 1.9,
-      RecapVillageBeat.seed => away > 0.05,
+      RecapVillageBeat.can => away > 0.05,
     };
     switch (beat) {
       case RecapVillageBeat.team:
@@ -525,7 +525,7 @@ class RecapVillageView {
         // Down to take it, then a heave as it goes.
         lean = 0.2 * sin(pi * recapSpan(t, 1.3, 1.9)) -
             0.12 * sin(pi * recapSpan(t, _lifts - 0.2, _lifts + 0.2));
-      case RecapVillageBeat.seed:
+      case RecapVillageBeat.can:
         final walking = t < 0.6 ||
             [
               for (var i = 0; i < _trees; i++) i

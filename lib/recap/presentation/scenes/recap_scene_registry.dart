@@ -37,7 +37,7 @@ abstract final class RecapSceneRegistry {
               spec.chapter == 2 || spec.chapter == 3 ? walk : null));
       if (spec.trophy != null ||
           spec.village == RecapVillageBeat.torch ||
-          spec.village == RecapVillageBeat.seed) {
+          spec.village == RecapVillageBeat.can) {
         carried++;
       }
       if (spec.side case final step?
