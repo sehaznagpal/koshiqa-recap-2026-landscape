@@ -5,18 +5,20 @@ import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
+import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
+import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_block_view.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_title_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_ending_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_four_texts.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_hour_sky.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_village_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey_view.dart';
@@ -60,7 +62,7 @@ class RecapScriptScene extends RecapScene {
     if (spec.hill case final hill?) return hill == RecapHillBeat.steps;
     if (_side case final side?) return side.darkSky;
     if (spec.pattern == RecapBeatOfDay.evening) {
-      return RecapEveningText.skyAt(data.peakHour) != RecapHourSky.day;
+      return RecapPatternView.hourSkyAt(data.peakHour) != RecapHourSky.day;
     }
     return stage.world.theme.sky.first.computeLuminance() < 0.22;
   }
@@ -90,7 +92,7 @@ class RecapScriptScene extends RecapScene {
   bool get _ends => segment == segments - 1 && spec.walkOff;
   bool get _begins => segment == 0 && spec.chapter > 0 && spec.walkIn;
 
-  List<RecapBlockView> _blocks = const [];
+  List<RecapTitleView> _titles = const [];
   List<RecapDialog> _dialogs = const [];
   RecapVillageView? _village;
   RecapHillView? _hill;
@@ -106,7 +108,6 @@ class RecapScriptScene extends RecapScene {
   RecapSideView? _side;
   List<RecapStatView> _stats = const [];
   RecapItemCard? _found;
-  RecapStepsText? _steps;
   double _textScale = 0;
   double _previous = 0;
 
@@ -120,8 +121,7 @@ class RecapScriptScene extends RecapScene {
     final beats = [
       for (final cue in spec.cues)
         RecapStop(cue.at + cue.beat.enter, cue.until,
-            own: cue.beat.lines
-                .any((line) => line.kind == RecapLineKind.button)),
+            own: cue.beat.isTitle),
     ]..sort((a, b) => a.rest.compareTo(b.rest));
     return [
       for (var i = 0; i < beats.length; i++)
@@ -134,12 +134,23 @@ class RecapScriptScene extends RecapScene {
     ];
   }
 
-  /// Whether the story stops for a tap while [cue] is up.
-  bool _waits(RecapCue cue) => _stops.any((stop) =>
-      !stop.own &&
-      stop.resume != null &&
-      stop.rest > cue.at &&
-      stop.rest <= cue.until + 0.001);
+  /// What reads best on the sky as it now is, where the words stand.
+  RecapTone _tone(double time) {
+    final season = RecapScreenSpec.at(spec.seasons, time);
+    return RecapTone.on(RecapTone.at(stage.world.theme.sky),
+        warm: season == RecapSeason.spring,
+        wet: season == RecapSeason.monsoon);
+  }
+
+  /// Where this screen's words and bubbles stand, so clouds, suns, stars and
+  /// weather keep out from behind them.
+  List<Rect> _clear(double time, double height, double leaveAt) => [
+        for (final stat in _stats)
+          if (stat.shows(time, leaveAt)) stat.area(height).inflate(8),
+        for (final dialog in _dialogs)
+          if (time >= dialog.cue.at && time < dialog.cue.until)
+            dialog.area(height).inflate(8),
+      ];
 
   @override
   late final RecapTimeline timeline = RecapTimeline(
@@ -157,14 +168,18 @@ class RecapScriptScene extends RecapScene {
 
   @override
   String get semanticsLabel => [
-        if (spec.steps case final count?) RecapStepsText.labelOf(count),
         if (_journey case final journey?) journey.label,
         if (_pattern case final pattern?) pattern.label,
         if (_side case final side?) side.label,
         for (final cue in spec.cues) ...[
           if (cue.beat.talk case final talk?) talk,
           if (cue.beat.stat case final stat?) stat.label,
-          for (final line in cue.beat.lines) '${line.text}${line.suffix}',
+          if (cue.beat.isTitle) ...[
+            RecapStrings.presents,
+            RecapStrings.titleTop,
+            RecapStrings.titleBottom,
+            RecapStrings.start,
+          ],
         ],
         if (ending case final card?) card.label,
         if (spec.trophy case final trophy?) trophy.card.label,
@@ -192,7 +207,7 @@ class RecapScriptScene extends RecapScene {
 
   /// Where the title's button was last drawn.
   Offset? get button =>
-      _blocks.map((block) => block.pressed).whereType<Offset>().firstOrNull;
+      _titles.map((title) => title.pressed).whereType<Offset>().firstOrNull;
 
   /// Puts the world in this screen's summer at once, with nothing to blend
   /// from, for the welcome to turn over into.
@@ -290,25 +305,21 @@ class RecapScriptScene extends RecapScene {
     if (_textScale == textScale) return;
     dispose();
     _textScale = textScale;
-    _blocks = [
+    _titles = [
       for (final cue in spec.cues)
-        if (cue.beat.talk == null && cue.beat.stat == null)
-          RecapBlockView(cue, stage, textScale),
+        if (cue.beat.isTitle) RecapTitleView(cue),
     ];
     _stats = [
       for (final cue in spec.cues)
-        if (cue.beat.stat != null) RecapStatView(cue, stage, textScale, chapter: spec.chapter),
+        if (cue.beat.stat != null) RecapStatView(cue, stage),
     ];
     _dialogs = [
       for (final cue in spec.cues)
-        if (cue.beat.talk != null)
-          RecapDialog(cue, stage, textScale,
-              chapter: spec.chapter, waits: _waits(cue)),
+        if (cue.beat.talk != null) RecapDialog(cue, stage, textScale),
     ];
     if (spec.trophy?.card case final card?) {
       _found = RecapItemCard(card, stage);
     }
-    if (spec.steps case final count?) _steps = RecapStepsText(count);
     if (spec.side case final step?) {
       _side = RecapSideView(step, data, stage, textScale);
     }
@@ -340,6 +351,7 @@ class RecapScriptScene extends RecapScene {
     final t = frame.time;
     final height = frame.height;
     final leaveAt = frame.leaveAt;
+    stage.clear = _clear(t, height, leaveAt);
 
     if (spec.ending == RecapEnding.card) {
       _paintCard(canvas, t, height);
@@ -359,10 +371,10 @@ class RecapScriptScene extends RecapScene {
           breath: frame.resting ? _breath : 0,
           words: () {
             for (final stat in _stats) {
-              stat.paint(canvas, t, height, leaveAt);
+              stat.paint(canvas, t, height, leaveAt, tone: _tone(t));
             }
             for (final dialog in _dialogs) {
-              dialog.paint(canvas, t, height, leaveAt);
+              dialog.paint(canvas, t, height, leaveAt, head: journey.head(t));
             }
           });
       return;
@@ -393,7 +405,8 @@ class RecapScriptScene extends RecapScene {
       // Only the way down takes its words from the script.
       for (final dialog in _dialogs) {
         dialog.paint(canvas, t, height, leaveAt,
-            foot: hill.foot(t, height));
+            foot: hill.foot(t, height),
+            head: RecapDimens.designWidth / 2);
       }
       return;
     }
@@ -435,17 +448,17 @@ class RecapScriptScene extends RecapScene {
         lift: shift != 0
             ? 0
             : _bob(t) + (frame.resting ? _breath : 0),
-        shift: shift);
-    for (final block in _blocks) {
-      block.paint(canvas, t, height, leaveAt: leaveAt, pressAt: spec.pressAt);
+        shift: shift + RecapDimens.centreShift);
+    for (final title in _titles) {
+      title.paint(canvas, t, height, leaveAt: leaveAt, pressAt: spec.pressAt);
     }
     for (final stat in _stats) {
-      stat.paint(canvas, t, height, leaveAt);
+      stat.paint(canvas, t, height, leaveAt, tone: _tone(t));
     }
     for (final dialog in _dialogs) {
-      dialog.paint(canvas, t, height, leaveAt);
+      dialog.paint(canvas, t, height, leaveAt,
+          head: RecapDimens.designWidth / 2);
     }
-    _steps?.paint(canvas, t, height, leaveAt, stage.world.theme.sky[1]);
   }
 
   /// He sets off once the trophy is in his shell.
@@ -537,7 +550,11 @@ class RecapScriptScene extends RecapScene {
       final bend = trophy.bend(t);
       // With no walk to hand over to, he leaves the screen as usual.
       final off = _shift(t, frame.leaveAt);
-      final shift = off;
+      final shift = off +
+          RecapDimens.centreShift *
+              (1 -
+                  Curves.easeInOut.transform(
+                      recapSpan(t, RecapTrophy.walk, RecapTrophy.arrive)));
       final x = RecapDimens.tortyLeft + RecapDimens.torty.width / 2 + shift;
       final feet = RecapStage.feet(height);
       trophy.paintRays(canvas, stage, height, t);
@@ -603,7 +620,7 @@ class RecapScriptScene extends RecapScene {
         recapSpan(t, RecapTimings.landSinks, RecapTimings.landSinks + 1.2));
     stage.paint(canvas, height, landDrop: sink * 160);
 
-    final off = t * RecapTimings.walkOffSpeed;
+    final off = RecapDimens.centreShift + t * RecapTimings.walkOffSpeed;
     final gone = RecapDimens.tortyLeft + off > RecapDimens.designWidth;
     if (!gone) {
       stage.torty(canvas, height, _stride(off), shift: off);
@@ -677,8 +694,8 @@ class RecapScriptScene extends RecapScene {
 
   @override
   void dispose() {
-    for (final block in _blocks) {
-      block.dispose();
+    for (final title in _titles) {
+      title.dispose();
     }
     for (final dialog in _dialogs) {
       dialog.dispose();
@@ -694,14 +711,12 @@ class RecapScriptScene extends RecapScene {
     _side = null;
     _found?.dispose();
     _found = null;
-    _steps?.dispose();
-    _steps = null;
     _village?.dispose();
     _hill?.dispose();
     _village = null;
     _hill = null;
     _journey?.dispose();
-    _blocks = const [];
+    _titles = const [];
     _dialogs = const [];
     _textScale = 0;
   }

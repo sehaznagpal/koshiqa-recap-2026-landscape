@@ -1,12 +1,12 @@
 import 'dart:math';
 
-import 'package:flutter/painting.dart';
 import 'package:intl/intl.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
+import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_four_texts.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_calendar.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_village_view.dart';
@@ -14,127 +14,55 @@ import 'package:koshiqa/recap/presentation/scenes/recap_pattern_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_side_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_trophy.dart';
+import 'package:koshiqa/recap/presentation/type/recap_part.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
-
-/// [large] leads into a header, [small] supports it.
-enum RecapLineKind { large, small, header, title, button }
 
 int _words(String text) =>
     text.split(RegExp(r'\s+')).where((word) => word.isNotEmpty).length;
 
-class RecapLine {
-  const RecapLine(this.text, this.kind,
-      {this.suffix = '', this.count = false, this.slide = false});
-  final String text, suffix;
-  final RecapLineKind kind;
+/// The two heat maps: without a contest from [at], with one from [swapAt].
+class RecapHeat {
+  const RecapHeat(
+      {required this.without,
+      required this.during,
+      required this.at,
+      required this.swapAt});
 
-  /// Set on the one number that counts up.
-  final bool count;
-
-  /// Comes in sideways with the world instead of rising.
-  final bool slide;
-
-  /// Seconds from starting to fully in.
-  double get enter => switch (kind) {
-        RecapLineKind.header => count
-            ? RecapTimings.countUp
-            : (slide ? RecapTimings.slideIn : RecapTimings.headerEnter),
-        _ => RecapTimings.wordEnter +
-            (_words(text) - 1) * RecapTimings.wordStagger,
-      };
+  final int without, during;
+  final double at, swapAt;
 }
 
-/// How a stat is set. See recap_layouts.dart.
-enum RecapStatLayout { thought, highlight, lockup, scene, count }
-
-/// What a stat block says, with each part's time after the block begins.
+/// What a stat screen shows, with each part's time after it begins.
 class RecapStat {
-  const RecapStat(this.lead,
-      {required this.layout,
-      this.number,
-      this.big,
-      this.unit,
-      this.closing,
-      this.pill,
-      this.together,
-      this.laterLead,
-      this.laterClosing,
-      this.suffix = '',
-      this.from,
-      this.swapAt,
-      this.ticks = const [],
-      this.countFor,
-      this.medals = const [],
-      this.medalsAt = 0,
-      this.leadAt = 0,
-      this.numberAt = 0,
-      this.closingAt = 0,
-      this.mirror = false,
-      this.small = false,
-      this.grows = false,
-      this.tight = false,
-      this.accent = false,
-      this.ink});
-  final RecapStatLayout layout;
-  final String lead;
+  const RecapStat(this.parts, {this.topAt, this.lulls = false}) : heat = null;
+  const RecapStat.heatMap(RecapHeat this.heat)
+      : parts = const [],
+        topAt = null,
+        lulls = false;
 
-  /// The number, or the phrase set where it would be.
-  final String? number, big;
+  final List<RecapPart> parts;
+  final RecapHeat? heat;
 
-  /// The words that finish the number's sentence, and the punchline.
-  final String? unit, closing;
+  /// Set where the words start higher than usual, as a share of the screen.
+  final double? topAt;
 
-  /// A small detail in a tilted pill.
-  final String? pill;
+  /// Whether the weather eases off while it is read.
+  final bool lulls;
 
-  /// Everyone's total, small under their own.
-  final String? together;
-
-
-
-  /// At [swapAt] these take over, and the number climbs from [from].
-  final String? laterLead, laterClosing;
-  final double? swapAt;
-  final int? from;
-  final String suffix;
-
-  /// The number steps up from [from] at each of these times.
-  final List<double> ticks;
-
-  /// How long the number counts up for.
-  final double? countFor;
-
-  /// Places whose medals hang between the key phrase and the punchline.
-  final List<String> medals;
-  final double medalsAt;
-
-  final double leadAt, numberAt, closingAt;
-
-  /// A lockup starting on the right, a quiet hero set small, and a number
-  /// that grows from its baseline.
-  final bool mirror, small, grows;
-
-  /// Kept as one small group on a shared left edge, with its own exit.
-  final bool tight;
-
-  /// Whether crimson may be used: not on Hyderabad's sky.
-  final bool accent;
-
-  /// Set where the sky behind is not the world's.
-  final Color? ink;
-
-  String get label => [
-        lead,
-        laterLead,
-        big,
-        number == null ? null : '$number$suffix',
-        unit,
-        closing,
-        pill,
-        together,
-        laterClosing
-      ].whereType<String>().where((part) => part.isNotEmpty).join(' ');
+  String get label => heat == null
+      ? parts
+          .map((part) => part.text.replaceAll('\n', ' '))
+          .where((text) => text.isNotEmpty)
+          .join(' ')
+      : [
+          RecapStrings.heatTitle,
+          RecapStrings.heatBlock,
+          RecapStrings.heatWithout,
+          RecapStrings.heatRate(heat!.without),
+          RecapStrings.heatWith,
+          RecapStrings.heatRate(heat!.during),
+        ].join(' ');
 }
 
 /// When each letter of [talk] is typed, from when he starts.
@@ -155,44 +83,37 @@ double recapTalkLength(String talk) =>
     recapTalkTimes(talk).last +
     RecapTimings.talkLetter;
 
-/// One idea: a block of text, a stat, or Torty talking.
+/// One idea: the title, a stat, or Torty talking.
 class RecapBeat {
-  const RecapBeat.text(this.lines)
+  const RecapBeat.title()
       : talk = null,
         stat = null,
         typed = false;
-  const RecapBeat.talk(String this.talk, {this.typed = false})
-      : lines = const [],
-        stat = null;
+  const RecapBeat.talk(String this.talk, {this.typed = false}) : stat = null;
   const RecapBeat.stat(RecapStat this.stat)
-      : lines = const [],
-        talk = null,
+      : talk = null,
         typed = false;
-  final List<RecapLine> lines;
   final String? talk;
   final RecapStat? stat;
 
   /// Said a word at a time.
   final bool typed;
 
+  bool get isTitle => talk == null && stat == null;
+
   /// Seconds until everything is in.
   double get enter {
     if (talk case final said?) return recapTalkLength(said);
-    var longest = 0.0;
-    for (var i = 0; i < lines.length; i++) {
-      final end = i * RecapTimings.lineStagger + lines[i].enter;
-      if (end > longest) longest = end;
+    if (stat case final stat?) {
+      return stat.parts.fold(0.0, (a, part) => max(a, part.at)) +
+          RecapTimings.wordEnter;
     }
-    return longest;
+    return RecapTimings.wordEnter + 3 * RecapTimings.lineStagger;
   }
 
   int get words {
-    final said = talk;
-    if (said != null) return _words(said);
-    if (stat case final stat?) return _words(stat.label);
-    return [
-      for (final line in lines) _words('${line.text}${line.suffix}'),
-    ].fold(0, (a, b) => a + b);
+    if (talk case final said?) return _words(said);
+    return _words(stat?.label ?? '');
   }
 }
 
@@ -248,11 +169,7 @@ class RecapScreenSpec {
     this.lying,
     this.handoff,
     this.pattern,
-    this.steps,
   });
-
-  /// The step count, on the screen that tells it.
-  final String? steps;
 
   /// Which of Your pattern's screens this is.
   final RecapBeatOfDay? pattern;
@@ -339,21 +256,19 @@ List<RecapScreenSpec> recapScript(RecapDataEntity data) {
   ];
 }
 
-/// Seconds a run of words takes to come in.
-double _wordsIn(String text) =>
-    RecapTimings.wordEnter + (_words(text) - 1) * RecapTimings.wordStagger;
-
 /// After a stat lands, before Torty has his say.
 const double _beforeSaying = 0.6;
 
-/// A screen holding one stat, waiting for its tap once [last] has settled and
-/// Torty has [said] what he thinks of it.
-RecapScreenSpec _stat(List<(RecapStat, double, double?)> blocks, String last,
-    double lastAt,
-    {required String said,
-    bool walking = true,
-    double? lying}) {
-  final settled = lastAt + _wordsIn(last);
+/// The steps screen: when the walk and the number begin, and have landed.
+const double _rollAt = 3, _landed = 4.8;
+
+/// When the first thought of it goes, and the second comes.
+const double _turn = 2.15, _thenAt = 2.5;
+
+/// A screen holding one stat, waiting for its tap once [settled] and Torty has
+/// [said] what he thinks of it.
+RecapScreenSpec _stat(RecapStat stat, double settled,
+    {required String said, bool walking = true, double? lying}) {
   final saidAt = settled + _beforeSaying;
   final rest = saidAt + recapTalkLength(said) + RecapTimings.settled;
   return RecapScreenSpec(
@@ -364,8 +279,7 @@ RecapScreenSpec _stat(List<(RecapStat, double, double?)> blocks, String last,
       if (!walking) (settled, 0),
     ],
     cues: [
-      for (final (stat, at, until) in blocks)
-        RecapCue(RecapBeat.stat(stat), at, until ?? rest),
+      RecapCue(RecapBeat.stat(stat), 0, rest),
       RecapCue(RecapBeat.talk(said), saidAt, rest),
     ],
     stops: [RecapStop(rest, rest)],
@@ -388,7 +302,7 @@ List<RecapScreenSpec> _totals(
       : (data.percentile >= 90
           ? RecapStrings.aheadOf(data.percentile)
           : RecapStrings.howFar(data.totalSteps));
-  const stepsSaidAt = RecapStepsText.landed + _beforeSaying;
+  const stepsSaidAt = _landed + _beforeSaying;
   final stepsRest =
       stepsSaidAt + recapTalkLength(ahead) + RecapTimings.settled;
 
@@ -424,14 +338,7 @@ List<RecapScreenSpec> _totals(
       ],
       cues: [
         RecapCue(RecapBeat.talk(hello, typed: true), 0, helloOut),
-        RecapCue(
-            const RecapBeat.text([
-              RecapLine(RecapStrings.presents, RecapLineKind.large),
-              RecapLine(RecapStrings.titleTop, RecapLineKind.title),
-              RecapLine(RecapStrings.titleBottom, RecapLineKind.title),
-              RecapLine(RecapStrings.start, RecapLineKind.button),
-            ]),
-            titleAt,
+        RecapCue(const RecapBeat.title(), titleAt,
             titleRest + RecapTimings.pressDown),
       ],
       pressAt: titleRest,
@@ -446,44 +353,58 @@ List<RecapScreenSpec> _totals(
         // His one step lands as "one step" comes in.
         (0.25, RecapTimings.walkSpeed),
         (0.65, 0),
-        (RecapStepsText.rollAt, RecapTimings.walkSpeed),
-        (RecapStepsText.rollAt + 1.4, 0),
+        (_rollAt, RecapTimings.walkSpeed),
+        (_rollAt + 1.4, 0),
       ],
-      cues: [RecapCue(RecapBeat.talk(ahead), stepsSaidAt, stepsRest)],
+      cues: [
+        const RecapCue(
+            RecapBeat.stat(RecapStat([
+              RecapPart(RecapStrings.stepsLead, RecapRole.lead, at: 0.1),
+              RecapPart(RecapStrings.oneStep, RecapRole.phrase,
+                  at: 0.5, fill: RecapFill.white),
+            ])),
+            0,
+            _turn),
+        RecapCue(
+            RecapBeat.stat(RecapStat([
+              const RecapPart(RecapStrings.youWalked, RecapRole.lead),
+              RecapPart(number.format(data.totalSteps), RecapRole.number,
+                  at: _rollAt - _thenAt,
+                  fill: RecapFill.colour,
+                  enter: RecapEnter.roll),
+              const RecapPart(RecapStrings.stepsYear, RecapRole.lead,
+                  at: 0.2),
+            ])),
+            _thenAt,
+            stepsRest),
+        RecapCue(RecapBeat.talk(ahead), stepsSaidAt, stepsRest),
+      ],
       stops: [RecapStop(stepsRest, stepsRest)],
-      steps: number.format(data.totalSteps),
     ),
     // 3. Active days
-    _stat([
-      (
-        RecapStat(RecapStrings.daysLead,
-            layout: RecapStatLayout.highlight,
-            big: RecapStrings.days(number.format(data.activeDays)),
-            tight: true,
-            closing: RecapStrings.daysExcuses,
-            numberAt: 0.6,
-            closingAt: 1.6),
-        0,
-        null,
-      ),
-    ], RecapStrings.daysExcuses, 1.6, said: RecapStrings.daysManaged),
+    _stat(
+        RecapStat([
+          RecapPart(number.format(data.activeDays), RecapRole.number,
+              at: 0.3, fill: RecapFill.colour),
+          const RecapPart(RecapStrings.daysWord, RecapRole.lead, at: 0.8),
+          const RecapPart(RecapStrings.daysShowed, RecapRole.support, at: 1.1),
+        ]),
+        1.6,
+        said: RecapStrings.daysManaged),
     // 4. Biggest day, with the trophy ahead
     if (best != null)
-      _stat([
-        (
-          RecapStat(RecapStrings.bestAsk,
-              layout: RecapStatLayout.lockup,
-              tight: true,
-              pill: DateFormat('d MMMM').format(best.date),
-              number: number.format(best.steps),
-              unit: RecapStrings.bestUnit,
-              leadAt: 0.3,
-              numberAt: 1.4),
-          0,
-          null,
-        ),
-      ], DateFormat('d MMMM').format(best.date), 2.3,
-          said: RecapStrings.bestAside, walking: false, lying: 0),
+      _stat(
+          RecapStat([
+            const RecapPart(RecapStrings.bestAsk, RecapRole.lead, at: 0.2),
+            recapCalendarPart(best.date, at: 0.4),
+            RecapPart(number.format(best.steps), RecapRole.number,
+                at: 1.5, fill: RecapFill.colour),
+            const RecapPart(RecapStrings.bestUnit, RecapRole.support, at: 1.7),
+          ], topAt: 0.11),
+          2.2,
+          said: RecapStrings.bestAside,
+          walking: false,
+          lying: 0),
     // 5. The streak trophy, then 6. into Contests
     RecapScreenSpec(
       chapter: 0,

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
+import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
@@ -12,6 +13,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_reaction.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
+import 'package:koshiqa/recap/presentation/type/recap_part.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
 /// One story of the walk, and one tap.
@@ -226,9 +228,6 @@ class RecapJourney {
     'Madhya Pradesh': RecapSeason.autumn,
   };
 
-  /// Whether that land's sky takes crimson.
-  bool _warm(int land) => lands[land].season != RecapSeason.spring;
-
   static String _month(int month) =>
       DateFormat.MMMM().format(DateTime(2026, month));
 
@@ -264,11 +263,12 @@ class RecapJourney {
     _go(1.6, _walk * 1.6, RecapGait.walk, Curves.easeInOut);
     const nod = 2.4, cleared = 4.8;
     final cue = _cue(
-        RecapStat(RecapStrings.joined(_month(contest.month)),
-            layout: RecapStatLayout.highlight,
-            big: RecapStrings.firstContest,
-            leadAt: 0.3,
-            numberAt: 0.9),
+        RecapStat([
+          RecapPart(RecapStrings.joined(_month(contest.month)), RecapRole.lead,
+              at: 0.3),
+          const RecapPart(RecapStrings.firstContest, RecapRole.phrase,
+              at: 0.9, fill: RecapFill.white),
+        ]),
         0,
         cleared);
     // What he makes of it, once it has landed.
@@ -331,12 +331,14 @@ class RecapJourney {
           monthsUntil: there,
           cues: [
             _cue(
-                RecapStat(RecapStrings.satOut(_month(month), land.contest.name),
-                    layout: RecapStatLayout.thought,
-                    accent: _warm(to),
-                    big: RecapStrings.itsOkay,
-                    leadAt: 0.1,
-                    numberAt: comfort),
+                RecapStat([
+                  RecapPart(
+                      RecapStrings.satOut(_month(month), land.contest.name),
+                      RecapRole.lead,
+                      at: 0.1),
+                  const RecapPart(RecapStrings.itsOkay, RecapRole.phrase,
+                      at: comfort, fill: RecapFill.white),
+                ], lulls: true),
                 ready,
                 rest),
             RecapCue(const RecapBeat.talk(RecapStrings.blameRain),
@@ -368,13 +370,15 @@ class RecapJourney {
         monthsUntil: there,
         cues: [
           _cue(
-              RecapStat(RecapStrings.rainAndAll,
-                  layout: RecapStatLayout.lockup,
-                  accent: _warm(to),
-                  number: '${land.contest.hitDays}',
-                  unit: RecapStrings.ofDays(land.contest.days),
-                  mirror: to.isOdd,
-                  numberAt: 0.6),
+              RecapStat([
+                const RecapPart(RecapStrings.rainAndAll, RecapRole.lead,
+                    at: 0.1),
+                RecapPart('${land.contest.hitDays}', RecapRole.number,
+                    at: 0.6, fill: RecapFill.colour),
+                RecapPart(
+                    RecapStrings.ofDays(land.contest.days), RecapRole.lead,
+                    at: 0.8),
+              ]),
               at,
               rest),
         ]);
@@ -429,33 +433,17 @@ class RecapJourney {
           RecapGait.walk, Curves.easeInOut);
     }
     final cleared = _time - start;
-    const hung = 1.4, closing = 2.8;
-    // Room for 10 to roll up to 12 and shine.
-    final rest = cleared + closing + 2.4 + RecapTimings.settled;
-    final places = [
-      for (final l in lands)
-        if (l.contest.joined) l.contest.name,
-    ].take(min(2, data.medals)).toList();
-    acts.add(RecapAct(
-        start + cleared + hung,
-        start + rest + RecapTimings.textLeave,
-        RecapPose.proud));
+    final rest = cleared + 1.4 + 1 + RecapTimings.settled;
+    acts.add(RecapAct(start + cleared + 1,
+        start + rest + RecapTimings.textLeave, RecapPose.proud));
     _close(land, start, rest, cues: [
       _cue(
-          RecapStat(RecapStrings.cameHome,
-              layout: RecapStatLayout.highlight,
-              accent: _warm(land),
-              big: RecapStrings.medals(data.medals),
-              closing: RecapStrings.medalsAfter,
-              pill: RecapStrings.club,
-              together: RecapStrings.medalsTogether(
-                  NumberFormat.decimalPattern('en_IN')
-                      .format(data.communityMedals)),
-              leadAt: 0.4,
-              numberAt: 0.9,
-              medals: places,
-              medalsAt: hung,
-              closingAt: closing),
+          RecapStat([
+            RecapPart('${data.medals}', RecapRole.number,
+                at: 0.4, fill: RecapFill.colour),
+            RecapPart(RecapStrings.medalsHome(data.medals), RecapRole.lead,
+                at: 0.8),
+          ]),
           cleared,
           rest),
     ]);
@@ -473,18 +461,11 @@ class RecapJourney {
     const rest = swap + RecapTimings.statCount + 1.4 + RecapTimings.settled;
     _close(land, start, rest, cues: [
       _cue(
-          RecapStat(RecapStrings.regularLead,
-              layout: RecapStatLayout.count,
-              accent: _warm(land),
-              number: '${data.contestHitRate}',
-              suffix: RecapStrings.percent,
-              closing: RecapStrings.bestInYou,
-              from: data.otherHitRate,
-              laterLead: RecapStrings.giveContest,
-              swapAt: swap,
-              leadAt: 0.4,
-              numberAt: 0.8,
-              closingAt: swap + RecapTimings.statCount + 0.2),
+          RecapStat.heatMap(RecapHeat(
+              without: data.otherHitRate,
+              during: data.contestHitRate,
+              at: 0.4,
+              swapAt: swap)),
           0,
           rest),
     ]);

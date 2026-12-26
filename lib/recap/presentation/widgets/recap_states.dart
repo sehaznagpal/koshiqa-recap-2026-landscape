@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
-import 'package:koshiqa/recap/constants/recap_text_styles.dart';
+import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:shimmer/shimmer.dart';
 
 class RecapLoadingView extends StatelessWidget {
@@ -55,18 +55,21 @@ class RecapMessageView extends StatelessWidget {
         child: Column(
           children: [
             Text(message,
-                style: RecapTextStyles.body, textAlign: TextAlign.center),
+                style: RecapRole.support.style(RecapColors.ink),
+                textAlign: TextAlign.center),
             const SizedBox(height: RecapDimens.pagePadding),
             if (onRetry != null)
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                     backgroundColor: RecapColors.button),
                 onPressed: onRetry,
-                child: Text(RecapStrings.retry, style: RecapTextStyles.button),
+                child: Text(RecapStrings.retry,
+                    style: RecapRole.support.style()),
               ),
             TextButton(
               onPressed: () => Navigator.maybePop(context),
-              child: Text(RecapStrings.close, style: RecapTextStyles.body),
+              child: Text(RecapStrings.close,
+                  style: RecapRole.support.style(RecapColors.ink)),
             ),
           ],
         ),

@@ -59,6 +59,23 @@ class RecapStage {
 
   static const double _w = RecapDimens.designWidth;
 
+  /// Where words stand on this screen, in design units. No cloud, sun, star
+  /// or weather is drawn there.
+  List<Rect> clear = const [];
+
+  /// The progress bar and the chapter's name.
+  static const Rect _bar = Rect.fromLTWH(0, -60, _w, 112);
+
+  bool blocked(Rect area) =>
+      area.overlaps(_bar) || clear.any(area.overlaps);
+
+  /// Leaves the words' places out of what is drawn next.
+  void _keepOut(Canvas canvas) {
+    for (final area in [_bar, ...clear]) {
+      canvas.clipRect(area, clipOp: ui.ClipOp.difference);
+    }
+  }
+
   static double feet(double height) => height - RecapDimens.feetLine;
   static double headTop(double height) =>
       feet(height) - RecapDimens.torty.height;
@@ -159,11 +176,11 @@ class RecapStage {
     if (world.dawn == null) {
       vector(canvas, 'open_sun', const Rect.fromLTWH(274, 54, 52, 52), open);
       // Dated seasons keep it above the words.
-      vector(canvas, 'open_sun', const Rect.fromLTWH(292, 10, 40, 40),
+      vector(canvas, 'open_sun', const Rect.fromLTWH(292, 56, 40, 40),
           world.share(RecapSeason.blossom));
     }
     vector(
-        canvas, 'winter_sun', const Rect.fromLTWH(292, 10, 40, 40), winter);
+        canvas, 'winter_sun', const Rect.fromLTWH(292, 56, 40, 40), winter);
 
     for (final MapEntry(key: season, value: look) in _seasons.entries) {
       final share = world.share(season);
@@ -172,7 +189,9 @@ class RecapStage {
         final travel = world.clock * 1.6 + world.scroll * 0.04;
         final left = (x - travel + size.width) % (_w + size.width + 60) -
             size.width;
-        vector(canvas, name, Offset(left, y) & size, share);
+        // Low enough to clear the chapter's name, and never behind words.
+        final area = Offset(left, max(y, 56)) & size;
+        if (!blocked(area)) vector(canvas, name, area, share);
       }
     }
 
@@ -267,7 +286,8 @@ class RecapStage {
     final paint = Paint()
       ..color = RecapColors.opaque.withValues(alpha: dark.clamp(0.0, 1.0));
     for (final star in _firstStars) {
-      canvas.drawRect(star & const Size(3, 3), paint);
+      final dot = star & const Size(3, 3);
+      if (!blocked(dot)) canvas.drawRect(dot, paint);
     }
     vector(canvas, 'night_moon', const Rect.fromLTWH(274, 54, 52, 52), night);
   }
@@ -277,6 +297,7 @@ class RecapStage {
       {double phase = 0, double alpha = 1}) {
     canvas.save();
     canvas.clipRect(RecapDimens.screen(height));
+    _keepOut(canvas);
     for (final MapEntry(key: season, value: look) in _seasons.entries) {
       final shown = world.weather[season]! * alpha;
       if (shown <= 0 || look.fall == 0) continue;

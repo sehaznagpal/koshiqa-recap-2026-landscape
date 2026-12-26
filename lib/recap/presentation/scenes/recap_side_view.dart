@@ -40,9 +40,7 @@ class RecapSideView {
           RecapCue(const RecapBeat.talk(RecapStrings.hiddenGems), _saidAt,
               _door),
           stage,
-          textScale,
-          chapter: 3,
-          waits: false);
+          textScale);
     }
     if (step < items.length) {
       _card = RecapItemCard(RecapCard.of(items[step], data), stage);

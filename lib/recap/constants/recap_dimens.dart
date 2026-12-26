@@ -20,6 +20,10 @@ abstract final class RecapDimens {
   static const Size torty = Size(96, 120);
   /// Where his middle is whenever he stops.
   static const double tortyX = designWidth * 0.24;
+
+  /// How far right of there the middle of the screen is, where he stands while
+  /// a stat is read.
+  static const double centreShift = designWidth / 2 - tortyX;
   static const double tortyLeft = tortyX - 48;
 
   /// Units of ground per walk frame.

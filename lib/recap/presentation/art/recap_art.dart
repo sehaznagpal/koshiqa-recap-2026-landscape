@@ -5,8 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:koshiqa/recap/constants/recap_assets.dart';
-import 'package:koshiqa/recap/constants/recap_text_styles.dart';
-import 'package:koshiqa/recap/presentation/motion/recap_ink.dart';
+import 'package:koshiqa/recap/constants/recap_type.dart';
 
 /// Every view of Torty. The walk frames stay together and in order. Faces the
 /// art has no drawing of borrow the nearest one.
@@ -266,8 +265,7 @@ class RecapArt {
   /// Offline first launch falls back to the system font.
   static Future<void> _loadFonts() async {
     try {
-      await RecapTextStyles.preload();
+      await RecapFonts.preload();
     } catch (_) {}
-    await RecapInk.measure();
   }
 }

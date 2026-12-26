@@ -1,0 +1,55 @@
+import 'package:flutter/painting.dart';
+import 'package:koshiqa/recap/constants/recap_type.dart';
+
+/// What stands behind a line: the coloured box of a main number, or the white
+/// box of the few phrases that have one.
+enum RecapFill { none, colour, white }
+
+/// Which of the tone's inks a line takes. [glow] is the white of "30.4
+/// billion" with its lantern light, and [deep] the heat map's purple.
+enum RecapInkOf { main, soft, glow, deep }
+
+/// How a line arrives.
+enum RecapEnter { rise, roll }
+
+/// One line of a block, or a drawing that stands among them.
+class RecapPart {
+  const RecapPart(this.text, this.role,
+      {this.at = 0,
+      this.until = double.infinity,
+      this.fill = RecapFill.none,
+      this.ink = RecapInkOf.main,
+      this.thought = false,
+      this.enter = RecapEnter.rise,
+      this.boxColour,
+      this.onBoxColour})
+      : art = null,
+        artSize = Size.zero;
+
+  /// [art] paints from the top centre of its place, [since] its moment.
+  const RecapPart.art(this.art, this.artSize,
+      {this.at = 0, this.thought = false, this.text = ''})
+      : role = RecapRole.label,
+        fill = RecapFill.none,
+        ink = RecapInkOf.main,
+        enter = RecapEnter.rise,
+        until = double.infinity,
+        boxColour = null,
+        onBoxColour = null;
+
+  final String text;
+  final RecapRole role;
+  final double at, until;
+  final RecapFill fill;
+  final RecapInkOf ink;
+
+  /// Set 32 from what is above, as a thought of its own.
+  final bool thought;
+  final RecapEnter enter;
+
+  /// Where a screen's coloured box is not the tone's.
+  final Color? boxColour, onBoxColour;
+
+  final void Function(Canvas canvas, double since)? art;
+  final Size artSize;
+}

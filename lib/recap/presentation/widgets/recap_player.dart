@@ -221,7 +221,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
                         builder: (context, _) {
                           final index = _playback.index;
                           final still = media.disableAnimations;
-                          RecapType.calm = still;
+                          RecapMotion.calm = still;
                           return RepaintBoundary(
                             key: ValueKey(still ? index : -1),
                             child: Semantics(
@@ -313,8 +313,8 @@ class _TapHint extends StatefulWidget {
 
 class _TapHintState extends State<_TapHint>
     with SingleTickerProviderStateMixin {
-  static const Color _navy = Color(0xFF14235C);
-  static const double _size = 12, _faintest = 0.7, _readable = 4.5;
+  static const Color _navy = RecapTone.navy;
+  static const double _faintest = 0.7, _readable = 4.5;
 
   late final Ticker _ticker;
 
@@ -323,8 +323,7 @@ class _TapHintState extends State<_TapHint>
   double _now = 0, _since = 0, _left = 0, _leftAt = 0, _opacity = 0;
   double? _shownAt;
   bool _reading = false;
-  int _chapter = 0;
-  Color _ink = RecapType.light;
+  Color _ink = RecapTone.white;
   Color? _shadow;
 
   @override
@@ -339,12 +338,8 @@ class _TapHintState extends State<_TapHint>
     super.dispose();
   }
 
-  TextStyle get _style => RecapType.of(_chapter)
-          .bodyAt(_size * widget.scale)
-          .copyWith(
-        fontWeight: FontWeight.w400,
-        fontVariations: const [FontVariation('wght', 400)],
-      );
+  TextStyle get _style => RecapFonts.work(
+      RecapRole.label.size * recapUnit * widget.scale);
 
   void _tick(Duration elapsed) {
     _now = elapsed.inMicroseconds / 1e6;
@@ -360,8 +355,7 @@ class _TapHintState extends State<_TapHint>
         _beat = beat;
         _since = _now;
         _shownAt = null;
-        _chapter = spec.chapter;
-      }
+        }
       final shownAt = _shownAt;
       if (shownAt != null) {
         opacity = _breath(_now - shownAt);
@@ -392,7 +386,7 @@ class _TapHintState extends State<_TapHint>
   /// Picks the ink from the pixels the words will lie on.
   Future<void> _readGround((int, double) beat) async {
     _reading = true;
-    var ink = RecapType.light;
+    var ink = RecapTone.white;
     Color? shadow = _navy;
     try {
       final boundary = widget.screen.currentContext!.findRenderObject()!
@@ -419,11 +413,11 @@ class _TapHintState extends State<_TapHint>
         ];
         if (ground.isNotEmpty) {
           final navy = _contrastOn(_navy, ground);
-          final cream = _contrastOn(RecapType.light, ground);
-          ink = navy > cream ? _navy : RecapType.light;
+          final cream = _contrastOn(RecapTone.white, ground);
+          ink = navy > cream ? _navy : RecapTone.white;
           shadow = max(navy, cream) >= _readable
               ? null
-              : (ink == _navy ? RecapType.light : _navy);
+              : (ink == _navy ? RecapTone.white : _navy);
         }
       }
     } catch (_) {

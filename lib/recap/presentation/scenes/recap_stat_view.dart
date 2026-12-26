@@ -1,62 +1,68 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_heat_map.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_highlight.dart';
-import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_layouts.dart';
+import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_heat_map.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
+import 'package:koshiqa/recap/presentation/type/recap_block.dart';
 
-/// A stat on screen: a plain stat, or the two heat maps.
+/// A stat on screen: a block of words, or the heat maps.
 class RecapStatView {
-  RecapStatView(this.cue, this.stage, double textScale, {required int chapter})
-      : _layout = cue.beat.stat!.layout == RecapStatLayout.count
-            ? null
-            : RecapTextLayout(cue.beat.stat!, stage, chapter, textScale),
-        _heat = cue.beat.stat!.layout == RecapStatLayout.count
-            ? RecapHeatMap(cue.beat.stat!)
-            : null;
+  RecapStatView(this.cue, this.stage)
+      : _block = cue.beat.stat!.heat == null
+            ? RecapBlock(cue.beat.stat!.parts, topAt: cue.beat.stat!.topAt)
+            : null,
+        _heat = switch (cue.beat.stat!.heat) {
+          final heat? => RecapHeatMap(heat),
+          null => null,
+        };
 
   final RecapCue cue;
   final RecapStage stage;
-  final RecapTextLayout? _layout;
+  final RecapBlock? _block;
   final RecapHeatMap? _heat;
 
+  /// Where it stands, for what must keep out from behind it.
+  Rect area(double height) =>
+      _block?.area(height) ?? _heat!.area(height);
+
+  /// Whether it is on screen at [time].
+  bool shows(double time, double leaveAt) {
+    final end = cue.until < leaveAt ? cue.until : leaveAt;
+    return time >= cue.at &&
+        cue.at < leaveAt &&
+        time < end + RecapMotion.exit;
+  }
+
   void paint(Canvas canvas, double time, double height, double leaveAt,
-      {Color? ink}) {
-    if (time < cue.at || cue.at >= leaveAt) return;
-    final exit = time - (cue.until < leaveAt ? cue.until : leaveAt);
-    final leaves = _layout?.leaves ?? RecapLayout.exit;
-    if (exit >= leaves) return;
-    // He walks right, so the words leave to the left.
-    final gone =
-        Curves.easeInOutCubic.transform((exit / leaves).clamp(0.0, 1.0));
+      {required RecapTone tone}) {
+    if (!shows(time, leaveAt)) return;
+    final end = cue.until < leaveAt ? cue.until : leaveAt;
+    _block?.paint(canvas, time - cue.at, height, tone,
+        leaveAt: end - cue.at);
+    final heat = _heat;
+    if (heat == null) return;
+    // The panel goes to the left as one.
+    final gone = Curves.easeInCubic.transform(
+        ((time - end) / RecapMotion.leave).clamp(0.0, 1.0));
+    if (gone >= 1) return;
+    canvas.save();
     if (gone > 0) {
+      canvas.translate(-160 * gone, 0);
       canvas.saveLayer(
           null,
           Paint()
             ..color = const Color(0xFFFFFFFF).withValues(alpha: 1 - gone));
-      canvas.translate(-160 * gone, 0);
+      heat.paint(canvas, time - cue.at, height);
+      canvas.restore();
+    } else {
+      heat.paint(canvas, time - cue.at, height);
     }
-    final since = time - cue.at;
-    _layout?.paint(canvas, since, height, _inks(ink));
-    _heat?.paint(canvas, since, height);
-    if (gone > 0) canvas.restore();
-  }
-
-  /// Read against the sky it is on, or one that suits the ink the caller
-  /// says it needs.
-  RecapPlainInk _inks(Color? ink) {
-    final hint = ink ?? cue.beat.stat!.ink;
-    return hint == null
-        ? RecapPlainInk.on(stage.world.theme.sky[1])
-        : (hint.computeLuminance() > 0.4
-            ? RecapPlainInk.dark
-            : RecapPlainInk.light);
+    canvas.restore();
   }
 
   void dispose() {
-    _layout?.dispose();
+    _block?.dispose();
     _heat?.dispose();
   }
 }

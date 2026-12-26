@@ -2,9 +2,8 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:koshiqa/recap/constants/recap_assets.dart';
-import 'package:koshiqa/recap/constants/recap_text_styles.dart';
+import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
-import 'package:koshiqa/recap/presentation/motion/recap_ink.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 import 'package:koshiqa/sandbox/sandbox_chapters.dart';
 
@@ -58,9 +57,8 @@ Future<ui.Image> _blank() {
 /// [chapter] counts from 1; null plays everything.
 Future<RecapArt> sandboxLoadArt(int? chapter) async {
   try {
-    await RecapTextStyles.preload();
+    await RecapFonts.preload();
   } catch (_) {}
-  await RecapInk.measure();
 
   final number = chapter ?? 1;
   final specs =

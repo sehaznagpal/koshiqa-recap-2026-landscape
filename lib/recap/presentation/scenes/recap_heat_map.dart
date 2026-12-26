@@ -8,154 +8,179 @@ import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_highlight.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
+import 'package:koshiqa/recap/presentation/type/recap_line.dart';
 
-/// Sixty days without a contest and sixty with one, the second filling
-/// faster and darker. Drawn on the 390 wide design and scaled to the screen.
+/// Sixty days without a contest and sixty with one, in two colours: under 10K
+/// and 10K or more. Drawn in the 358 wide units, centred.
 class RecapHeatMap {
-  RecapHeatMap(this.stat)
-      : _without = _days(stat.from ?? 0, 0.25, 7),
-        _with = _days(int.tryParse(stat.number ?? '') ?? 0, 0.5, 11) {
-    final legend = RecapStrings.heatLegend;
-    _title = _text(RecapStrings.heatTitle, RecapType.key(26), _ink);
-    _block = _text(RecapStrings.heatBlock, RecapType.key(26), _white);
-    _first = _text(RecapStrings.heatWithout, RecapType.text(15), _ink);
-    _second = _text(RecapStrings.heatWith, RecapType.text(15), _ink);
-    _firstRate = _text(
-        RecapStrings.heatRate(stat.from ?? 0), RecapType.text(14), _ink);
-    _secondRate = _text(
-        RecapStrings.heatRate(int.tryParse(stat.number ?? '') ?? 0),
-        RecapType.text(14),
-        _ink);
-    _legend = [
-      for (final label in legend) _text(label, RecapType.text(14), _ink)
-    ];
-  }
+  RecapHeatMap(this.heat)
+      : _without = _days(heat.without, 7),
+        _with = _days(heat.during, 11);
 
-  final RecapStat stat;
+  final RecapHeat heat;
+  final List<bool> _without, _with;
 
-  /// Each day's shade, 0 to 3.
-  final List<int> _without, _with;
-  late final TextPainter _title, _block, _first, _second, _firstRate;
-  late final TextPainter _secondRate;
-  late final List<TextPainter> _legend;
-
-  static const double _unit = RecapLayout.screen / 390;
   static const int _across = 15, _count = 60;
   static const double _cell = 16, _apart = 4;
-  static const Color _ink = Color(0xFF1E1548);
-  static const Color _white = Color(0xFFFFFFFF);
+  static const double _wide = 326, _centre = RecapSpace.screen / 2;
+  static const double _grid = _across * (_cell + _apart) - _apart;
+  static const double _rows = 4 * (_cell + _apart) - _apart;
+  static const Color _under = Color(0xFFD9CBF4);
+  static const Color _over = RecapTone.deep;
   static const Color _panel = Color(0xFFFFF6E3);
-  static const Color _plum = Color(0xFF471B5E);
-  static const List<Color> _shades = [
-    Color(0xFFE4D9F7),
-    Color(0xFFBB9DEA),
-    Color(0xFF7A40C8),
-    Color(0xFF330E5C),
-  ];
+  static const Color _ink = RecapTone.plum;
 
-  /// [rate] per cent of the days at 10K or more, [deep] of those at 15K.
-  static List<int> _days(int rate, double deep, int seed) {
+  /// Under the chapter's name.
+  static const double _top = 64;
+
+  static List<bool> _days(int rate, int seed) {
     final hit = (_count * rate / 100).round().clamp(0, _count);
-    final over = (hit * deep).round();
-    final under = ((_count - hit) * 0.45).round();
-    return [
-      ...List.filled(over, 3),
-      ...List.filled(hit - over, 2),
-      ...List.filled(under, 0),
-      ...List.filled(_count - hit - under, 1),
-    ]..shuffle(Random(seed));
+    return [...List.filled(hit, true), ...List.filled(_count - hit, false)]
+      ..shuffle(Random(seed));
   }
 
-  static TextPainter _text(String text, TextStyle style, Color colour) =>
-      TextPainter(
-          text: TextSpan(text: text, style: style.copyWith(color: colour)),
-          textDirection: TextDirection.ltr)
-        ..layout();
+  static RecapSet _set(String text, RecapRole role, Color colour) =>
+      RecapSet(text, role, colour: colour);
 
-  void _show(Canvas canvas, TextPainter painter, double x, double y,
-      double since) {
-    final p = recapSpan(since, 0, 0.3);
+  late final RecapSet _title =
+      _set(RecapStrings.heatTitle, RecapRole.lead, _ink);
+  late final RecapSet _best =
+      _set(RecapStrings.heatBlock, RecapRole.phrase, RecapTone.deep);
+  late final RecapSet _first =
+      _set(RecapStrings.heatWithout, RecapRole.label, _ink);
+  late final RecapSet _second =
+      _set(RecapStrings.heatWith, RecapRole.label, _ink);
+  late final RecapSet _firstRate =
+      _set(RecapStrings.heatRate(heat.without), RecapRole.label, _ink);
+  late final RecapSet _secondRate =
+      _set(RecapStrings.heatRate(heat.during), RecapRole.label, _ink);
+  late final List<RecapSet> _legend = [
+    for (final label in RecapStrings.heatLegend)
+      _set(label, RecapRole.label, _ink)
+  ];
+
+  void _show(Canvas canvas, RecapSet set, double x, double top, double since) {
+    final p = Curves.easeOutCubic.transform(recapSpan(since, 0, 0.3));
     if (p <= 0) return;
-    final at = Offset(x, y);
-    if (p >= 1) return painter.paint(canvas, at);
-    canvas.saveLayer((at & painter.size).inflate(2),
-        Paint()..color = _white.withValues(alpha: p));
-    painter.paint(canvas, at);
+    if (p >= 1) return set.paint(canvas, x, top);
+    canvas.saveLayer(null,
+        Paint()..color = RecapTone.white.withValues(alpha: p));
+    set.paint(canvas, x, top + 8 * (1 - p));
     canvas.restore();
   }
 
-  void _grid(Canvas canvas, List<int> days, double top, double since,
+  void _cells(Canvas canvas, List<bool> days, double top, double since,
       double length) {
     for (var i = 0; i < days.length; i++) {
       final at = i / days.length * length;
       final p = Curves.easeOut.transform(recapSpan(since, at, at + 0.15));
       if (p <= 0) continue;
       canvas.drawRect(
-          Rect.fromLTWH(47 + (i % _across) * (_cell + _apart),
-              top + (i ~/ _across) * (_cell + _apart), _cell, _cell),
+          Rect.fromLTWH(
+              _centre - _grid / 2 + (i % _across) * (_cell + _apart),
+              top + (i ~/ _across) * (_cell + _apart),
+              _cell,
+              _cell),
           Paint()
             ..isAntiAlias = false
-            ..color = _shades[days[i]].withValues(alpha: p));
+            ..color = (days[i] ? _over : _under).withValues(alpha: p));
     }
   }
 
+  /// The tops of each thing in the panel, from the panel's own top, and its
+  /// height.
+  static (List<double>, double) get _layout {
+    var y = RecapSpace.x24;
+    final tops = <double>[];
+    void add(double tall, double gap) {
+      tops.add(y);
+      y += tall + gap;
+    }
+
+    add(RecapSpace.snap(RecapRole.lead.cap), RecapSpace.x12);
+    add(RecapSpace.snap(RecapRole.phrase.cap), RecapSpace.x32);
+    add(RecapSpace.snap(RecapRole.label.cap), RecapSpace.x8);
+    add(RecapSpace.snap(RecapRole.label.cap), RecapSpace.x16);
+    add(_rows, RecapSpace.x32);
+    add(RecapSpace.snap(RecapRole.label.cap), RecapSpace.x8);
+    add(RecapSpace.snap(RecapRole.label.cap), RecapSpace.x16);
+    add(_rows, RecapSpace.x24);
+    add(_cell, RecapSpace.x24);
+    return (tops, y);
+  }
+
+  /// Where the panel stands, in design units.
+  Rect area(double height) {
+    final (_, tall) = _layout;
+    final fit = _fit(height);
+    return Rect.fromLTWH(
+        (_centre - _wide * fit / 2) * recapUnit,
+        _top * recapUnit,
+        _wide * fit * recapUnit,
+        tall * fit * recapUnit);
+  }
+
+  /// Shrunk evenly on a short screen, clear of his head.
+  double _fit(double height) => min(
+      1,
+      (RecapStage.headTop(height) / recapUnit - RecapSpace.x16 - _top) /
+          _layout.$2);
+
   void paint(Canvas canvas, double t, double height) {
     final open = Curves.easeOutCubic
-        .transform(recapSpan(t, stat.leadAt, stat.leadAt + 0.35));
+        .transform(recapSpan(t, heat.at, heat.at + 0.35));
     if (open <= 0) return;
-    final swap = stat.swapAt ?? stat.leadAt + 3;
-    // Shrunk evenly on a short screen, clear of his head.
-    final fit =
-        min(1.0, (RecapStage.headTop(height) - 8) / (466 * _unit));
+    final (tops, tall) = _layout;
+    final fit = _fit(height);
     canvas.save();
-    canvas.translate(RecapLayout.screen * (1 - fit) / 2, 0);
-    canvas.scale(_unit * fit);
-    canvas.translate(0, 12 * (1 - open));
-    canvas.saveLayer(const Rect.fromLTWH(24, 64, 342, 408),
-        Paint()..color = _white.withValues(alpha: open));
-    recapBlock(canvas, const Rect.fromLTWH(32, 72, 326, 392), _panel, step: 4);
-    _show(canvas, _title, 195 - _title.width / 2, 92, t - stat.leadAt);
-    const block = Rect.fromLTWH(95, 130, 200, 38);
-    recapBlock(canvas, block, _plum,
-        wipe: recapWipe(t - stat.numberAt),
-        draw: () => _block.paint(canvas,
-            block.center - Offset(_block.width / 2, _block.height / 2)));
+    canvas.scale(recapUnit);
+    canvas.translate(_centre, _top + 12 * (1 - open));
+    canvas.scale(fit);
+    canvas.translate(-_centre, 0);
+    canvas.saveLayer(Rect.fromLTWH(0, -8, RecapSpace.screen, tall + 16),
+        Paint()..color = RecapTone.white.withValues(alpha: open));
+    recapBlock(canvas,
+        Rect.fromLTWH(_centre - _wide / 2, 0, _wide, tall), _panel,
+        step: 4);
+    final second = heat.at + 0.4;
+    final swap = heat.swapAt;
+    _show(canvas, _title, _centre, tops[0], t - heat.at);
+    _show(canvas, _best, _centre, tops[1], t - second);
+    _show(canvas, _first, _centre, tops[2], t - second);
+    _cells(canvas, _without, tops[4], t - second - 0.2, 1.4);
+    _show(canvas, _firstRate, _centre, tops[3], t - second - 1.4);
+    _show(canvas, _second, _centre, tops[5], t - swap);
+    _cells(canvas, _with, tops[7], t - swap, 0.7);
+    _show(canvas, _secondRate, _centre, tops[6], t - swap - 0.6);
 
-    _show(canvas, _first, 47, 186, t - stat.numberAt);
-    _grid(canvas, _without, 210, t - stat.numberAt - 0.2, 1.4);
-    _show(canvas, _firstRate, 343 - _firstRate.width, 187,
-        t - stat.numberAt - 1.4);
-
-    _show(canvas, _second, 47, 308, t - swap);
-    _grid(canvas, _with, 332, t - swap, 0.7);
-    _show(canvas, _secondRate, 343 - _secondRate.width, 309, t - swap - 0.6);
-
-    var wide = -16.0;
+    var wide = -RecapSpace.x24;
     for (final label in _legend) {
-      wide += 12 + 5 + label.width + 16;
+      wide += _cell + RecapSpace.x8 + label.width + RecapSpace.x24;
     }
-    var x = 195 - wide / 2;
+    var x = _centre - wide / 2;
     for (var i = 0; i < _legend.length; i++) {
-      canvas.drawRect(
-          Rect.fromLTWH(x, 431, 12, 12), Paint()..color = _shades[i]);
-      _legend[i].paint(canvas, Offset(x + 17, 437 - _legend[i].height / 2));
-      x += 17 + _legend[i].width + 16;
+      canvas.drawRect(Rect.fromLTWH(x, tops[8], _cell, _cell),
+          Paint()..color = i == 0 ? _under : _over);
+      x += _cell + RecapSpace.x8;
+      _legend[i].paint(canvas, x + _legend[i].width / 2,
+          tops[8] + (_cell - _legend[i].height) / 2);
+      x += _legend[i].width + RecapSpace.x24;
     }
     canvas.restore();
     canvas.restore();
   }
 
   void dispose() {
-    for (final painter in [
+    for (final set in [
       _title,
-      _block,
+      _best,
       _first,
       _second,
       _firstRate,
       _secondRate,
       ..._legend
     ]) {
-      painter.dispose();
+      set.dispose();
     }
   }
 }

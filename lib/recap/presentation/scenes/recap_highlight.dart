@@ -47,18 +47,3 @@ void recapBlock(Canvas canvas, Rect area, Color fill,
 /// How far a block has wiped in, [since] the moment its words land.
 double recapWipe(double since) =>
     Curves.easeOutCubic.transform((since / 0.4).clamp(0.0, 1.0));
-
-/// The colours of words and blocks on a light sky and a dark one.
-class RecapPlainInk {
-  const RecapPlainInk._(this.text, this.block, this.onBlock);
-
-  factory RecapPlainInk.on(Color sky) =>
-      sky.computeLuminance() > 0.22 ? light : dark;
-
-  final Color text, block, onBlock;
-
-  static const RecapPlainInk light = RecapPlainInk._(
-      Color(0xFF0E2A4A), Color(0xFFC4163B), Color(0xFFFFFFFF));
-  static const RecapPlainInk dark = RecapPlainInk._(
-      Color(0xFFFFFFFF), Color(0xFFFFD23F), Color(0xFF2B1B57));
-}

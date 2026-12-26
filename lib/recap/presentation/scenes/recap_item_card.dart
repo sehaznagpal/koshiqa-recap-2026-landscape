@@ -4,12 +4,14 @@ import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:koshiqa/recap/constants/recap_strings.dart';
+import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_highlight.dart';
+import 'package:koshiqa/recap/presentation/type/recap_line.dart';
 
 /// The card's own colours: panel, border, block, lip and silhouette.
 class _Look {
@@ -193,55 +195,137 @@ class RecapCard {
   static const double fall = 0.5;
 }
 
-/// The one item card, drawn on the 390 wide design it was made on: a shorter
-/// one while the item flies to its silhouette, growing as it lands.
+/// The one item card, in the 358 wide units it was designed on: a shorter one
+/// while the item flies to its silhouette, growing as it lands. Everything in
+/// it is centred and its height fits what it says.
 class RecapItemCard {
   RecapItemCard(this.card, this.stage);
 
   final RecapCard card;
   final RecapStage stage;
-  final Map<String, TextPainter> _cache = {};
+  final Map<String, RecapSet> _cache = {};
 
-  static const double _unit = RecapLayout.screen / 390;
-  static const double _wide = 326, _before = 366, _after = 460;
+  static const double _wide = 326;
   static const double _mid = _wide / 2;
-  static const Offset _itemAt = Offset(_mid, 288);
+  static const double _textWide = _wide - RecapSpace.x24 * 2;
+  static const double _art = 108;
 
-  /// 24 below the progress bar's label, in design units.
-  static const double top = 65 * _unit;
+  /// Under the progress bar's label.
+  static const double top = 64 * recapUnit;
 
-  static const Color _ink = Color(0xFF1E1548);
-  static const Color _white = Color(0xFFFFFFFF);
+  static const Color _ink = RecapTone.plum;
+  static const Color _white = RecapTone.white;
 
   _Look get _look => _looks[card.item] ?? _looks[RecapItem.trophy]!;
 
-  /// Shrunk evenly where it would reach him.
-  double _fit(double height) =>
-      min(1, (RecapStage.headTop(height) - 6 - top) / (_after * _unit));
+  /// Where each picture is drawn from, and how tall it is.
+  (double, double) get _picture => switch (card.item) {
+        RecapItem.trophy => (160, 54),
+        RecapItem.rocket => (169, 38),
+        RecapItem.yoyo => (160, 56),
+        RecapItem.queencrown || RecapItem.crown => (164, 56),
+        RecapItem.bolt => (156, 64),
+        RecapItem.shoe => (154, 64),
+        RecapItem.bandage => (164, 52),
+        RecapItem.whistle => (155, 64),
+        RecapItem.gloves => (174, 28),
+        RecapItem.bingo => (53, 120),
+        RecapItem.clock => (0, 64),
+        RecapItem.backpack => (172, 32),
+        RecapItem.torch => (154, 68),
+        _ => (148, 68),
+      };
 
-  TextPainter _text(String text, TextStyle style, Color colour,
-          [double width = 298]) =>
-      _cache['$text|${style.fontSize}|$colour|$width'] ??= TextPainter(
-          text: TextSpan(text: text, style: style.copyWith(color: colour)),
-          textAlign: TextAlign.center,
-          textDirection: TextDirection.ltr)
-        ..layout(maxWidth: width);
+  RecapSet _set(String text, RecapRole role, Color colour,
+          [double max = _textWide]) =>
+      _cache['$text|${role.name}|$colour|$max'] ??=
+          RecapSet(text, role, max: max, colour: colour);
 
-  /// Centred on [x], from [top] down, faded in by [shown].
-  void _put(Canvas canvas, TextPainter painter, double x, double top,
-      [double shown = 1]) {
-    if (shown <= 0) return;
-    final at = Offset(x - painter.width / 2, top);
-    if (shown >= 1) return painter.paint(canvas, at);
-    canvas.saveLayer((at & painter.size).inflate(2),
-        Paint()..color = _white.withValues(alpha: shown));
-    painter.paint(canvas, at);
-    canvas.restore();
+  bool get _phrase =>
+      card.big != null && !RegExp(r'^[#\d]').hasMatch(card.big!);
+
+  RecapSet? get _big => switch (card.big) {
+        final big? => _set(big, _phrase ? RecapRole.cardPhrase
+            : RecapRole.cardNumber, _phrase ? _ink : _white),
+        null => null,
+      };
+
+  double get _boxTall {
+    final big = _big!;
+    final ink = big.height + (big.hangs ? big.role.drop : 0);
+    return RecapSpace.snap(ink) + RecapSpace.x4 * 2;
   }
 
-  void _middle(Canvas canvas, TextPainter painter, double x, double y,
-          [double shown = 1]) =>
-      _put(canvas, painter, x, y - painter.height / 2, shown);
+  RecapSet get _lead => _set(card.lead, RecapRole.cardText, _ink);
+  RecapSet get _tail => _set(card.tail, RecapRole.cardText, _ink, 232);
+
+  static double _tall(RecapSet set) => RecapSpace.snap(set.height);
+
+  /// The tops of the lead, the box, the tail, the picture and the item.
+  (double, double, double, double, double) get _rows {
+    const lead = RecapSpace.x28;
+    var y = lead + _tall(_lead) + RecapSpace.x12;
+    final double box, tail, picture;
+    if (card.big != null) {
+      box = y;
+      tail = box + _boxTall + RecapSpace.x12;
+      picture = tail + _tall(_tail) + RecapSpace.x24;
+      y = picture + _picture.$2 + RecapSpace.x24;
+    } else {
+      box = y;
+      picture = y;
+      tail = picture + _picture.$2 + RecapSpace.x12;
+      y = tail + _tall(_tail) + RecapSpace.x24;
+    }
+    return (lead, box, tail, picture, y);
+  }
+
+  Offset get _itemAt => Offset(_mid, _rows.$5 + _art / 2);
+
+  double get _before => _rows.$5 + _art + RecapSpace.x28;
+
+  (RecapSet, RecapSet, RecapSet, bool) get _found {
+    final (name, why) = card._found;
+    final lead = _set(RecapStrings.found, RecapRole.cardText, _ink);
+    final named = _set(name, RecapRole.itemName, _ink);
+    return (
+      lead,
+      named,
+      _set(why, RecapRole.cardText, _ink, 248),
+      lead.width + RecapSpace.x4 + named.width <= _textWide
+    );
+  }
+
+  double get _after {
+    final (lead, named, why, oneLine) = _found;
+    var y = _rows.$5 + _art + RecapSpace.x16;
+    y += oneLine
+        ? _tall(named)
+        : _tall(lead) + RecapSpace.x8 + _tall(named);
+    y += RecapSpace.x8 + _tall(why);
+    if (card.together case final everyone?) {
+      y += RecapSpace.x12 +
+          _tall(_set(everyone, RecapRole.cardSmall, _ink));
+    }
+    return y + RecapSpace.x28;
+  }
+
+  /// Shrunk evenly where it would reach him.
+  double _fit(double height) => min(
+      1, (RecapStage.headTop(height) - 4 - top) / (_after * recapUnit));
+
+  /// Centred on [x], the capitals at [top], faded in by [shown].
+  void _put(Canvas canvas, RecapSet set, double x, double top,
+      [double shown = 1]) {
+    if (shown <= 0) return;
+    if (shown >= 1) return set.paint(canvas, x, top);
+    canvas.saveLayer(
+        Rect.fromLTWH(x - set.width / 2 - 4, top - 16, set.width + 8,
+            set.height + 40),
+        Paint()..color = _white.withValues(alpha: shown));
+    set.paint(canvas, x, top);
+    canvas.restore();
+  }
 
   static void _rect(Canvas canvas, double x, double y, double w, double h,
           Color colour) =>
@@ -262,8 +346,8 @@ class RecapItemCard {
     final shown = recapSpan(s, 0, 0.25) * (1 - gone);
     if (shown <= 0) return;
     final fit = _fit(height);
-    final scale = _unit * fit;
-    final left = (RecapLayout.screen - _wide * scale) / 2 - 200 * gone;
+    final scale = recapUnit * fit;
+    final left = (RecapDimens.designWidth - _wide * scale) / 2 - 200 * gone;
     final grown = Curves.easeOutCubic.transform(
         recapSpan(s, RecapCard.lands - 0.15, RecapCard.lands + 0.25));
     final tall = _before + (_after - _before) * grown;
@@ -271,7 +355,7 @@ class RecapItemCard {
     canvas.save();
     canvas.translate(left, top);
     canvas.scale(scale);
-    canvas.saveLayer(const Rect.fromLTWH(-12, -12, _wide + 24, _after + 24),
+    canvas.saveLayer(Rect.fromLTWH(-12, -12, _wide + 24, _after + 24),
         Paint()..color = _white.withValues(alpha: shown));
     final look = _look;
     recapBlock(canvas, Rect.fromLTWH(0, 0, _wide, tall), look.lip, step: 4);
@@ -281,18 +365,23 @@ class RecapItemCard {
     recapBlock(canvas, Rect.fromLTWH(4, 4, _wide - 8, tall - 14), look.panel,
         step: 3);
     _words(canvas, s);
+    canvas.save();
+    canvas.translate(0, _rows.$4 - _picture.$1);
     _visual(canvas, s - 0.2);
-    final found = recapSpan(s, RecapCard.lands, RecapCard.lands + 0.3);
-    _foundLines(canvas, found, recapSpan(s, RecapCard.lands + 0.3, RecapCard.lands + 0.6));
+    canvas.restore();
+    _foundLines(
+        canvas,
+        recapSpan(s, RecapCard.lands, RecapCard.lands + 0.3),
+        recapSpan(s, RecapCard.lands + 0.3, RecapCard.lands + 0.6));
     // The silhouette gives way as the item lands on it.
     final shade = 1 - recapSpan(s, RecapCard.lands, RecapCard.lands + 0.15);
     if (shade > 0) {
       canvas.saveLayer(
-          Rect.fromCircle(center: _itemAt, radius: 60),
+          Rect.fromCircle(center: _itemAt, radius: 64),
           Paint()
             ..colorFilter = ColorFilter.mode(
                 look.shape.withValues(alpha: shade), BlendMode.srcIn));
-      stage.item(canvas, card.item, _itemAt, RecapStage.large);
+      stage.item(canvas, card.item, _itemAt, _art);
       canvas.restore();
     }
     canvas.restore();
@@ -313,7 +402,7 @@ class RecapItemCard {
     final at = start * ((1 - p) * (1 - p)) +
         bend * (2 * p * (1 - p)) +
         to * (p * p);
-    final side = RecapStage.small + (RecapStage.large * scale - 60) * p;
+    final side = RecapStage.small + (_art * scale - RecapStage.small) * p;
     final swap = recapSpan(p, 0.35, 0.65);
     // A very small squash as it lands.
     final hit = sin(recapSpan(s, RecapCard.lands, RecapCard.lands + 0.18) * pi);
@@ -337,37 +426,91 @@ class RecapItemCard {
 
   void _words(Canvas canvas, double s) {
     final look = _look;
-    _middle(canvas, _text(card.lead, RecapType.text(15), _ink), _mid, 28);
-    if (card.big case final big?) {
-      var words = _text(big, RecapType.key(36), _white, 600);
-      if (words.width > 270) {
-        words = _text(big, RecapType.key(36 * 270 / words.width), _white, 600);
-      }
-      final block = Rect.fromCenter(
-          center: const Offset(_mid, 76), width: words.width + 26, height: 44);
-      recapBlock(canvas, block, look.block,
+    final (lead, box, tail, _, _) = _rows;
+    _put(canvas, _lead, _mid, lead);
+    if (_big case final big?) {
+      final area = Rect.fromLTWH(_mid - big.width / 2 - RecapSpace.x12, box,
+          big.width + RecapSpace.x12 * 2, _boxTall);
+      final ink = big.height + (big.hangs ? big.role.drop : 0);
+      recapBlock(canvas, area, _phrase ? _white : look.block,
           wipe: recapWipe(s - 0.15),
-          draw: () => _middle(canvas, words, _mid, 76));
-      _put(canvas, _text(card.tail, RecapType.text(15), _ink, 230), _mid, 106);
-    } else {
-      _put(canvas, _text(card.tail, RecapType.text(15), _ink, 230), _mid, 182);
+          draw: () =>
+              big.paint(canvas, _mid, box + (area.height - ink) / 2));
     }
+    _put(canvas, _tail, _mid, tail);
   }
 
   void _foundLines(Canvas canvas, double shown, double together) {
     if (shown <= 0) return;
-    final (name, why) = card._found;
-    final lead = _text(RecapStrings.found, RecapType.text(15), _ink);
-    final named = _text(' $name', RecapType.key(20), _ink);
-    final row = lead.width + named.width;
-    final x = _mid - row / 2;
-    _middle(canvas, lead, x + lead.width / 2, 352, shown);
-    _middle(canvas, named, x + lead.width + named.width / 2, 351, shown);
-    final reason = _text(why, RecapType.text(15), _ink, 240);
-    _put(canvas, reason, _mid, 370, shown);
+    final (lead, named, why, oneLine) = _found;
+    var y = _rows.$5 + _art + RecapSpace.x16;
+    if (oneLine) {
+      final row = lead.width + RecapSpace.x4 + named.width;
+      final x = _mid - row / 2;
+      // Both stand on the name's baseline.
+      _put(canvas, lead, x + lead.width / 2,
+          y + named.role.cap - lead.role.cap, shown);
+      _put(canvas, named, x + row - named.width / 2, y, shown);
+      y += _tall(named);
+    } else {
+      _put(canvas, lead, _mid, y, shown);
+      y += _tall(lead) + RecapSpace.x8;
+      _put(canvas, named, _mid, y, shown);
+      y += _tall(named);
+    }
+    y += RecapSpace.x8;
+    _put(canvas, why, _mid, y, shown);
     if (card.together case final everyone?) {
-      _put(canvas, _text(everyone, RecapType.text(14), _ink, 300), _mid,
-          370 + reason.height + 8, together);
+      _put(canvas, _set(everyone, RecapRole.cardSmall, _ink), _mid,
+          y + _tall(why) + RecapSpace.x12, together);
+    }
+  }
+
+  /// The morning counter's two pages, the last turning once to its number.
+  void _counter(Canvas canvas, double s) {
+    final digits = card.value.toString().padLeft(2, '0');
+    final before = max(0, card.value - 1).toString().padLeft(2, '0');
+    const tile = Size(48, 60), gap = RecapSpace.x8;
+    final wide = digits.length * tile.width + (digits.length - 1) * gap;
+    final turn = Curves.easeInOut.transform(recapSpan(s, 0.5, 1));
+    for (var i = 0; i < digits.length; i++) {
+      final x = _mid - wide / 2 + i * (tile.width + gap);
+      final page = Rect.fromLTWH(x, 0, tile.width, tile.height);
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(
+              page.shift(const Offset(0, 4)), const Radius.circular(10)),
+          Paint()..color = const Color(0xFFE8D48E));
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(page, const Radius.circular(10)),
+          Paint()..color = const Color(0xFFFFFCF1));
+      final turns = digits[i] != before[i];
+      final now = _set(digits[i], RecapRole.cardNumber, _ink);
+      final old = _set(before[i], RecapRole.cardNumber, _ink);
+      final at = (tile.height - now.height) / 2;
+      void half(RecapSet set, bool upper, [double squeeze = 1]) {
+        canvas.save();
+        canvas.translate(0, tile.height / 2);
+        canvas.scale(1, squeeze);
+        canvas.translate(0, -tile.height / 2);
+        canvas.clipRect(Rect.fromLTWH(
+            x, upper ? 0 : tile.height / 2, tile.width, tile.height / 2));
+        canvas.drawRect(page, Paint()..color = const Color(0xFFFFFCF1));
+        set.paint(canvas, x + tile.width / 2, at);
+        canvas.restore();
+      }
+
+      if (!turns || turn >= 1) {
+        now.paint(canvas, x + tile.width / 2, at);
+      } else {
+        half(now, true);
+        half(old, false);
+        // The flap falls from the top half over the bottom one.
+        turn < 0.5
+            ? half(old, true, 1 - turn * 2)
+            : half(now, false, turn * 2 - 1);
+      }
+      _rect(canvas, x, tile.height / 2 - 0.5, tile.width, 1,
+          const Color(0xFFDCCB91));
     }
   }
 
@@ -384,14 +527,11 @@ class RecapItemCard {
       ..color = colour
       ..style = PaintingStyle.stroke
       ..strokeWidth = width;
-    void word(String text, double size, Color colour, double x, double y,
-            {bool bold = false}) =>
-        _middle(
-            canvas,
-            _text(text, bold ? RecapType.key(size) : RecapType.text(size),
-                colour),
-            x,
-            y);
+    void word(String text, RecapRole role, Color colour, double x, double y) {
+      final set = _set(text, role, colour);
+      set.paint(canvas, x, y - set.height / 2);
+    }
+
     switch (card.item) {
       case RecapItem.trophy:
         const soft = Color(0xFFC5BAF2);
@@ -402,9 +542,8 @@ class RecapItemCard {
           final x = mine ? 136.0 : const [20.0, 76.0, 0.0, 200.0, 256.0][i];
           _rect(canvas, x, mine ? 160 : 170, mine ? 54 : 50, mine ? 54 : 34,
               mine ? look.block : soft);
-          word('$rank', mine ? 20 : 14, mine ? _white : _ink,
-              x + (mine ? 27 : 25), 187,
-              bold: mine);
+          word('$rank', mine ? RecapRole.itemName : RecapRole.cardSmall,
+              mine ? _white : _ink, x + (mine ? 27 : 25), 187);
         }
       case RecapItem.rocket:
         final days = max(1, card.of);
@@ -426,7 +565,7 @@ class RecapItemCard {
             canvas.drawCircle(c, 14, fill(look.block));
           }
           if (i < card.names.length) {
-            word(card.names[i], 14, look.border, c.dx, 204);
+            word(card.names[i], RecapRole.cardSmall, look.border, c.dx, 208);
           }
         }
       case RecapItem.queencrown || RecapItem.crown:
@@ -440,9 +579,8 @@ class RecapItemCard {
           _rect(canvas, x, 220 - h * rise, 46, h * rise,
               mine ? look.block : colour);
           if (p > 0.6) {
-            word('$place', mine ? 20 : 16, mine ? _white : _ink, x + 23,
-                220 - h / 2,
-                bold: true);
+            word('$place', mine ? RecapRole.itemName : RecapRole.cardSmall,
+                mine ? _white : _ink, x + 23, 220 - h / 2);
           }
         }
       case RecapItem.bolt:
@@ -517,21 +655,10 @@ class RecapItemCard {
           canvas.drawCircle(c, r * open, fill(colour));
         }
         if (s > 0.4) {
-          word('${card.value}', 36, look.block, c.dx, c.dy, bold: true);
+          word('${card.value}', RecapRole.cardNumber, look.block, c.dx, c.dy);
         }
       case RecapItem.clock:
-        _rect(canvas, 107, 56, 112, 110, look.border);
-        _rect(canvas, 109, 58, 108, 100, look.block);
-        _rect(canvas, 119, 68, 88, 80, look.border);
-        _rect(canvas, 122, 166, 14, 8, look.border);
-        _rect(canvas, 190, 166, 14, 8, look.border);
-        // The flaps turn over up to the number.
-        final shown = (card.value * p).round().toString().padLeft(2, '0');
-        word(shown.substring(0, shown.length - 1), 36, _white, 141, 107,
-            bold: true);
-        word(shown.substring(shown.length - 1), 36, _white, 185, 107,
-            bold: true);
-        _rect(canvas, 119, 107, 88, 2, look.border);
+        _counter(canvas, s);
       case RecapItem.backpack:
         for (var i = 0; i < in_(7); i++) {
           final x = 28 + i * 40.0;
@@ -565,8 +692,8 @@ class RecapItemCard {
   }
 
   void dispose() {
-    for (final painter in _cache.values) {
-      painter.dispose();
+    for (final set in _cache.values) {
+      set.dispose();
     }
     _cache.clear();
   }

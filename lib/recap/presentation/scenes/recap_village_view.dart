@@ -16,8 +16,9 @@ import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_sky_group.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_tunnel.dart';
+import 'package:koshiqa/recap/presentation/type/recap_block.dart';
+import 'package:koshiqa/recap/presentation/type/recap_part.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
 /// Community: one screen to a tap, resting at [rest].
@@ -48,27 +49,16 @@ enum RecapVillageBeat {
 /// Each screen ends on the first frame of the next.
 class RecapVillageView {
   RecapVillageView(this.beat, this.data, this.stage, double textScale) {
-    final type = RecapType.of(4);
-    final lead = type.bodyAt(RecapLayout.support).copyWith(
-        color: RecapType.light);
-    final number = type.displayAt(RecapLayout.number).copyWith(
-        color: const Color(0xFF2B1B57));
-    _groups = [
-      if (beat == RecapVillageBeat.team)
-        RecapSkyGroup([
-          RecapSkyRow([
-            (
-              '${RecapStrings.started} ${RecapStrings.alone}',
-              lead.copyWith(fontSize: 15)
-            )
-          ], at: 0.4),
-          RecapSkyRow([(RecapStrings.hadTeam, lead)],
-              at: 3.1, gap: RecapLayout.punch),
-          RecapSkyRow([(RecapStrings.teamOf, lead)], at: 3.15),
-          RecapSkyRow([('${data.teamSize}', number)],
-              at: 3.3, block: const Color(0xFFFFD23F)),
-        ], textScale),
-    ];
+    _words = beat != RecapVillageBeat.team
+        ? null
+        : RecapBlock([
+            const RecapPart(RecapStrings.startedAlone, RecapRole.lead,
+                at: 0.4, ink: RecapInkOf.soft),
+            const RecapPart(RecapStrings.hadTeam, RecapRole.lead,
+                at: 3.1, thought: true),
+            RecapPart('${data.teamSize}', RecapRole.number,
+                at: 3.3, fill: RecapFill.colour),
+          ]);
     if (beat != RecapVillageBeat.team) {
       _card = RecapItemCard(
           RecapCard.of(
@@ -79,7 +69,11 @@ class RecapVillageView {
           stage);
     }
     label = [
-      for (final group in _groups) group.label,
+      if (_words != null) ...[
+        RecapStrings.startedAlone,
+        RecapStrings.hadTeam.replaceAll('\n', ' '),
+        '${data.teamSize}',
+      ],
       if (_card case final card?) card.card.label,
     ].join(' ');
   }
@@ -87,11 +81,16 @@ class RecapVillageView {
   final RecapVillageBeat beat;
   final RecapDataEntity data;
   final RecapStage stage;
-  late final List<RecapSkyGroup> _groups;
+  late final RecapBlock? _words;
   RecapItemCard? _card;
   late final String label;
 
   static const double _x = RecapDimens.tortyX;
+
+  /// Where he is: in the middle while the team is counted.
+  double _heroX(double away) => beat == RecapVillageBeat.team
+      ? _x + RecapDimens.centreShift * (1 - _ease(away, 0.3, 1.5))
+      : _x;
 
   /// The stars: one each, from two to twelve.
   int get _stars => data.teamSize.clamp(2, 8);
@@ -179,6 +178,10 @@ class RecapVillageView {
     stage.world.litFrom = beat == RecapVillageBeat.torch
         ? RecapPlay.flame(Offset(_x, RecapStage.feet(height)))
         : null;
+    stage.clear = [
+      if (_words case final words? when t < leaveAt)
+        words.area(height).inflate(8),
+    ];
     stage.paint(canvas, height, ground: false);
     // The camera tilts up off the street into the night.
     final up = beat == RecapVillageBeat.can
@@ -191,7 +194,8 @@ class RecapVillageView {
 
     if (beat == RecapVillageBeat.team) {
       // The doorway he steps out of.
-      final door = _x - RecapTunnel.offset - walked;
+      final door =
+          _x + RecapDimens.centreShift - RecapTunnel.offset - walked;
       if (door > -170) {
         RecapTunnel.back(canvas, stage, door, RecapStage.feet(height));
       }
@@ -236,7 +240,7 @@ class RecapVillageView {
             _canLies(height, t));
     }
     canvas.restore();
-    _words(canvas, t, height, leaveAt);
+    _words?.paint(canvas, t, height, RecapTone.night, leaveAt: leaveAt);
     _card?.paint(canvas, height,
         s: t - (beat == RecapVillageBeat.torch ? _torchCard : _canCard),
         exit: t - leaveAt,
@@ -247,28 +251,6 @@ class RecapVillageView {
       stage.vector(canvas, 'round_tree',
           Rect.fromLTWH(x - tall * 0.395, foot - tall, tall * 0.79, tall));
 
-  /// Nothing comes nearer the words than this.
-  double _floor(double height) => RecapStage.feet(height) - 236;
-
-  /// Room over a group for what hangs above it.
-  double get _over => switch (beat) {
-        RecapVillageBeat.team => 112,
-        RecapVillageBeat.torch => 0,
-        RecapVillageBeat.can => 0,
-      };
-
-  double _textTop(RecapSkyGroup group, double height) => max(
-      _over + 12,
-      min(group.top(height, _floor(height)) + _over,
-          _floor(height) - 24 - (group.bottom(height, _floor(height)) -
-              group.top(height, _floor(height)))));
-
-  void _words(Canvas canvas, double t, double height, double leaveAt) {
-    for (final group in _groups) {
-      group.paint(canvas, t, _textTop(group, height), t - leaveAt);
-    }
-  }
-
   /// A small turtle: head, feet, tail, shell, then the finer points.
   static const List<Offset> _turtle = [
     Offset(65, 0), Offset(112, 20), Offset(22, 76), Offset(18, 20), //
@@ -277,9 +259,15 @@ class RecapVillageView {
   ];
 
   void _constellation(Canvas canvas, double t, double height, double leaveAt) {
-    final alpha = 1 - recapSpan(t - leaveAt, 0, RecapLayout.leave);
+    final alpha = 1 - recapSpan(t - leaveAt, 0, RecapMotion.leave);
     if (alpha <= 0) return;
-    final top = _textTop(_groups.last, height) - 108;
+    // Under the words, shrunk evenly where it would reach him.
+    final top = _words!.area(height).bottom + RecapSpace.x32 * recapUnit;
+    final fit = ((RecapStage.headTop(height) - 8 - top) / 92).clamp(0.0, 1.0);
+    canvas.save();
+    canvas.translate(RecapDimens.designWidth / 2, top);
+    canvas.scale(fit);
+    canvas.translate(-RecapDimens.designWidth / 2, -top);
     final corner = Offset(RecapDimens.designWidth / 2 - 65, top);
     final points = [for (var i = 0; i < _stars; i++) corner + _turtle[i]];
     // Joined round the middle, once all are lit.
@@ -290,7 +278,7 @@ class RecapVillageView {
     if (drawn > 0) {
       final line = Paint()
         ..strokeWidth = 1
-        ..color = RecapType.light.withValues(alpha: 0.55 * alpha);
+        ..color = RecapTone.white.withValues(alpha: 0.55 * alpha);
       for (var i = 0; i < ring.length; i++) {
         final to = ring[(i + 1) % ring.length];
         canvas.drawLine(ring[i], Offset.lerp(ring[i], to, drawn)!, line);
@@ -307,11 +295,11 @@ class RecapVillageView {
           r * 2.4,
           Paint()
             ..shader = ui.Gradient.radial(at, r * 2.4, [
-              RecapType.accent.withValues(alpha: 0.5 * alpha),
-              RecapType.accent.withValues(alpha: 0),
+              RecapTone.gold.withValues(alpha: 0.5 * alpha),
+              RecapTone.gold.withValues(alpha: 0),
             ]));
       final star = Paint()
-        ..color = RecapType.light.withValues(alpha: alpha);
+        ..color = RecapTone.white.withValues(alpha: alpha);
       canvas.drawRect(
           Rect.fromCenter(center: at, width: r * 2, height: r * 0.6), star);
       canvas.drawRect(
@@ -319,6 +307,7 @@ class RecapVillageView {
       canvas.drawRect(
           Rect.fromCenter(center: at, width: r, height: r), star);
     }
+    canvas.restore();
   }
 
   static const double _handSide = 60;
@@ -440,19 +429,19 @@ class RecapVillageView {
       pose = RecapPose.values[
           RecapPose.walk0.index + ((away - end) * 10).floor() % 8];
     }
+    final x = _heroX(away);
     canvas.save();
-    canvas.translate(_x, feet);
+    canvas.translate(x, feet);
     canvas.rotate(lean);
     canvas.scale(size);
-    canvas.translate(-_x, -feet);
-    stage.torty(canvas, height, pose, lift: away > 0 ? 0 : breath);
+    canvas.translate(-x, -feet);
+    stage.torty(canvas, height, pose,
+        lift: away > 0 ? 0 : breath, shift: x - _x);
     canvas.restore();
   }
 
   void dispose() {
-    for (final group in _groups) {
-      group.dispose();
-    }
+    _words?.dispose();
     _card?.dispose();
   }
 }

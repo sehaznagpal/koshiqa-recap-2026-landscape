@@ -174,16 +174,14 @@ class RecapEndingView {
         _stepped(r.deflate(border), step - 2), paint..color = fill);
   }
 
-  static TextStyle _serif(double size) => RecapType.of(0)
-      .displayAt(size)
+  static TextStyle _serif(double size) => RecapFonts.sora(size)
       .copyWith(
           fontWeight: FontWeight.w500,
           fontVariations: const [FontVariation('wght', 500)],
           letterSpacing: -size * 0.035,
           height: 1);
 
-  static TextStyle _sans(double size, [int weight = 400]) => RecapType.of(0)
-      .bodyAt(size)
+  static TextStyle _sans(double size, [int weight = 400]) => RecapFonts.work(size)
       .copyWith(
           fontWeight: FontWeight.values[weight ~/ 100 - 1],
           fontVariations: [FontVariation('wght', weight.toDouble())],

@@ -17,7 +17,9 @@ import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_sky_group.dart';
+import 'package:koshiqa/recap/presentation/type/recap_block.dart';
+import 'package:koshiqa/recap/presentation/type/recap_line.dart';
+import 'package:koshiqa/recap/presentation/type/recap_part.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
 /// Koshiqa's two taps, the climb and the lanterns and then the trees at dawn,
@@ -39,46 +41,27 @@ class _Lantern {
 class RecapHillView {
   RecapHillView(this.beat, this.data, this.stage, double textScale) {
 
-    final type = RecapType.of(5);
-    const cream = RecapType.light, crimson = Color(0xFFC4163B);
-    const white = RecapColors.opaque, navy = Color(0xFF14235C);
-    final lead = type.bodyAt(RecapLayout.support).copyWith(color: cream);
-    final hero = type.subAt(RecapLayout.statement).copyWith(color: white);
-    _name = TextPainter(
-        text: TextSpan(
-            text: RecapStrings.koshiqaYear,
-            style: type
-                .bodyAt(RecapLayout.label)
-                .copyWith(color: white.withValues(alpha: 0.7))),
-        textDirection: ui.TextDirection.ltr)
-      ..layout();
+    final number = NumberFormat.decimalPattern('en_IN');
+    final billions =
+        '${(data.communitySteps / 1e9).toStringAsFixed(1)}'
+        '\u00A0${RecapStrings.billion}';
+    final trees = number.format(data.communityTrees);
     // Kept on the trees' screen too, for where the lanterns hang.
-    _first = RecapSkyGroup([
-      RecapSkyRow([(RecapStrings.together, lead)], at: _answers),
-      RecapSkyRow([
-        (
-          '${(data.communitySteps / 1e9).toStringAsFixed(1)}'
-              '\u00A0${RecapStrings.billion}',
-          type.displayAt(RecapLayout.number).copyWith(color: white)
-        )
-      ], at: _answers + 0.25, block: crimson),
-      RecapSkyRow([(RecapStrings.stepsOnly, hero)], at: _answers + 0.45),
-    ], textScale);
-    _second = RecapSkyGroup([
-      RecapSkyRow([(RecapStrings.planted, lead.copyWith(color: navy))],
-          at: _says),
-      RecapSkyRow([
-        (
-          NumberFormat.decimalPattern('en_IN').format(data.communityTrees),
-          type
-              .displayAt(RecapLayout.longNumber)
-              .copyWith(color: white)
-        )
-      ], at: _says + 0.2, block: crimson),
-      RecapSkyRow(
-          [(RecapStrings.treesWord, hero.copyWith(color: navy))],
-          at: _says + 0.4),
-    ], textScale);
+    _first = RecapBlock([
+      const RecapPart(RecapStrings.together, RecapRole.lead, at: _answers),
+      RecapPart(billions, RecapRole.number,
+          at: _answers + 0.25, ink: RecapInkOf.glow),
+      const RecapPart(RecapStrings.stepsOnly, RecapRole.lead,
+          at: _answers + 0.45),
+    ]);
+    _second = RecapBlock([
+      const RecapPart(RecapStrings.planted, RecapRole.lead, at: _says),
+      RecapPart(trees, RecapRole.number,
+          at: _says + 0.2, fill: RecapFill.colour, enter: RecapEnter.roll),
+      // Once the sky behind it is light.
+      const RecapPart(RecapStrings.treesWord, RecapRole.lead,
+          at: _says + 0.6),
+    ]);
 
     final said = RecapStrings.lookUp(data.userName);
     if (beat == RecapHillBeat.steps) {
@@ -88,44 +71,35 @@ class RecapHillView {
           RecapCue(RecapBeat.talk(said), saidAt,
               saidAt + recapTalkLength(said) + RecapTimings.greetingHold),
           stage,
-          textScale,
-          chapter: 5,
-          waits: false);
+          textScale);
     }
+    final year = RecapStrings.whatAYear(data.userName);
     if (beat == RecapHillBeat.down) {
-      TextStyle dark(TextStyle style) => style.copyWith(color: navy);
-      _ending = RecapSkyGroup([
-        RecapSkyRow([
-          (
-            RecapStrings.whatAYear(data.userName),
-            dark(type.bodyAt(RecapLayout.support))
-          )
-        ], at: _counted),
-        RecapSkyRow([
-          (
-            NumberFormat.decimalPattern('en_IN').format(data.totalSteps),
-            type.displayAt(RecapLayout.longNumber).copyWith(color: white)
-          )
-        ], at: _counted + 0.8, block: crimson, gap: RecapLayout.punch),
-        RecapSkyRow(
-            [(RecapStrings.everyOne, dark(type.bodyAt(RecapLayout.support)))],
-            at: _counted + 1),
-      ], textScale);
+      _ending = RecapBlock([
+        RecapPart(year, RecapRole.phrase,
+            at: _counted, fill: RecapFill.white),
+        const RecapPart(RecapStrings.keptShowing, RecapRole.lead,
+            at: _counted + 0.9),
+      ]);
     }
     label = switch (beat) {
-      RecapHillBeat.steps => '$said ${_first.label}',
-      RecapHillBeat.trees => _second.label,
-      RecapHillBeat.down => _ending!.label,
+      RecapHillBeat.steps =>
+        '$said ${RecapStrings.together} $billions ${RecapStrings.stepsOnly}',
+      RecapHillBeat.trees =>
+        '${RecapStrings.planted} $trees ${RecapStrings.treesWord}',
+      RecapHillBeat.down =>
+        '$year ${RecapStrings.keptShowing.replaceAll('\n', ' ')}',
     };
   }
 
   final RecapHillBeat beat;
   final RecapDataEntity data;
   final RecapStage stage;
-  late final RecapSkyGroup _first, _second;
-  late final TextPainter _name;
+  late final RecapBlock _first, _second;
+  late final RecapSet _name =
+      RecapSet(RecapStrings.koshiqaYear, RecapRole.label);
   RecapDialog? _dialog;
-  RecapSkyGroup? _ending;
+  RecapBlock? _ending;
   late final String label;
 
   /// On the way down: the words, then about a second after they land, what he
@@ -136,6 +110,8 @@ class RecapHillView {
   static const double _climbAt = 0, _topAt = 3.8;
 
   /// Only sky for a moment, then the camera comes down, and as long to go up.
+  static const double _mid = RecapDimens.designWidth / 2;
+
   static const double _skyOnly = 0.2, _tilt = 1.2;
 
   /// His lantern goes, and then the valley answers.
@@ -206,7 +182,7 @@ class RecapHillView {
   static double _ground(double height, double x, [double climb = 1]) {
     final ahead = _ahead * (1 - climb);
     final feet = ui.lerpDouble(RecapStage.feet(height), _peak(height), climb)!;
-    return feet + _fall(x - RecapDimens.tortyX - ahead) - _fall(-ahead);
+    return feet + _fall(x - _mid - ahead) - _fall(-ahead);
   }
 
   static double _walked(double t) => _pace * min(t, arrives);
@@ -274,11 +250,13 @@ class RecapHillView {
     if (alpha <= 0) return;
     final clock = stage.world.clock;
     for (final (i, star) in _stars.indexed) {
+      final dot = Offset(star.dx * RecapDimens.designWidth,
+          star.dy * height * 0.68);
+      if (stage.blocked(dot & const Size(3, 3))) continue;
       final fade = i % 6 == 0 ? 0.6 + 0.4 * sin(clock * 0.9 + i) : 1.0;
       final side = i % 4 == 0 ? 3.0 : 2.0;
       canvas.drawRect(
-          Rect.fromLTWH(star.dx * RecapDimens.designWidth,
-              star.dy * height * 0.68, side, side),
+          dot & Size(side, side),
           Paint()
             ..isAntiAlias = false
             ..color =
@@ -361,7 +339,7 @@ class RecapHillView {
     for (final at in _scatter(Random(11), 16, 36, tall: 130, keep: (at) {
       // Clear of where he stands.
       final x = at.dx * RecapDimens.designWidth;
-      return (x - RecapDimens.tortyX).abs() > 40 || at.dy > 0.55;
+      return (x - _mid).abs() > 40 || at.dy > 0.55;
     }))
       Offset(at.dx * RecapDimens.designWidth, 10 + at.dy * 90)
   ]..sort((a, b) => a.dy.compareTo(b.dy));
@@ -384,9 +362,9 @@ class RecapHillView {
   /// The three depths, far to near: how big, how far the glow reaches and how
   /// strong it is, how fast it drifts up and how much night lies over it.
   static const List<(Size, double, double, double, double)> _depths = [
-    (Size(14, 18), 0, 0, 3, 0.45),
-    (Size(22, 28), 22, 0.25, 4.5, 0.2),
-    (Size(32, 40), 37, 0.6, 6, 0),
+    (Size(14, 18), 0, 0, 2, 0.6),
+    (Size(22, 28), 22, 0.25, 4, 0.25),
+    (Size(32, 40), 37, 0.6, 7, 0),
   ];
 
   /// Back, middle and front.
@@ -431,16 +409,16 @@ class RecapHillView {
 
   /// What no lantern may pass behind or over: the words, the progress bar, the
   /// name, the moon and his face.
-  List<Rect> _clear(double height, double textTop) => [
-        ..._first.boxes(textTop),
+  List<Rect> _clear(double height) => [
+        for (var i = 0; i < 3; i++) _first.rect(i, height),
         const Rect.fromLTRB(0, -100, RecapDimens.designWidth, 56),
         Rect.fromCenter(
-            center: Offset(RecapDimens.designWidth / 2, _nameAt(height)),
+            center: Offset(_mid, _nameAt(height)),
             width: _name.width,
-            height: _name.height),
+            height: RecapRole.label.line),
         _moon,
-        Rect.fromLTRB(RecapDimens.tortyX - 36, _peak(height) - 96,
-            RecapDimens.tortyX + 36, _peak(height) - 30),
+        Rect.fromLTRB(_mid - 36, _peak(height) - 96, _mid + 36,
+            _peak(height) - 30),
       ];
 
   /// How far the climb has got.
@@ -450,40 +428,36 @@ class RecapHillView {
   /// Under the progress bar, where the design has it.
   static double _nameAt(double height) => height * 121 / 844;
 
-  /// Well clear of the name, where the design has it, ending above his head.
-  double _textTop(RecapSkyGroup group, double height) {
-    final floor = _peak(height) - RecapDimens.torty.height * _small;
-    final tall = group.bottom(height, floor) - group.top(height, floor);
-    return max(_nameAt(height) + 24,
-        min(height * 228 / 844, floor - 24 - tall));
-  }
-
   /// Where the dialog's foot sits over him on the way down.
   double foot(double t, double height) =>
       RecapStage.headTop(height) -
-      RecapDimens.dialogGap +
+      28 +
       height * _comingDown(t);
 
   void paint(Canvas canvas, double t, double height, double leaveAt,
       {required double breath}) {
-    const w = RecapDimens.designWidth;
-    const x = RecapDimens.tortyX;
+    const x = _mid;
     final whole = RecapDimens.screen(height);
     canvas.save();
     canvas.clipRect(whole);
     if (beat == RecapHillBeat.down) {
       _path(canvas, t, height, breath);
       canvas.restore();
+      // Up in the morning sky until the tap.
+      _ending!.paint(canvas, t, height, RecapTone.day, leaveAt: leaveAt);
       return;
     }
     final steps = beat == RecapHillBeat.steps;
     final climb = _climb(t);
     final dawn = steps ? 0.0 : _ease(t, _wave, _wave + _waveFor + 0.6);
-    final firstTop = _textTop(_first, height);
-    final group = steps ? _first : _second;
-    final textTop = _textTop(group, height);
-    final firstEnd = firstTop + _first.bottom(height, _peak(height)) -
-        _first.top(height, _peak(height));
+    final words = steps ? _first : _second;
+    final firstEnd = _first.area(height).bottom;
+    stage.clear = [
+      if (beat == RecapHillBeat.steps && t >= _answers && t < leaveAt)
+        _first.area(height).inflate(8),
+      if (beat == RecapHillBeat.trees && t >= _says && t < leaveAt)
+        _second.area(height).inflate(8),
+    ];
     // Lanterns carry on from where the first screen left them.
     final since = restFor(RecapHillBeat.steps, data) + tail + RecapTimings.textLeave;
     final lit = steps ? t - _answers : since - _answers + t;
@@ -506,7 +480,7 @@ class RecapHillView {
     canvas.save();
     canvas.translate(0, drop);
     final lanterns = _placed(height);
-    final clear = _clear(height, firstTop);
+    final clear = _clear(height);
     // The far and middle ones rise from behind the mountain; the near ones
     // float in front of it.
     _fly(canvas, height, lit, away, lanterns, clear, const [0, 1]);
@@ -533,7 +507,7 @@ class RecapHillView {
     final named = steps
         ? recapSpan(t, _answers, _answers + 0.4)
         : 1.0;
-    final shown = named * (1 - recapSpan(t - leaveAt, 0, RecapLayout.leave));
+    final shown = named * (1 - recapSpan(t - leaveAt, 0, RecapMotion.leave));
     if (shown > 0) {
       canvas.saveLayer(
           null,
@@ -542,79 +516,17 @@ class RecapHillView {
             ..colorFilter = dawn > 0.5
                 ? const ColorFilter.mode(Color(0xFF14235C), BlendMode.srcIn)
                 : null);
-      _name.paint(canvas,
-          Offset((w - _name.width) / 2, _nameAt(height) - _name.height / 2));
+      canvas.scale(recapUnit);
+      _name.paint(canvas, RecapSpace.screen / 2,
+          (_nameAt(height) / recapUnit) - RecapRole.label.cap / 2);
       canvas.restore();
     }
-    _words(canvas, t, textTop, t - leaveAt);
+    words.paint(
+        canvas, t, height, steps ? RecapTone.night : RecapTone.day,
+        leaveAt: leaveAt);
     _dialog?.paint(canvas, t, height, leaveAt,
-        foot: feet.dy - RecapDimens.torty.height * size - 26 + drop);
-    // Up in the morning sky until the tap.
-    _ending?.paint(canvas, t,
-        _ending!.top(height, RecapStage.feet(height) - 250), t - leaveAt);
-  }
-
-  /// The group, its number lit from inside on the first screen and shone
-  /// across once on the second.
-  void _words(Canvas canvas, double t, double top, double exit) {
-    final steps = beat == RecapHillBeat.steps;
-    final group = steps ? _first : _second;
-    final boxes = group.boxes(top);
-    final number = boxes[1];
-    final gone = 1 - recapSpan(exit, 0, RecapLayout.leave);
-    // One slow breath every 3s.
-    final breath = 0.5 - 0.5 * cos(stage.world.clock * 2 * pi / 3);
-    final shown = steps
-        ? recapSpan(t, _answers + 0.25, _answers + 0.8) * gone
-        : 0.0;
-    if (shown > 0) {
-      final reach = number.width * 0.85;
-      canvas.save();
-      canvas.translate(number.center.dx, number.center.dy);
-      canvas.scale(1, 0.65);
-      canvas.drawCircle(
-          Offset.zero,
-          reach,
-          Paint()
-            ..shader = ui.Gradient.radial(Offset.zero, reach, [
-              const Color(0xFFFFB45C)
-                  .withValues(alpha: (0.25 + 0.2 * breath) * shown),
-              const Color(0x00FFB45C),
-            ]));
-      canvas.restore();
-    }
-    canvas.saveLayer(null, Paint());
-    group.paint(canvas, t, top, exit);
-    // Only the digits take what is painted over them.
-    if (shown > 0) {
-      canvas.drawRect(
-          number,
-          Paint()
-            ..blendMode = BlendMode.srcATop
-            ..color = const Color(0xFFFFF4C8)
-                .withValues(alpha: 0.22 * breath * shown));
-    }
-    final shine = steps ? 0.0 : recapSpan(t, _says + 0.8, _says + 1.6);
-    if (shine > 0 && shine < 1) {
-      final x = number.left - 30 + (number.width + 60) * shine;
-      canvas.drawRect(
-          number,
-          Paint()
-            ..blendMode = BlendMode.srcATop
-            ..shader = ui.Gradient.linear(
-                Offset(x - 18, number.top), Offset(x + 18, number.top + 14),
-                const [
-                  Color(0x00FFFFFF),
-                  Color(0xCCFFFFFF),
-                  Color(0x00FFFFFF),
-                ],
-                const [
-                  0,
-                  0.5,
-                  1
-                ]));
-    }
-    canvas.restore();
+        foot: feet.dy - RecapDimens.torty.height * size - 28 + drop,
+        head: _mid);
   }
 
   /// Down out of the morning sky onto the sunny path, where he is walking.
@@ -637,7 +549,8 @@ class RecapHillView {
           .values[RecapPose.walk0.index + (_walked(t) ~/ 5) % 8];
       lift = 0;
     }
-    stage.torty(canvas, height, pose, lift: lift);
+    stage.torty(canvas, height, pose,
+        lift: lift, shift: RecapDimens.centreShift);
     canvas.restore();
   }
 
@@ -737,7 +650,7 @@ class RecapHillView {
   /// The trees on his hill, a wave outward from him.
   void _planted(Canvas canvas, double height, double t) {
     for (final tree in _trees) {
-      final far = (tree.dx - RecapDimens.tortyX).abs() / 260;
+      final far = (tree.dx - _mid).abs() / 260;
       final from = _wave + far.clamp(0.0, 1.0) * (_waveFor - 0.5);
       final grown =
           Curves.easeOutCubic.transform(recapSpan(t, from, from + 0.5));
@@ -821,8 +734,8 @@ class RecapHillView {
   /// Beside him at the top, then lit in his hands, then let go.
   void _lantern(Canvas canvas, double height, double t, double textEnd) {
     if (t < _topAt - 0.4) return;
-    final ground = Offset(RecapDimens.tortyX + 40, _peak(height) - 4);
-    final hands = Offset(RecapDimens.tortyX + 22, _peak(height) - 32);
+    final ground = Offset(_mid + 40, _peak(height) - 4);
+    final hands = Offset(_mid + 22, _peak(height) - 32);
     final here = recapSpan(t, _topAt - 0.4, _topAt);
     var at = Offset.lerp(ground, hands, _ease(t, _topAt + 0.1, _topAt + 0.8))!;
     final lit = recapSpan(t, _topAt + 0.8, _topAt + 1.2);

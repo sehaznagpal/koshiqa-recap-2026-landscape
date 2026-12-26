@@ -12,7 +12,7 @@ import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_four_texts.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_hour_sky.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
@@ -81,13 +81,12 @@ class RecapPatternView {
   RecapPatternView(this.beat, this.data, this.stage, double textScale) {
     switch (beat) {
       case RecapBeatOfDay.evening:
-        _evening = RecapEveningText(data.peakHour);
+        _evening = RecapEvening(data.peakHour);
         _dialog = RecapDialog(
             const RecapCue(RecapBeat.talk(RecapStrings.afternoonsAnswer),
-                RecapEveningText.says, double.infinity),
+                RecapEvening.says, double.infinity),
             stage,
-            textScale,
-            chapter: 2);
+            textScale);
         label = _evening!.label;
       case RecapBeatOfDay.bolt || RecapBeatOfDay.shoe:
         label = [for (final card in _cards) card.card.label].join(' ');
@@ -97,9 +96,12 @@ class RecapPatternView {
   final RecapBeatOfDay beat;
   final RecapDataEntity data;
   final RecapStage stage;
-  RecapEveningText? _evening;
+  RecapEvening? _evening;
   RecapDialog? _dialog;
   late final String label;
+
+  /// What the sky at that hour is.
+  static RecapHourSky hourSkyAt(int hour) => RecapEvening.skyAt(hour);
 
   late final List<_Find> _finds = switch (beat) {
     RecapBeatOfDay.evening => const [],
@@ -132,7 +134,7 @@ class RecapPatternView {
   /// The world's season under each beat, by the hour on the first.
   static RecapSeason skyFor(RecapBeatOfDay beat, RecapDataEntity data) =>
       beat == RecapBeatOfDay.evening &&
-              RecapEveningText.skyAt(data.peakHour) == RecapHourSky.night
+              RecapEvening.skyAt(data.peakHour) == RecapHourSky.night
           ? RecapSeason.midnight
           : RecapSeason.golden;
 
@@ -206,6 +208,9 @@ class RecapPatternView {
       stage.paint(canvas, height, sunk: sunk, behind: behind);
     } else {
       // The hour is the sun here.
+      stage.clear = [
+        if (t < leaveAt) evening.block.area(height).inflate(8),
+      ];
       stage.paint(canvas, height, sunk: sunk, sun: false, ground: false);
       evening.paintSky(canvas, t, height, leaveAt,
           scroll: _stopsAt(t), alone: _alone ?? false);
@@ -215,7 +220,7 @@ class RecapPatternView {
     canvas.restore();
 
     final feet = RecapStage.feet(height);
-    final at = Offset(RecapDimens.tortyX, feet);
+    final at = Offset(_tortyX(t), feet);
     final current = _current(t);
     Offset lies(_Find find) =>
         recapResting(find.x(min(t, find.at + _Find.arrive)), feet + 2);
@@ -230,14 +235,27 @@ class RecapPatternView {
       RecapPlay.paint(canvas, stage, current.item,
           g: since(current), lies: lies(current), at: at);
     }
-    _evening?.paint(canvas, t, height, leaveAt, scroll: _stopsAt(t));
-    _dialog?.paint(canvas, t, height, leaveAt);
+    _evening?.paint(canvas, t, height, leaveAt);
+    _dialog?.paint(canvas, t, height, leaveAt, head: _tortyX(t));
     for (var i = 0; i < _finds.length; i++) {
       _cards[i].paint(canvas, height,
           s: since(_finds[i]) - RecapPlay.card(_finds[i].item),
           exit: t - _gone(i, leaveAt),
           from: RecapPlay.end(_finds[i].item, at));
     }
+  }
+
+  /// He stands in the middle while the hour is read, and walks back to where
+  /// items are found as the bolt's screen begins.
+  double _tortyX(double t) {
+    const middle = RecapDimens.tortyX + RecapDimens.centreShift;
+    return switch (beat) {
+      RecapBeatOfDay.evening => middle,
+      RecapBeatOfDay.bolt => middle -
+          RecapDimens.centreShift *
+              Curves.easeInOut.transform(recapSpan(t, 0, _Find.seen)),
+      RecapBeatOfDay.shoe => RecapDimens.tortyX,
+    };
   }
 
   RecapPose _walk() => RecapPose.values[RecapPose.walk0.index +
@@ -276,7 +294,7 @@ class RecapPatternView {
   void _torty(
       Canvas canvas, double t, double height, double leaveAt, double breath) {
     final feet = RecapStage.feet(height);
-    const x = RecapDimens.tortyX;
+    final x = _tortyX(t);
     final find = _current(t);
     var bend = 0.0, across = 0.0, up = 0.0, lean = 0.0;
     if (find != null) {
@@ -289,7 +307,8 @@ class RecapPatternView {
     canvas.rotate(0.2 * bend + lean);
     canvas.scale(1 + 0.05 * bend, 1 - 0.18 * bend);
     canvas.translate(-x, -feet);
-    stage.torty(canvas, height, _pose(t, leaveAt), lift: breath);
+    stage.torty(canvas, height, _pose(t, leaveAt),
+        lift: breath, shift: x - RecapDimens.tortyX);
     canvas.restore();
   }
 
