@@ -15,6 +15,7 @@ import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_text_image.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
@@ -115,8 +116,8 @@ class RecapJourneyView {
     if (time < _previous) _previous = time;
     for (final pickup in journey.pickups) {
       final now = at - pickup.start, before = now - (time - _previous);
-      const grab = RecapPickup.opens + RecapCard.grab;
-      const lands = RecapPickup.opens + RecapCard.lands;
+      const grab = RecapPickup.grab;
+      final lands = RecapPickup.opensFor(pickup.item) + RecapCard.lands;
       if (before < grab && now >= grab) keys.cue(RecapKey.o);
       if (before < lands && now >= lands) keys.buzz();
     }
@@ -149,7 +150,7 @@ class RecapJourneyView {
     if (found == null) return 0;
     final (i, s) = found;
     final drop = journey.pickups[i].drop;
-    const opens = RecapPickup.opens;
+    final opens = RecapPickup.opensFor(journey.pickups[i].item);
     return Curves.easeInOut.transform(recapSpan(s, opens, opens + 0.6)) -
         Curves.easeInOut.transform(recapSpan(at, drop, drop + RecapCard.fall));
   }
@@ -262,9 +263,9 @@ class RecapJourneyView {
     words?.call();
     for (final (i, pickup) in journey.pickups.indexed) {
       _cards[i].paint(canvas, height,
-          s: at - pickup.start - RecapPickup.opens,
+          s: at - pickup.start - RecapPickup.opensFor(pickup.item),
           exit: at - pickup.drop,
-          from: RecapPickup.hands(hold.x, hold.feet));
+          from: RecapPlay.end(pickup.item, Offset(hold.x, hold.feet)));
     }
   }
 
@@ -273,7 +274,7 @@ class RecapJourneyView {
       double height) {
     for (final pickup in journey.pickups) {
       final s = at - pickup.start;
-      if (s >= RecapPickup.opens + RecapCard.takes) continue;
+      if (s >= RecapPickup.opensFor(pickup.item) + RecapCard.takes) continue;
       final left = screen(pickup.x);
       if (s >= 0 && left < _w + RecapPickup.size) {
         pickup.paintRays(canvas, stage, s, left, RecapStage.feet(height));
@@ -505,9 +506,14 @@ class RecapJourneyView {
     // Thrilled enough to bounce.
     final thrilled =
         pose == RecapPose.cheer ? 4 * sin(stage.world.clock * 7).abs() : 0.0;
+    var (across, up, lean) = (0.0, 0.0, 0.0);
+    if (found case (final i, final s)) {
+      (across, up, lean) =
+          RecapPlay.body(journey.pickups[i].item, s - RecapPickup.grab);
+    }
     canvas.save();
-    canvas.translate(hold.x, hold.feet);
-    canvas.rotate(0.22 * bend + 0.12 * nod);
+    canvas.translate(hold.x + across, hold.feet - up);
+    canvas.rotate(0.22 * bend + 0.12 * nod + lean);
     canvas.scale(1 + 0.06 * bend + 0.04 * squash,
         1 - 0.2 * bend - 0.07 * squash - 0.05 * nod);
     canvas.translate(-hold.x, -hold.feet);

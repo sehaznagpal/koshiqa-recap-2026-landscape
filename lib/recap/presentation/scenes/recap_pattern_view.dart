@@ -12,7 +12,6 @@ import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_four_texts.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
@@ -22,26 +21,31 @@ import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 /// Your pattern: one screen to a tap, each resting at [rest] and going on for
 /// [tail] after it.
 enum RecapBeatOfDay {
-  evening(6.6, 0.2),
-  bolt(6.6, 0.8),
-  // The shoe's card, then the mended heart's: see [restFor].
-  shoe(0, 0.8);
+  evening(0.2),
+  bolt(0.8),
+  // The shoe's card, then the mended heart's.
+  shoe(0.8);
 
-  const RecapBeatOfDay(this.rest, this.tail);
-  final double rest, tail;
+  const RecapBeatOfDay(this.tail);
+  final double tail;
 
   /// When it waits for the tap.
-  double restFor(RecapDataEntity data) => this != RecapBeatOfDay.shoe
-      ? rest
-      : (data.comebacks > 0 ? RecapPatternView.bandageAt : 0) +
-          _Find.opens +
-          RecapCard.settles +
-          0.5;
+  double restFor(RecapDataEntity data) {
+    double card(RecapItem item) =>
+        _Find.grab + RecapPlay.card(item) + RecapCard.settles + 0.5;
+    return switch (this) {
+      RecapBeatOfDay.evening => 6.6,
+      RecapBeatOfDay.bolt => card(RecapItem.bolt),
+      RecapBeatOfDay.shoe => data.comebacks > 0
+          ? RecapPatternView.bandageAt + card(RecapItem.bandage)
+          : card(RecapItem.shoe),
+    };
+  }
 }
 
 /// An item on the path, found [at] that time: it scrolls into view as he
-/// walks, he notices it, wonders, walks over and stops. Its card appears and
-/// he picks it up.
+/// walks, he notices it, wonders, walks over and stops. He picks it up, plays
+/// with it and its card appears.
 class _Find {
   const _Find(this.item, this.at, this.reacts);
   final RecapItem item;
@@ -54,8 +58,8 @@ class _Find {
   static const double over = 1.8;
   static const double arrive = 3;
 
-  /// When its card appears.
-  static const double opens = 3.1;
+  /// When he takes hold of it.
+  static const double grab = 3.2;
 
   /// How far the path moves before he stops, and on to the item.
   static const double first = 80, second = 167;
@@ -105,7 +109,7 @@ class RecapPatternView {
     RecapBeatOfDay.shoe => [
         const _Find(RecapItem.shoe, 0, RecapPose.proud),
         if (data.comebacks > 0)
-          const _Find(RecapItem.bandage, bandageAt, RecapPose.happy),
+          _Find(RecapItem.bandage, bandageAt, RecapPose.happy),
       ],
   };
 
@@ -115,8 +119,11 @@ class RecapPatternView {
   ];
 
   /// The shoe's card is read and leaves, and the path goes on to the heart.
-  static const double _closes = _Find.opens + RecapCard.settles + 1.8;
-  static const double bandageAt = _closes + RecapCard.fall;
+  static final double _closes = _Find.grab +
+      RecapPlay.card(RecapItem.shoe) +
+      RecapCard.settles +
+      1.8;
+  static final double bandageAt = _closes + RecapCard.fall;
 
   /// When the tap, or its own time, sends a find's card away.
   double _gone(int i, double leaveAt) =>
@@ -176,9 +183,11 @@ class RecapPatternView {
     bool crossed(double at) => _previous < at && time >= at && at < leaveAt;
     _dialog?.sound(_previous, time, leaveAt, keys);
     for (final find in _finds) {
-      final opens = find.at + _Find.opens;
-      if (crossed(opens + RecapCard.grab)) keys.cue(RecapKey.o);
-      if (crossed(opens + RecapCard.lands)) keys.buzz();
+      final grab = find.at + _Find.grab;
+      if (crossed(grab)) keys.cue(RecapKey.o);
+      if (crossed(grab + RecapPlay.card(find.item) + RecapCard.lands)) {
+        keys.buzz();
+      }
     }
     _previous = time;
   }
@@ -206,28 +215,28 @@ class RecapPatternView {
     canvas.restore();
 
     final feet = RecapStage.feet(height);
-    final hands = RecapPickup.hands(RecapDimens.tortyX, feet);
+    final at = Offset(RecapDimens.tortyX, feet);
     final current = _current(t);
     Offset lies(_Find find) =>
         recapResting(find.x(min(t, find.at + _Find.arrive)), feet + 2);
-    double since(_Find find) => t - find.at - _Find.opens;
+    double since(_Find find) => t - find.at - _Find.grab;
     // Only the next one to be picked up is lit, from the start of its turn.
     if (current != null) {
       recapFindRays(canvas, stage,
-          s: since(current), lies: lies(current), since: t - current.at);
+          g: since(current), lies: lies(current), since: t - current.at);
     }
     _torty(canvas, t, height, leaveAt, breath);
     if (current != null) {
-      recapFindItem(canvas, stage, current.item,
-          s: since(current), lies: lies(current), hands: hands);
+      RecapPlay.paint(canvas, stage, current.item,
+          g: since(current), lies: lies(current), at: at);
     }
     _evening?.paint(canvas, t, height, leaveAt, scroll: _stopsAt(t));
     _dialog?.paint(canvas, t, height, leaveAt);
     for (var i = 0; i < _finds.length; i++) {
       _cards[i].paint(canvas, height,
-          s: since(_finds[i]),
+          s: since(_finds[i]) - RecapPlay.card(_finds[i].item),
           exit: t - _gone(i, leaveAt),
-          from: hands);
+          from: RecapPlay.end(_finds[i].item, at));
     }
   }
 
@@ -259,10 +268,9 @@ class RecapPatternView {
     if (s < _Find.seen) return _walk();
     if (s < _Find.over) return RecapPose.thinking;
     if (s < _Find.arrive) return _walk();
-    final g = s - _Find.opens;
-    if (g < RecapCard.grab) return _stand();
-    if (g < RecapCard.takes + 0.15) return RecapPose.hold;
-    return find.reacts;
+    final g = s - _Find.grab;
+    if (g < 0) return _stand();
+    return RecapPlay.pose(find.item, g) ?? find.reacts;
   }
 
   void _torty(
@@ -270,16 +278,15 @@ class RecapPatternView {
     final feet = RecapStage.feet(height);
     const x = RecapDimens.tortyX;
     final find = _current(t);
-    var bend = 0.0;
+    var bend = 0.0, across = 0.0, up = 0.0, lean = 0.0;
     if (find != null) {
-      final g = t - find.at - _Find.opens;
-      bend = sin(pi *
-              recapSpan(g, RecapCard.grab - 0.2, RecapCard.grab + 0.25))
-          .clamp(0.0, 1.0);
+      final g = t - find.at - _Find.grab;
+      bend = sin(pi * recapSpan(g, -0.2, 0.25)).clamp(0.0, 1.0);
+      (across, up, lean) = RecapPlay.body(find.item, g);
     }
     canvas.save();
-    canvas.translate(x, feet);
-    canvas.rotate(0.2 * bend);
+    canvas.translate(x + across, feet - up);
+    canvas.rotate(0.2 * bend + lean);
     canvas.scale(1 + 0.05 * bend, 1 - 0.18 * bend);
     canvas.translate(-x, -feet);
     stage.torty(canvas, height, _pose(t, leaveAt), lift: breath);

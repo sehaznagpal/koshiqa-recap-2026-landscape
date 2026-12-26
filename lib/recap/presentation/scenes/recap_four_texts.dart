@@ -27,7 +27,6 @@ class RecapStepsText {
     _first = lines(RecapStrings.stepsLead);
     _lead = lines(RecapStrings.youWalked);
     _tail = lines(RecapStrings.stepsYear);
-    _note = lines(_far(number), style.copyWith(fontSize: 16));
     final big = RecapType.key(number.length > 4
             ? RecapLayout.longNumber
             : RecapLayout.number)
@@ -54,20 +53,19 @@ class RecapStepsText {
 
   // The first line is all in by 0.62 and is held 1.5 before it leaves.
   static const double _turn = 2.15, thenAt = 2.5, rollAt = 3;
-  static const double rest = 6.8;
+
+  /// When the whole stat has landed.
+  static const double landed = rollAt + 1.8;
 
   final String number;
-  late final List<RecapPlainLine> _first, _lead, _tail, _note;
+  late final List<RecapPlainLine> _first, _lead, _tail;
   late final RecapInkLine _number;
   final List<(double, double)> _at = [];
   final Map<String, RecapTextImage> _glyphs = {};
 
-  static String _far(String number) =>
-      RecapStrings.howFar(int.parse(number.replaceAll(',', '')));
-
   static String labelOf(String number) =>
       '${RecapStrings.stepsLead} ${RecapStrings.youWalked} $number '
-      '${RecapStrings.stepsYear} ${_far(number)}';
+      '${RecapStrings.stepsYear}';
 
   void paint(Canvas canvas, double t, double height, double leaveAt, Color sky) {
     final ink = RecapPlainInk.on(sky);
@@ -103,11 +101,6 @@ class RecapStepsText {
     y = block.bottom + recapTailGap;
     for (final line in _tail) {
       recapLand(canvas, line, y, ink.text, t - rollAt - 1.45);
-      y += line.height;
-    }
-    y += recapNoteGap;
-    for (final line in _note) {
-      recapLand(canvas, line, y, ink.text, t - rollAt - 2.1);
       y += line.height;
     }
     canvas.restore();
@@ -149,7 +142,7 @@ class RecapStepsText {
   }
 
   void dispose() {
-    for (final line in [..._first, ..._lead, ..._tail, ..._note]) {
+    for (final line in [..._first, ..._lead, ..._tail]) {
       line.dispose();
     }
     for (final image in _glyphs.values) {

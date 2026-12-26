@@ -26,6 +26,10 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
     return "That's ${km.round()} km, on foot.";
   }
 
+  static const String topOne = "You're in the top 1% on Koshiqa.";
+  static String aheadOf(int percentile) =>
+      "You're ahead of $percentile% of people on Koshiqa.";
+
   // Everyone's totals, under the person's own.
   static String treesTogether(String n) => 'Together, we planted $n trees.';
   static String peopleTogether(String n) =>
@@ -121,12 +125,9 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String backpackMessage = 'We clearly need to build more.';
 
 
-  static const String yours =
-      "That's everything you left behind. Here, they're yours.";
   static const String sameTime = 'Same time next year?';
-  static const String endingUnit = 'steps.';
-  static const String endingFirst = 'And you only ever took them';
-  static const String endingSecond = 'one at a time.';
+  static String whatAYear(String name) => 'What a year, $name.';
+  static const String everyOne = 'steps, and every one was yours.';
   static const String titleLine = 'RECAP 2026';
   static String cardOwner(String name) => "${name.toUpperCase()}'S";
   static const Map<String, String> cardNames = {

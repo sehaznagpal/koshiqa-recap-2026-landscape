@@ -83,8 +83,8 @@ class RecapSideView {
 
   /// The way in, before the first jump.
   static final double _intro = _through + _up + 0.1;
-  /// From landing to the card appearing.
-  static const double _react = 0.4;
+  /// From landing to taking hold of the item.
+  static const double _react = 0.6;
   static const double _drop = RecapCard.fall;
   static const double _down = 7;
 
@@ -110,7 +110,10 @@ class RecapSideView {
   /// When the screen waits for its tap, or for the way down, ends.
   static double restOf(int step, List<RecapItem> items) {
     if (step >= items.length) return _down;
-    return _landAt(step, items[step]) + _react + RecapCard.settles;
+    return _landAt(step, items[step]) +
+        _react +
+        RecapPlay.card(items[step]) +
+        RecapCard.settles;
   }
 
   static const double tail = _drop;
@@ -186,8 +189,11 @@ class RecapSideView {
     if (step < items.length) {
       final land = _landAt(step, items[step]);
       if (crossed(_leaves(step, items[step]))) keys.cue(RecapKey.up);
-      if (crossed(land + _react + RecapCard.grab)) keys.cue(RecapKey.o);
-      if (crossed(land + _react + RecapCard.lands)) keys.buzz();
+      if (crossed(land + _react)) keys.cue(RecapKey.o);
+      if (crossed(
+          land + _react + RecapPlay.card(items[step]) + RecapCard.lands)) {
+        keys.buzz();
+      }
     }
     _previous = time;
   }
@@ -465,10 +471,10 @@ class RecapSideView {
       _cloud(canvas, at.dx + inward * 20, at.dy + sink,
           _widths[k % _widths.length], alpha);
       // Waiting on it, part hidden by a puff.
-      final picked = t >= land + _react + RecapCard.grab;
+      final picked = t >= land + _react;
       if (k == step + 1) {
         recapFindRays(canvas, stage,
-            s: t - land - _react,
+            g: t - land - _react,
             lies: Offset(at.dx + inward * 62, at.dy - 26 + sink),
             since: t - _from(step));
       }
@@ -497,11 +503,12 @@ class RecapSideView {
     final end = _at(step + 1, camera, height);
 
     final sky = _skyAt(camera);
-    final opens = land + _react;
-    final shown = _ease(t, opens + RecapCard.takes, opens + 1.8) *
+    final grab = land + _react;
+    final opens = grab + RecapPlay.card(item);
+    final shown = _ease(t, opens, opens + 0.9) *
         (1 - (t > leaveAt ? recapSpan(t, leaveAt, leaveAt + _drop) : 0));
     final dawn =
-        item == RecapItem.clock ? _ease(t, opens, opens + 1.5) : 0.0;
+        item == RecapItem.clock ? _ease(t, grab, grab + 1.5) : 0.0;
     canvas.save();
     if (shown > 0.01) {
       canvas.saveLayer(
@@ -550,7 +557,7 @@ class RecapSideView {
     _card!.paint(canvas, height,
         s: t - opens,
         exit: t - leaveAt,
-        from: Offset(end.dx + face * 26, end.dy - 46));
+        from: RecapPlay.end(item, end, face));
   }
 
   void _image(Canvas canvas, RecapItem item, Offset centre, double side,
@@ -633,57 +640,27 @@ class RecapSideView {
     final flip = jump.turned ? way < 0 : at.dx > _w / 2;
     final s = t - land;
     final g = s - _react;
-    if (p >= 1 && g >= RecapCard.grab && g < RecapCard.takes + 0.15) {
-      pose = RecapPose.hold;
+    var lean = 0.0;
+    var shift = Offset.zero;
+    if (p >= 1 && g >= 0) {
+      final since = g - RecapPlay.card(item) - RecapCard.takes - 0.15;
+      pose = RecapPlay.pose(item, g) ??
+          (since > 1.2 ? _stand() : RecapPose.cheer);
+      final (across, up, tip) = RecapPlay.body(item, g);
+      shift = Offset(across, -up);
+      lean = tip;
     }
-    const after = _react + RecapCard.takes + 0.15;
-    if (p >= 1 && s >= after) {
-      final since = s - after;
-      pose = switch (item) {
-        RecapItem.whistle => since < 0.3
-            ? RecapPose.curious
-            : (since < 0.8 ? RecapPose.zapped : RecapPose.laugh),
-        RecapItem.gloves =>
-          since < 1 ? RecapPose.laugh : RecapPose.proud,
-        RecapItem.bingo => since < 0.45
-            ? RecapPose.wink
-            : (since < 1
-                ? RecapPose.curious
-                : (since < 2.2 ? RecapPose.dizzy : RecapPose.laugh)),
-        RecapItem.clock => since < 0.4
-            ? RecapPose.yawn
-            : (since < 1 ? RecapPose.zapped : RecapPose.happy),
-        _ => RecapPose.cheer,
-      };
-      if (since > 2.4) pose = _stand();
-    }
-    var sx = jump.sx, sy = jump.sy;
-    // The whistle makes him jump, on the spot.
-    if (item == RecapItem.whistle && p >= 1 && s >= after) {
-      final hop = RecapJump.at(s - after - 0.3 + RecapJump.crouch,
-          air: 0.3, from: end, to: end, high: 16);
-      if (s >= after + 0.3 - RecapJump.crouch) {
-        at = hop.at;
-        sx = hop.sx;
-        sy = hop.sy;
-      }
-    }
-    _torty(canvas, height, at - Offset(0, p >= 1 ? breath : 0), pose,
-        sx: sx, sy: sy, turn: turn, flip: flip);
+    _torty(canvas, height, at + shift - Offset(0, p >= 1 ? breath : 0), pose,
+        sx: jump.sx, sy: jump.sy, turn: turn, lean: lean, flip: flip);
     RecapJump.puff(canvas, end, s);
-    if (p >= 1 && g >= RecapCard.grab && g < RecapCard.takes) {
-      _holding(canvas, item, end, g);
+    if (p >= 1 && g >= 0) {
+      final face = end.dx > _w / 2 ? -1.0 : 1.0;
+      RecapPlay.paint(canvas, stage, item,
+          g: g,
+          lies: end + Offset(62 * face, -26),
+          at: end,
+          face: face);
     }
-  }
-
-  /// From the cloud to his hands, until the card takes it.
-  void _holding(Canvas canvas, RecapItem item, Offset feet, double g) {
-    final face = feet.dx > _w / 2 ? -1.0 : 1.0;
-    final at = Offset.lerp(
-        feet + Offset(62 * face, -26),
-        feet + Offset(26 * face, -46),
-        _ease(g, RecapCard.grab, RecapCard.grab + 0.35))!;
-    _image(canvas, item, at, RecapStage.small, flip: face < 0);
   }
 
   // The way down.

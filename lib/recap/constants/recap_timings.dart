@@ -27,6 +27,9 @@ abstract final class RecapTimings {
   static const double lineStagger = 0.2;
   static const double countUp = 0.9;
 
+  /// From "Let's walk": into the screen, then the tiles turn.
+  static const double intoScreen = 0.9, turned = intoScreen + 0.9;
+
   /// The opening chapter.
   static const double statCount = 1.2;
   static const double liftAway = 0.4;

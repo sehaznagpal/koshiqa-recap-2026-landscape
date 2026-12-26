@@ -27,6 +27,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_scenery.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_side_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_stat_view.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_tiles.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_trophy.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
@@ -198,6 +199,9 @@ class RecapScriptScene extends RecapScene {
         : RecapTimings.weatherLead;
     if (_journey case final journey?) {
       journey.advance(time, dt, keys, resting: resting, blend: spec.blend);
+      for (final dialog in _dialogs) {
+        dialog.sound(_previous, time, leaveAt, keys);
+      }
       _previous = time;
       return;
     }
@@ -225,17 +229,27 @@ class RecapScriptScene extends RecapScene {
     }
     final next = _onward;
     final gone = next == null ? -1.0 : time - _crossAt;
+    // Under the turned tiles the world is already summer.
+    final turn = spec.pressAt;
+    if (turn != null &&
+        time >= turn + RecapTimings.turned &&
+        stage.world.season == RecapSeason.winter) {
+      stage.world
+        ..startIn(RecapSeason.openSky)
+        ..groundIn(RecapLandSet.open);
+    }
     // The sky turns and the petals thin as he crosses.
     final onward = next != null && gone > 0
         ? next.journey.lands.first.season
         : null;
-    final turning = spec.blend == RecapTimings.seasonTurn;
     stage.world.advance(
       dt,
       sky: onward ?? RecapScreenSpec.at(spec.seasons, time),
       falling: onward != null
           ? RecapSeason.openSky
-          : RecapScreenSpec.at(spec.seasons, time + lead),
+          // The welcome's snow lasts until its tiles turn.
+          : RecapScreenSpec.at(
+              spec.seasons, time + (turn == null ? lead : 0)),
       // The world waits while he walks out of it.
       // At rest he stands; a tap sets him off at once.
       targetSpeed: onward != null || resting || _off(time, leaveAt) != null
@@ -248,11 +262,7 @@ class RecapScriptScene extends RecapScene {
                   RecapTimings.walkSpeed, RecapScreenSpec.at(spec.speeds, time))
               : RecapScreenSpec.at(spec.speeds, time),
       blend: onward != null ? recapCrossing : spec.blend,
-      fade: onward != null
-          ? recapCrossing
-          : turning
-              ? spec.blend
-              : RecapTimings.weatherFade,
+      fade: onward != null ? recapCrossing : RecapTimings.weatherFade,
       glimmer: spec.glimmer,
       ground: _land(time),
     );
@@ -351,6 +361,9 @@ class RecapScriptScene extends RecapScene {
             for (final stat in _stats) {
               stat.paint(canvas, t, height, leaveAt);
             }
+            for (final dialog in _dialogs) {
+              dialog.paint(canvas, t, height, leaveAt);
+            }
           });
       return;
     }
@@ -401,7 +414,7 @@ class RecapScriptScene extends RecapScene {
     }
 
     final road = _road;
-    stage.paint(canvas, height,
+    void scene(Canvas canvas, RecapStage stage) => stage.paint(canvas, height,
         behind: road == null
             ? null
             : () => road.middle(
@@ -410,7 +423,32 @@ class RecapScriptScene extends RecapScene {
                 RecapStage.feet(height),
                 stage.world.scroll,
                 (_) => 0));
-    stage.weather(canvas, height);
+    void title(Canvas canvas) {
+      for (final block in _blocks) {
+        block.paint(canvas, t, height, leaveAt: leaveAt, pressAt: spec.pressAt);
+      }
+    }
+
+    // After "Let's walk" the snow and the title turn over into summer.
+    final pressed = spec.pressAt;
+    final since =
+        pressed == null ? -1.0 : t - pressed - RecapTimings.intoScreen;
+    final turning = since > 0 && since < RecapTiles.lasts;
+    if (turning) {
+      final feet = RecapStage.feet(height);
+      RecapTiles.paint(canvas, height,
+          since: since,
+          from: Offset(RecapDimens.tortyX, feet - 60),
+          front: (canvas) {
+            scene(canvas, stage);
+            stage.weather(canvas, height);
+            title(canvas);
+          },
+          back: (canvas) => scene(canvas, _summer()));
+    } else {
+      scene(canvas, stage);
+    }
+    if (!turning) stage.weather(canvas, height);
     final lying = spec.lying;
     if (lying != null) {
       RecapTrophy.paintLying(canvas, stage, height,
@@ -422,9 +460,8 @@ class RecapScriptScene extends RecapScene {
             ? 0
             : _bob(t) + (frame.resting ? _breath : 0),
         shift: shift);
-    for (final block in _blocks) {
-      block.paint(canvas, t, height, leaveAt: leaveAt, pressAt: spec.pressAt);
-    }
+    // The title leaves with the tiles.
+    if (since <= 0) title(canvas);
     for (final stat in _stats) {
       stat.paint(canvas, t, height, leaveAt);
     }
@@ -432,6 +469,18 @@ class RecapScriptScene extends RecapScene {
       dialog.paint(canvas, t, height, leaveAt);
     }
     _steps?.paint(canvas, t, height, leaveAt, stage.world.theme.sky[1]);
+  }
+
+  RecapStage? _back;
+
+  /// The open land the welcome turns into, standing where the world is.
+  RecapStage _summer() {
+    final back = _back ??= RecapStage(stage.art);
+    back.world
+      ..startIn(RecapSeason.openSky)
+      ..clock = stage.world.clock
+      ..scroll = stage.world.scroll;
+    return back;
   }
 
   /// He sets off once the trophy is in his shell.
@@ -597,12 +646,11 @@ class RecapScriptScene extends RecapScene {
     view.paint(canvas, t, height);
   }
 
-  /// The opening chapter's open land is drawn for its season.
+  /// The opening chapter's land is drawn for its season.
   RecapLandSet? _land(double time) {
     if (spec.chapter != 0) return _lands[spec.chapter];
     return switch (RecapScreenSpec.at(spec.seasons, time)) {
       RecapSeason.winter => RecapLandSet.snow,
-      RecapSeason.blossom => RecapLandSet.bloom,
       _ => RecapLandSet.open,
     };
   }

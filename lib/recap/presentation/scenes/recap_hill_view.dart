@@ -28,10 +28,10 @@ enum RecapHillBeat { steps, trees, down }
 class _Lantern {
   _Lantern(this.kind, this.rest, this.at, this.phase);
 
-  /// 0 small to 2 large.
+  /// 0 back, 1 middle, 2 front.
   final int kind;
 
-  /// Where it settles, when it rises and where its flicker starts.
+  /// Where it starts, when it comes out and where its flicker starts.
   final Offset rest;
   final double at, phase;
 }
@@ -97,22 +97,19 @@ class RecapHillView {
       _ending = RecapSkyGroup([
         RecapSkyRow([
           (
+            RecapStrings.whatAYear(data.userName),
+            dark(type.bodyAt(RecapLayout.support))
+          )
+        ], at: _counted),
+        RecapSkyRow([
+          (
             NumberFormat.decimalPattern('en_IN').format(data.totalSteps),
             type.displayAt(RecapLayout.longNumber).copyWith(color: white)
           )
-        ], at: _counted, block: crimson),
-        RecapSkyRow([
-          (
-            RecapStrings.endingUnit,
-            dark(type.subAt(RecapLayout.statement))
-          )
-        ], at: _counted + 0.15),
+        ], at: _counted + 0.8, block: crimson, gap: RecapLayout.punch),
         RecapSkyRow(
-            [(RecapStrings.endingFirst, dark(type.bodyAt(RecapLayout.support)))],
-            at: _counted + 1.2, gap: RecapLayout.punch),
-        RecapSkyRow(
-            [(RecapStrings.endingSecond, dark(type.bodyAt(RecapLayout.support)))],
-            at: _counted + 1.3),
+            [(RecapStrings.everyOne, dark(type.bodyAt(RecapLayout.support)))],
+            at: _counted + 1),
       ], textScale);
     }
     label = switch (beat) {
@@ -131,11 +128,10 @@ class RecapHillView {
   RecapSkyGroup? _ending;
   late final String label;
 
-  /// On the way down: the year's steps, then what he asks once they are in.
+  /// On the way down: the words, then about a second after they land, what he
+  /// asks.
   static const double _counted = 1.5;
-  static const double asks = _counted + 2.3;
-  static final double endingGone = max(arrives + 0.2,
-      asks + recapTalkLength(RecapStrings.sameTime) + RecapTimings.settled);
+  static const double asks = _counted + 2.5;
 
   static const double _climbAt = 0, _topAt = 3.8;
 
@@ -385,63 +381,67 @@ class RecapHillView {
   List<_Lantern>? _lanterns;
   double _lanternsFor = 0;
 
-  /// The three sizes, small to large: how big, how far the glow reaches and
-  /// how fast they drift up.
-  static const List<(Size, double, double)> _sizes = [
-    (Size(14, 18), 16, 1.6),
-    (Size(22, 28), 25, 2.6),
-    (Size(32, 40), 37, 3.6),
+  /// The three depths, far to near: how big, how far the glow reaches and how
+  /// strong it is, how fast it drifts up and how much night lies over it.
+  static const List<(Size, double, double, double, double)> _depths = [
+    (Size(14, 18), 0, 0, 3, 0.45),
+    (Size(22, 28), 22, 0.25, 4.5, 0.2),
+    (Size(32, 40), 37, 0.6, 6, 0),
   ];
 
-  /// How long the drift is planned for.
-  static const double _drifts = 10;
+  /// Back, middle and front.
+  static const List<int> _many = [14, 9, 5];
 
-  /// Spread evenly over the whole sky, none behind a letter or over him,
-  /// placed once for [height].
-  List<_Lantern> _placed(double height, double textTop) {
+  /// The band they drift round in, from just off the top.
+  static const double _ceiling = -40;
+
+  /// Spread evenly over the whole screen, placed once for [height].
+  List<_Lantern> _placed(double height) {
     if (_lanterns != null && _lanternsFor == height) return _lanterns!;
     _lanternsFor = height;
     final random = Random(7);
-    const x = RecapDimens.tortyX;
-    final taken = [
-      ..._first.boxes(textTop),
-      Rect.fromCenter(
-          center: Offset(RecapDimens.designWidth / 2, _nameAt(height)),
-          width: _name.width,
-          height: _name.height),
-      _moon,
-      Rect.fromLTRB(x - 36, _peak(height) - 96, x + 36, _peak(height)),
+    final tall = height - 60;
+    final spots = [
+      for (final at in _scatter(
+          random, _many.reduce((a, b) => a + b), 66,
+          tall: tall))
+        Offset(18 + at.dx * (RecapDimens.designWidth - 36), 40 + at.dy * tall)
+    ]..shuffle(random);
+    // The front ones lean low, some of them over the mountain.
+    final low = [...spots]..sort((a, b) => b.dy.compareTo(a.dy));
+    final front = [
+      ...(low.take(9).toList()..shuffle(random)).take(3),
     ];
-    final found = <_Lantern>[];
-    for (final (kind, count, apart) in const [
-      (2, 6, 80.0),
-      (1, 10, 58.0),
-      (0, 12, 44.0),
-    ]) {
-      final (size, _, speed) = _sizes[kind];
-      var near = apart;
-      var placed = 0;
-      for (var tries = 1; placed < count && tries < 8000; tries++) {
-        if (tries % 300 == 0) near *= 0.85;
-        final across = 20 +
-            random.nextDouble() * (RecapDimens.designWidth - 40);
-        final low = _ground(height, across) - size.height;
-        final at = Offset(across, 24 + random.nextDouble() * (low - 24));
-        // Clear all the way up its drift.
-        final swept = Rect.fromLTRB(
-            at.dx - size.width / 2 - 4,
-            at.dy - size.height / 2 - speed * _drifts,
-            at.dx + size.width / 2 + 4,
-            at.dy + size.height / 2);
-        if (taken.any((box) => box.overlaps(swept))) continue;
-        if (found.any((other) => (other.rest - at).distance < near)) continue;
-        found.add(_Lantern(kind, at, random.nextDouble() * 2,
-            random.nextDouble() * 2 * pi));
-        placed++;
-      }
-    }
-    return _lanterns = found;
+    front.addAll(
+        spots.where((at) => !front.contains(at)).take(_many[2] - front.length));
+    final others = spots.where((at) => !front.contains(at)).toList();
+    return _lanterns = [
+      for (final (i, at) in [
+        ...others.take(_many[0]),
+        ...others.skip(_many[0]),
+        ...front,
+      ].indexed)
+        _Lantern(
+            i < _many[0] ? 0 : (i < _many[0] + _many[1] ? 1 : 2),
+            at,
+            random.nextDouble() * 2,
+            random.nextDouble() * 2 * pi),
+    ];
   }
+
+  /// What no lantern may pass behind or over: the words, the progress bar, the
+  /// name, the moon and his face.
+  List<Rect> _clear(double height, double textTop) => [
+        ..._first.boxes(textTop),
+        const Rect.fromLTRB(0, -100, RecapDimens.designWidth, 56),
+        Rect.fromCenter(
+            center: Offset(RecapDimens.designWidth / 2, _nameAt(height)),
+            width: _name.width,
+            height: _name.height),
+        _moon,
+        Rect.fromLTRB(RecapDimens.tortyX - 36, _peak(height) - 96,
+            RecapDimens.tortyX + 36, _peak(height) - 30),
+      ];
 
   /// How far the climb has got.
   double _climb(double t) =>
@@ -505,9 +505,14 @@ class RecapHillView {
     final away = steps ? 0.0 : t;
     canvas.save();
     canvas.translate(0, drop);
-    _fly(canvas, height, lit, away, _placed(height, firstTop));
+    final lanterns = _placed(height);
+    final clear = _clear(height, firstTop);
+    // The far and middle ones rise from behind the mountain; the near ones
+    // float in front of it.
+    _fly(canvas, height, lit, away, lanterns, clear, const [0, 1]);
     _land(canvas, height, climb, dawn);
     if (!steps) _planted(canvas, height, t);
+    _fly(canvas, height, lit, away, lanterns, clear, const [2]);
 
     final feet = Offset(x, _ground(height, x, climb));
     final size = 1 - (1 - _small) * climb;
@@ -545,11 +550,8 @@ class RecapHillView {
     _dialog?.paint(canvas, t, height, leaveAt,
         foot: feet.dy - RecapDimens.torty.height * size - 26 + drop);
     // Up in the morning sky until the tap.
-    _ending?.paint(
-        canvas,
-        t,
-        _ending!.top(height, RecapStage.feet(height) - 250),
-        t - min(leaveAt, endingGone));
+    _ending?.paint(canvas, t,
+        _ending!.top(height, RecapStage.feet(height) - 250), t - leaveAt);
   }
 
   /// The group, its number lit from inside on the first screen and shone
@@ -752,55 +754,66 @@ class RecapHillView {
     }
   }
 
-  /// A lantern [kind] big at [at], in its soft glow.
+  /// A lantern [kind] deep at [at], in whatever glow that depth has.
   void _skyLantern(
       Canvas canvas, int kind, Offset at, double alpha, double flicker) {
     if (alpha <= 0) return;
-    final (size, reach, _) = _sizes[kind];
-    final heart = at + Offset(0, size.height * 0.075);
-    const warm = Color(0xFFFFB04A);
-    canvas.drawCircle(
-        heart,
-        reach,
-        Paint()
-          ..shader = ui.Gradient.radial(heart, reach, [
-            warm.withValues(alpha: 0.6 * alpha * flicker),
-            warm.withValues(alpha: 0.24 * alpha * flicker),
-            warm.withValues(alpha: 0),
-          ], const [
-            0,
-            0.5,
-            1
-          ]));
+    final (size, reach, glow, _, night) = _depths[kind];
+    if (glow > 0) {
+      final heart = at + Offset(0, size.height * 0.075);
+      const warm = Color(0xFFFFB04A);
+      canvas.drawCircle(
+          heart,
+          reach,
+          Paint()
+            ..shader = ui.Gradient.radial(heart, reach, [
+              warm.withValues(alpha: glow * alpha * flicker),
+              warm.withValues(alpha: glow * 0.4 * alpha * flicker),
+              warm.withValues(alpha: 0),
+            ], const [
+              0,
+              0.5,
+              1
+            ]));
+    }
     stage.sprite(
         canvas,
         stage.art.lanterns[kind],
         Rect.fromCenter(center: at, width: size.width, height: size.height),
-        alpha);
+        alpha,
+        night > 0 ? const Color(0xFF0F1B4D).withValues(alpha: night) : null);
   }
 
-  /// Every lantern, up from behind the hill and drifting on upward.
+  /// The lanterns [depths] deep, drifting up and round, each fading out before
+  /// it reaches anything it must not cross and back in above it.
   void _fly(Canvas canvas, double height, double lit, double away,
-      List<_Lantern> lanterns) {
+      List<_Lantern> lanterns, List<Rect> clear, List<int> depths) {
     if (lit <= 0) return;
     final clock = stage.world.clock;
     for (final (i, lantern) in lanterns.indexed) {
-      if (lit < lantern.at) continue;
+      if (lit < lantern.at || !depths.contains(lantern.kind)) continue;
       final since = lit - lantern.at;
-      final (size, _, speed) = _sizes[lantern.kind];
+      final (size, _, _, speed, _) = _depths[lantern.kind];
       final x = lantern.rest.dx + sin(clock * 0.5 + lantern.phase) * 2;
-      final start = _ground(height, lantern.rest.dx) + 40;
+      final round = height + size.height - _ceiling;
+      final drifted =
+          _ceiling + (lantern.rest.dy - _ceiling - speed * since) % round;
       // Up and out of the top once the next screen begins.
       final delay = (i % 7) * 0.07;
       final up = Curves.easeInCubic
               .transform(recapSpan(away, 0.2 + delay, 2.4 + delay)) *
-          (lantern.rest.dy + 80);
-      final y = lantern.rest.dy +
-          (start - lantern.rest.dy) * exp(-since / 0.9) -
-          speed * min(since, _drifts) -
-          up;
+          (drifted + 80);
+      final y = drifted + 30 * exp(-since / 0.9) - up;
       if (y < -size.height) continue;
-      _skyLantern(canvas, lantern.kind, Offset(x, y), recapSpan(since, 0, 0.8),
+      var alpha = recapSpan(since, 0, 0.8);
+      final box = Rect.fromCenter(
+          center: Offset(x, y), width: size.width, height: size.height);
+      for (final keep in clear) {
+        if (box.right < keep.left - 6 || box.left > keep.right + 6) continue;
+        final apart = max(0.0, max(keep.top - box.bottom, box.top - keep.bottom));
+        alpha *= recapSpan(apart, 4, 28);
+      }
+      _skyLantern(canvas, lantern.kind, Offset(x, y), alpha,
           0.85 + 0.15 * sin(clock * (3 + lantern.phase) + lantern.phase));
     }
   }
@@ -820,7 +833,7 @@ class RecapHillView {
         sin(gone * 1.4) * 8 + gone * 4, -rise * (1 - exp(-gone / 5)));
     // Dark until it takes.
     if (lit < 1) {
-      final (size, _, _) = _sizes[2];
+      final (size, _, _, _, _) = _depths[2];
       stage.sprite(
           canvas,
           stage.art.lanterns[2],

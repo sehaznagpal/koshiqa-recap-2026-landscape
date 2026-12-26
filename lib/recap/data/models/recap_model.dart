@@ -21,6 +21,7 @@ class RecapModel {
     return RecapModel(
       entity: RecapDataEntity(
         userName: _string(data['userName']) ?? '',
+        percentile: _int(data['percentile']),
         streakDays: _int(data['streakDays']),
         streakRank: _int(data['streakRank']),
         medals: _int(data['medals']),

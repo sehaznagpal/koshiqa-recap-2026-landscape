@@ -90,9 +90,10 @@ class _RecapPlayerState extends State<RecapPlayer> {
           resting: _playback.ready, leaving: _playback.leaving);
       widget.keys.ready = _playback.ready;
       final pressAt = _scenes[_playback.index].spec.pressAt;
-      widget.keys.full = widget.startChapter != null ||
+      // Total stats opens on the welcome, so it starts in the console too.
+      widget.keys.full = (widget.startChapter ?? 1) > 1 ||
           _playback.index > 0 ||
-          (pressAt != null && _playback.time >= pressAt);
+          (pressAt != null && _playback.time > pressAt);
       final view = _onCard ? _scenes[_playback.index].ending : null;
       widget.keys.onPick =
           view != null && _playback.time >= view.actionsAt ? view.step : null;

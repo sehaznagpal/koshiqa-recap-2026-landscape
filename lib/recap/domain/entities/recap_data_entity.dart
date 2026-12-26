@@ -51,6 +51,7 @@ class RecapDataEntity {
     required this.bestDay,
     required this.stickers,
     this.userName = '',
+    this.percentile = 0,
     this.streakDays = 0,
     this.streakRank = 0,
     this.medals = 0,
@@ -116,6 +117,9 @@ class RecapDataEntity {
   final int stateRank;
 
   final String userName;
+
+  /// The share of people on Koshiqa whose step count they are ahead of.
+  final int percentile;
 
   /// Longest run of active days, and its place on the streak board.
   final int streakDays, streakRank;

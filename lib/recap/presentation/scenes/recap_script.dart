@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/painting.dart';
 import 'package:intl/intl.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
@@ -337,32 +339,26 @@ List<RecapScreenSpec> recapScript(RecapDataEntity data) {
   ];
 }
 
-/// The season a date falls in.
-RecapSeason _seasonOf(DateTime date) => switch (date.month) {
-      12 || 1 || 2 => RecapSeason.winter,
-      3 || 4 || 5 => RecapSeason.blossom,
-      10 || 11 => RecapSeason.autumn,
-      _ => RecapSeason.monsoon,
-    };
-
 /// Seconds a run of words takes to come in.
 double _wordsIn(String text) =>
     RecapTimings.wordEnter + (_words(text) - 1) * RecapTimings.wordStagger;
 
-/// A screen holding one stat, waiting for its tap once [last] has settled.
+/// After a stat lands, before Torty has his say.
+const double _beforeSaying = 0.6;
+
+/// A screen holding one stat, waiting for its tap once [last] has settled and
+/// Torty has [said] what he thinks of it.
 RecapScreenSpec _stat(List<(RecapStat, double, double?)> blocks, String last,
     double lastAt,
-    {required List<(double, RecapSeason)> seasons,
-    double blend = RecapTimings.themeBlend,
+    {required String said,
     bool walking = true,
     double? lying}) {
   final settled = lastAt + _wordsIn(last);
-  final rest = settled + RecapTimings.settled;
+  final saidAt = settled + _beforeSaying;
+  final rest = saidAt + recapTalkLength(said) + RecapTimings.settled;
   return RecapScreenSpec(
     chapter: 0,
     duration: rest,
-    seasons: seasons,
-    blend: blend,
     speeds: [
       (0, RecapTimings.walkSpeed),
       if (!walking) (settled, 0),
@@ -370,6 +366,7 @@ RecapScreenSpec _stat(List<(RecapStat, double, double?)> blocks, String last,
     cues: [
       for (final (stat, at, until) in blocks)
         RecapCue(RecapBeat.stat(stat), at, until ?? rest),
+      RecapCue(RecapBeat.talk(said), saidAt, rest),
     ],
     stops: [RecapStop(rest, rest)],
     lying: lying == null ? null : settled,
@@ -380,15 +377,19 @@ RecapScreenSpec _stat(List<(RecapStat, double, double?)> blocks, String last,
 /// type, and 1.2 to read it.
 final double recapCrossing = recapTalkLength(RecapStrings.intoShell) + 1.2;
 
-/// Chapter 1: one stat to a tap, from a winter opening into the season of the
-/// biggest day.
+/// Chapter 1: one stat to a tap, a winter welcome and then open, sunny land.
 List<RecapScreenSpec> _totals(
     RecapDataEntity data, (RecapJourney, int)? onward) {
   final number = NumberFormat.decimalPattern('en_IN');
   final best = data.bestDay;
-  const winter = [(0.0, RecapSeason.winter)];
-  final season = best == null ? RecapSeason.winter : _seasonOf(best.date);
-  final dated = [(0.0, season)];
+  final ahead = data.percentile >= 99
+      ? RecapStrings.topOne
+      : (data.percentile >= 90
+          ? RecapStrings.aheadOf(data.percentile)
+          : RecapStrings.howFar(data.totalSteps));
+  const stepsSaidAt = RecapStepsText.landed + _beforeSaying;
+  final stepsRest =
+      stepsSaidAt + recapTalkLength(ahead) + RecapTimings.settled;
 
   final hello = RecapStrings.hello(data.userName);
   final helloOut = recapTalkLength(hello) + RecapTimings.greetingHold;
@@ -400,8 +401,8 @@ List<RecapScreenSpec> _totals(
 
   // The trophy screen.
   final card = RecapCard.of(RecapItem.trophy, data);
-  const drop = RecapTrophy.opens + RecapCard.settles;
-  const talkAt = drop + RecapTrophy.setsOff;
+  final drop = RecapTrophy.opens + RecapCard.settles;
+  final talkAt = drop + RecapTrophy.setsOff;
   final talkRest = talkAt +
       recapTalkLength(RecapStrings.intoShell) +
       RecapTimings.settled;
@@ -409,17 +410,31 @@ List<RecapScreenSpec> _totals(
   final across = talkAt + recapCrossing;
 
   return [
-    // 1. Greeting, flowing into the title
+    // 1. Greeting, flowing into the title, and on the tap into summer
     RecapScreenSpec(
       chapter: 0,
-      duration: titleRest + RecapTimings.pressDown,
-      seasons: winter,
-      speeds: [(0, 0), (titleRest, RecapTimings.walkSpeed)],
+      duration: titleRest + RecapTimings.turned + 0.4,
+      seasons: [
+        (0, RecapSeason.winter),
+        (titleRest + RecapTimings.turned, RecapSeason.openSky),
+      ],
+      speeds: [
+        (0, 0),
+        (titleRest + RecapTimings.turned + 0.3, RecapTimings.walkSpeed),
+      ],
       // One wave as he appears, then his usual idle.
       poses: const [
         (0, RecapPose.happy),
         (RecapTimings.dialogOpen, RecapPose.wave),
         (1, RecapPose.happy),
+      ],
+      // Happily surprised by it.
+      emotes: [
+        (
+          titleRest + RecapTimings.intoScreen,
+          titleRest + RecapTimings.turned + 0.3,
+          RecapPose.starstruck
+        ),
       ],
       cues: [
         RecapCue(RecapBeat.talk(hello, typed: true), 0, helloOut),
@@ -431,7 +446,7 @@ List<RecapScreenSpec> _totals(
               RecapLine(RecapStrings.start, RecapLineKind.button),
             ]),
             titleAt,
-            titleRest + RecapTimings.pressDown),
+            titleRest + RecapTimings.turned),
       ],
       pressAt: titleRest,
       stops: [RecapStop(titleRest, titleRest, own: true)],
@@ -439,8 +454,7 @@ List<RecapScreenSpec> _totals(
     // 2. Steps: a single step, then the walk while the number rolls
     RecapScreenSpec(
       chapter: 0,
-      duration: RecapStepsText.rest,
-      seasons: winter,
+      duration: stepsRest,
       speeds: const [
         (0, 0),
         // His one step lands as "one step" comes in.
@@ -449,9 +463,8 @@ List<RecapScreenSpec> _totals(
         (RecapStepsText.rollAt, RecapTimings.walkSpeed),
         (RecapStepsText.rollAt + 1.4, 0),
       ],
-      stops: const [
-        RecapStop(RecapStepsText.rest, RecapStepsText.rest),
-      ],
+      cues: [RecapCue(RecapBeat.talk(ahead), stepsSaidAt, stepsRest)],
+      stops: [RecapStop(stepsRest, stepsRest)],
       steps: number.format(data.totalSteps),
     ),
     // 3. Active days
@@ -462,14 +475,13 @@ List<RecapScreenSpec> _totals(
             big: RecapStrings.days(number.format(data.activeDays)),
             tight: true,
             closing: RecapStrings.daysExcuses,
-            unit: RecapStrings.daysManaged,
             numberAt: 0.6,
             closingAt: 1.6),
         0,
         null,
       ),
-    ], RecapStrings.daysManaged, 3.3, seasons: winter),
-    // 4. Biggest day: the one change of season, with the trophy ahead
+    ], RecapStrings.daysExcuses, 1.6, said: RecapStrings.daysManaged),
+    // 4. Biggest day, with the trophy ahead
     if (best != null)
       _stat([
         (
@@ -479,23 +491,17 @@ List<RecapScreenSpec> _totals(
               pill: DateFormat('d MMMM').format(best.date),
               number: number.format(best.steps),
               unit: RecapStrings.bestUnit,
-              closing: RecapStrings.bestAside,
               leadAt: 0.3,
-              numberAt: 1.4,
-              closingAt: 3.2),
+              numberAt: 1.4),
           0,
           null,
         ),
-      ], RecapStrings.bestAside, 3.2,
-          seasons: dated,
-          blend: RecapTimings.seasonTurn,
-          walking: false,
-          lying: 0),
+      ], DateFormat('d MMMM').format(best.date), 2.3,
+          said: RecapStrings.bestAside, walking: false, lying: 0),
     // 5. The streak trophy, then 6. into Contests
     RecapScreenSpec(
       chapter: 0,
       duration: onward == null ? talkRest : across - RecapTimings.textLeave,
-      seasons: dated,
       trophy: RecapTrophy(drop: drop, card: card),
       speeds: const [
         (0, 0),
@@ -522,12 +528,12 @@ List<RecapScreenSpec> _totals(
 
 /// Down the hill into the morning, then everything goes into the album.
 List<RecapScreenSpec> _ending(RecapDataEntity data) {
-  // He talks as he walks the path, then stops on it for the second.
-  final walked = RecapHillView.endingGone;
-  final then = walked + RecapTimings.textLeave + RecapTimings.quiet;
-  final end = then +
-      recapTalkLength(RecapStrings.yours) +
-      RecapTimings.settled;
+  // The words land, hold, and then he asks.
+  final end = max(
+      RecapHillView.arrives + 0.2,
+      RecapHillView.asks +
+          recapTalkLength(RecapStrings.sameTime) +
+          RecapTimings.settled);
 
   return [
     RecapScreenSpec(
@@ -539,13 +545,9 @@ List<RecapScreenSpec> _ending(RecapDataEntity data) {
       hill: RecapHillBeat.down,
       cues: [
         RecapCue(const RecapBeat.talk(RecapStrings.sameTime),
-            RecapHillView.asks, walked),
-        RecapCue(const RecapBeat.talk(RecapStrings.yours), then, end),
+            RecapHillView.asks, end),
       ],
-      stops: [
-        RecapStop(walked, walked),
-        RecapStop(end, end),
-      ],
+      stops: [RecapStop(end, end)],
     ),
     const RecapScreenSpec(
       chapter: 6,

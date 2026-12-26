@@ -152,10 +152,6 @@ class RecapJourney {
 
   void _stand(double until) => _go(until - _time, 0, RecapGait.stand);
 
-  static double _wordsIn(String text) =>
-      RecapTimings.wordEnter +
-      (text.split(' ').length - 1) * RecapTimings.wordStagger;
-
   /// Closes a step that began at [start]: he stands until the tap, and through
   /// whatever the tap sets off.
   void _close(int land, double start, double rest,
@@ -193,7 +189,7 @@ class RecapJourney {
     final from = _time;
     final rest = from -
         start +
-        RecapPickup.opens +
+        RecapPickup.opensFor(card.item) +
         RecapCard.settles +
         RecapTimings.settled;
     pickups.add(RecapPickup(card,
@@ -271,14 +267,15 @@ class RecapJourney {
         RecapStat(RecapStrings.joined(_month(contest.month)),
             layout: RecapStatLayout.highlight,
             big: RecapStrings.firstContest,
-            closing: RecapStrings.noPressure(contest.days),
             leadAt: 0.3,
-            numberAt: 0.9,
-            closingAt: 1.9),
+            numberAt: 0.9),
         0,
         cleared);
+    // What he makes of it, once it has landed.
+    final said = RecapCue(
+        RecapBeat.talk(RecapStrings.noPressure(contest.days)), 2.1, cleared);
     if (!contest.joined) {
-      _close(0, 0, cleared + RecapTimings.settled, cues: [cue]);
+      _close(0, 0, cleared + RecapTimings.settled, cues: [cue, said]);
       return;
     }
     acts.add(const RecapAct(nod, nod + 0.7, RecapPose.proud, nod: true));
@@ -286,7 +283,7 @@ class RecapJourney {
     _find(0, 0, RecapCard.of(RecapItem.rocket, data),
         noticed: RecapPose.starstruck,
         reacts: RecapPose.starstruck,
-        cues: [cue]);
+        cues: [cue, said]);
   }
 
   /// Over the bridge to land [to], the months rolling, and what happened there.
@@ -313,10 +310,12 @@ class RecapJourney {
 
     if (!land.contest.joined) {
       final ready = there + 0.3;
-      const comfort = 1.7, closing = 3.0;
+      const comfort = 1.7;
+      // 0.6 after "It's okay." has landed.
+      const saidAt = comfort + 1.1;
       final rest = ready +
-          closing +
-          _wordsIn(RecapStrings.blameRain) +
+          saidAt +
+          recapTalkLength(RecapStrings.blameRain) +
           RecapTimings.settled;
       final look = start + ready + 0.7;
       // One small sad look to us, then a little smile.
@@ -336,12 +335,12 @@ class RecapJourney {
                     layout: RecapStatLayout.thought,
                     accent: _warm(to),
                     big: RecapStrings.itsOkay,
-                    closing: RecapStrings.blameRain,
                     leadAt: 0.1,
-                    numberAt: comfort,
-                    closingAt: closing),
+                    numberAt: comfort),
                 ready,
                 rest),
+            RecapCue(const RecapBeat.talk(RecapStrings.blameRain),
+                ready + saidAt, rest),
           ]);
       return;
     }

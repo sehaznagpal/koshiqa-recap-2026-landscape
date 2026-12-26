@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' show Offset;
 
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
@@ -60,6 +61,9 @@ class RecapWorld {
   /// How far the street's sweep of light has got: 0 all dark, 1 all lit.
   double lit = 1;
 
+  /// Where that light spreads from; without it, it sweeps left to right.
+  Offset? litFrom;
+
   /// How much of [set] is underfoot.
   double landShare(RecapLandSet set) =>
       (set == land ? _landMix : 0) + (set == _landFrom ? 1 - _landMix : 0);
@@ -91,6 +95,12 @@ class RecapWorld {
   /// How much of [s] is showing, for land and props.
   double share(RecapSeason s) =>
       (s == season ? eased : 0) + (s == _from ? 1 - eased : 0);
+
+  /// Puts [set] underfoot at once.
+  void groundIn(RecapLandSet set) {
+    land = _landFrom = set;
+    _landMix = 1;
+  }
 
   /// Begins in [first] with nothing to blend from.
   void startIn(RecapSeason first) {

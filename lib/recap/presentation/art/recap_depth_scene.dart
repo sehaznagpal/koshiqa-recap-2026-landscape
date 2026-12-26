@@ -78,6 +78,7 @@ class RecapDepthScene {
       double mist = 0,
       int windows = 0,
       double lit = 1,
+      Offset? litFrom,
       bool mistOver = true,
       RecapSlide? slide}) {
     final painted = _painted.contains(land);
@@ -97,7 +98,7 @@ class RecapDepthScene {
         final dark = lit < 1 ? _image(land, '${name}_off') : null;
         if (dark == null) return band(image);
         band(dark);
-        _swept(canvas, view, lit, () => band(image));
+        _swept(canvas, view, lit, litFrom, () => band(image));
       });
     }
 
@@ -118,6 +119,7 @@ class RecapDepthScene {
               canvas,
               view,
               lit,
+              litFrom,
               () => _band(canvas, lights, view, height,
                   scroll * RecapDepthDimens.propSpeed, alpha)));
     }
@@ -127,23 +129,37 @@ class RecapDepthScene {
     }
   }
 
-  /// Shows what [draw] draws only as far as the light has swept, left to
-  /// right, with a soft edge.
-  void _swept(Canvas canvas, Rect view, double lit, VoidCallback draw) {
+  /// Shows what [draw] draws only as far as the light has reached, with a soft
+  /// edge: spreading out [from] a point, or sweeping left to right.
+  void _swept(Canvas canvas, Rect view, double lit, Offset? from,
+      VoidCallback draw) {
     if (lit >= 1) return draw();
     if (lit <= 0) return;
     const soft = 120.0;
-    final edge = view.left + (view.width + soft) * lit;
+    const colours = [RecapColors.opaque, RecapColors.clear];
+    final ui.Gradient light;
+    if (from == null) {
+      final edge = view.left + (view.width + soft) * lit;
+      light = ui.Gradient.linear(
+          Offset(edge - soft, 0), Offset(edge, 0), colours);
+    } else {
+      final farthest = [
+        view.topLeft,
+        view.topRight,
+        view.bottomLeft,
+        view.bottomRight,
+      ].map((corner) => (corner - from).distance).reduce(max);
+      final reach = (farthest + soft) * lit;
+      light = ui.Gradient.radial(from, reach,
+          [RecapColors.opaque, ...colours], [0, max(0, reach - soft) / reach, 1]);
+    }
     canvas.saveLayer(view, Paint());
     draw();
     canvas.drawRect(
         view,
         Paint()
           ..blendMode = BlendMode.dstIn
-          ..shader = ui.Gradient.linear(
-              Offset(edge - soft, 0),
-              Offset(edge, 0),
-              const [RecapColors.opaque, RecapColors.clear]));
+          ..shader = light);
     canvas.restore();
   }
 

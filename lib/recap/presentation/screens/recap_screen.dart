@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
+import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_key_sound.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_playback_controller.dart';
@@ -53,8 +54,11 @@ class _RecapScreenState extends State<RecapScreen>
 
   /// From the console, 0, into its screen, 1.
   late final ValueNotifier<double> _zoom =
-      ValueNotifier(widget.startChapter == null ? 0 : 1);
-  static const double _zoomFor = 0.9;
+      ValueNotifier(_skipsConsole ? 1 : 0);
+
+  /// A chapter after the welcome opens full screen.
+  bool get _skipsConsole => (widget.startChapter ?? 1) > 1;
+  static const double _zoomFor = RecapTimings.intoScreen;
   Duration _last = Duration.zero;
 
   @override
@@ -65,7 +69,7 @@ class _RecapScreenState extends State<RecapScreen>
       _last = elapsed;
       _keys.tick(delta.clamp(0, 0.1));
       // Watching again starts back in the console.
-      _zoom.value = widget.startChapter != null
+      _zoom.value = _skipsConsole
           ? 1
           : (_keys.full
               ? (_zoom.value + delta.clamp(0, 0.1) / _zoomFor).clamp(0, 1)

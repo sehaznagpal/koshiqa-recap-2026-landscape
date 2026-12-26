@@ -8,8 +8,8 @@ import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 
-/// An item lying on the path: noticed, walked up to, and then, as its card
-/// stands over it, picked up and sent to the card. Times are seconds from
+/// An item lying on the path: noticed, walked up to, picked up and played
+/// with, and then sent to its card. Times are seconds from
 /// [start].
 class RecapPickup {
   const RecapPickup(this.card,
@@ -35,8 +35,11 @@ class RecapPickup {
   static const double walk = 0.8;
   static const double arrive = 2.2;
 
-  /// When the card appears.
-  static const double opens = 2.3;
+  /// When he takes hold of it.
+  static const double grab = 2.4;
+
+  /// When the card appears, the play being over.
+  static double opensFor(RecapItem item) => grab + RecapPlay.card(item);
 
   static const double size = 60;
 
@@ -50,32 +53,26 @@ class RecapPickup {
   RecapPose? pose(double s) {
     if (s < walk) return noticed;
     if (s < arrive) return null;
-    final g = s - opens;
-    if (g < RecapCard.grab) return RecapPose.happy;
-    if (g < RecapCard.takes + 0.15) return RecapPose.hold;
-    return reacts;
+    if (s < grab) return RecapPose.happy;
+    return RecapPlay.pose(item, s - grab) ?? reacts;
   }
 
   /// 0 upright, 1 bent right over.
-  double bending(double s) => sin(pi *
-          recapSpan(s, opens + RecapCard.grab - 0.2,
-              opens + RecapCard.grab + 0.25))
-      .clamp(0.0, 1.0);
+  double bending(double s) =>
+      sin(pi * recapSpan(s, grab - 0.2, grab + 0.25)).clamp(0.0, 1.0);
 
   /// The light behind it, painted before him. [left] is where it lies on
   /// screen.
   void paintRays(Canvas canvas, RecapStage stage, double s, double left,
           double feet) =>
       recapFindRays(canvas, stage,
-          s: s - opens, lies: recapResting(left, feet + 2), since: s);
+          g: s - grab, lies: recapResting(left, feet + 2), since: s);
 
   /// The item itself, until its card takes over; [x] is where he is.
   void paint(Canvas canvas, RecapStage stage, double s, double left,
           {required double x, required double feet}) =>
-      recapFindItem(canvas, stage, item,
-          s: s - opens,
+      RecapPlay.paint(canvas, stage, item,
+          g: s - grab,
           lies: recapResting(left, feet + 2),
-          hands: hands(x, feet));
-
-  static Offset hands(double x, double feet) => Offset(x + 30, feet - 44);
+          at: Offset(x, feet));
 }

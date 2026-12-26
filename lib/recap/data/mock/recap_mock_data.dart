@@ -11,6 +11,7 @@ const _lightning = {'type': 'lightning_legs', 'count': 38};
 Map<String, dynamic> recapMockJson(List<Map<String, Object>> stickers) => {
       'data': {
         'userName': 'Meera',
+        'percentile': 90, // PLACEHOLDER
         'streakDays': 214,
         'streakRank': 41,
         'medals': 2,

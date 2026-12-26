@@ -185,9 +185,9 @@ class RecapCard {
         together,
       ].whereType<String>().join(' ');
 
-  /// Seconds after the card appears that he picks the item up, that it
-  /// leaves his hands, that it lands and that the whole card has settled.
-  static const double grab = 0.6, takes = 1.2, lands = 1.8, settles = 3;
+  /// Seconds after the card appears that the item leaves him, that it lands
+  /// and that the whole card has settled.
+  static const double takes = 0.3, lands = 0.95, settles = 2.2;
 
   /// How long the card takes to leave after the tap.
   static const double fall = 0.5;

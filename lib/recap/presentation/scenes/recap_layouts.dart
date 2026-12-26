@@ -119,14 +119,14 @@ class RecapTextLayout {
         if (stat.together case final everyone?)
           words(_Kind.small, everyone, stat.closingAt + 1.2),
       ] else if (stat.tight && stat.pill != null) ...[
-        // The biggest day: its unit, its date and the question.
+        // The biggest day: its unit and its date.
         words(_Kind.line, stat.unit!, stat.numberAt + 0.5),
         words(_Kind.note, stat.pill!, stat.numberAt + 0.9),
-        words(_Kind.note, stat.closing!, stat.closingAt),
+        if (stat.closing case final closing?)
+          words(_Kind.note, closing, stat.closingAt),
       ] else if (stat.tight) ...[
-        // Days: the excuses, then the answer to them.
+        // Days: the excuses.
         words(_Kind.note, stat.closing!, stat.closingAt),
-        words(_Kind.line, stat.unit!, stat.closingAt + 1),
       ] else ...[
         if (stat.unit case final unit?)
           words(_Kind.line, unit, stat.numberAt + 0.5),

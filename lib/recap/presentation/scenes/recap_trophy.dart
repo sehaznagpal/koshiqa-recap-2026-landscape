@@ -8,7 +8,6 @@ import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 
 /// The streak trophy: noticed, walked to, picked up, looked at, lifted, and at
 /// [drop] put away in his shell. Times are seconds into its screen.
@@ -24,9 +23,10 @@ class RecapTrophy {
   static const double walk = 0.7;
   static const double arrive = 1.6;
 
-  /// When the card appears.
-  static const double opens = 1.7;
-  static const double grab = opens + RecapCard.grab;
+  static const double grab = arrive + 0.2;
+
+  /// When the card appears, the play being over.
+  static final double opens = grab + RecapPlay.card(RecapItem.trophy);
   static const double fall = RecapCard.fall;
 
   /// After the tap: the card is gone, then a breath before he sets off.
@@ -51,7 +51,9 @@ class RecapTrophy {
           (ground * _walked(t) ~/ RecapDimens.stride) % 8];
     }
     if (t < grab) return RecapPose.happy;
-    if (t < opens + RecapCard.takes + 0.15) return RecapPose.hold;
+    if (RecapPlay.pose(RecapItem.trophy, t - grab) case final pose?) {
+      return pose;
+    }
     if (t < drop + fall) return RecapPose.cheer;
     return RecapPose.happy;
   }
@@ -72,7 +74,7 @@ class RecapTrophy {
   void paintRays(
           Canvas canvas, RecapStage stage, double height, double t) =>
       recapFindRays(canvas, stage,
-          s: t - opens, lies: _lies(height, t), since: t);
+          g: t - grab, lies: _lies(height, t), since: t);
 
   /// Lying on the path, [x] across the screen.
   static void paintLying(
@@ -86,10 +88,12 @@ class RecapTrophy {
   /// The trophy until its card takes over, and the card.
   void paint(Canvas canvas, RecapStage stage, RecapItemCard view,
       double height, double t) {
-    final hands =
-        RecapPickup.hands(RecapDimens.tortyX, RecapStage.feet(height));
-    recapFindItem(canvas, stage, RecapItem.trophy,
-        s: t - opens, lies: _lies(height, t), hands: hands);
-    view.paint(canvas, height, s: t - opens, exit: t - drop, from: hands);
+    final at = Offset(RecapDimens.tortyX, RecapStage.feet(height));
+    RecapPlay.paint(canvas, stage, RecapItem.trophy,
+        g: t - grab, lies: _lies(height, t), at: at);
+    view.paint(canvas, height,
+        s: t - opens,
+        exit: t - drop,
+        from: RecapPlay.end(RecapItem.trophy, at));
   }
 }

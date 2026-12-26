@@ -75,7 +75,15 @@ class RecapStage {
   }
 
   /// Pixel art, set down on whole device pixels.
-  void sprite(Canvas canvas, ui.Image art, Rect to, [double alpha = 1]) {
+  void sprite(Canvas canvas, ui.Image art, Rect to,
+      [double alpha = 1, Color? shade]) {
+    _pixel.colorFilter =
+        shade == null ? null : ColorFilter.mode(shade, BlendMode.srcATop);
+    _sprite(canvas, art, to, alpha);
+    _pixel.colorFilter = null;
+  }
+
+  void _sprite(Canvas canvas, ui.Image art, Rect to, double alpha) {
     final m = canvas.getTransform();
     // Turned or leaning art is left where it is.
     if (m[1] != 0 || m[4] != 0 || m[0] <= 0 || m[5] <= 0) {
@@ -224,6 +232,7 @@ class RecapStage {
           mist: world.share(RecapSeason.winter),
           windows: land == RecapLandSet.hood ? world.windows : 0,
           lit: land == RecapLandSet.hood ? world.lit : 1,
+          litFrom: world.litFrom,
           mistOver: behind == null || land != world.land);
       // Landmarks stand behind the mist.
       if (behind != null && land == world.land) {

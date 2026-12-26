@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
-import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
@@ -17,7 +16,6 @@ import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_sky_group.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_tunnel.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
@@ -27,13 +25,13 @@ enum RecapVillageBeat {
   /// Its tail walks him on to where the torches stand.
   team(7),
 
-  /// The torch's card. After the tap he raises it, the street lights and he
-  /// walks on to where the park begins.
-  torch(4.6),
+  /// He raises the torch, the street lights and its card opens. After the tap
+  /// he walks on to where the park begins.
+  torch(6.3),
 
-  /// The watering can's card. After the tap he waters the trees with it and
-  /// walks to the foot of the next chapter's hill.
-  can(4.2);
+  /// He waters the saplings and the can's card opens. After the tap he walks
+  /// to the foot of the next chapter's hill.
+  can(5.6);
 
   const RecapVillageBeat(this.rest);
   final double rest;
@@ -41,8 +39,8 @@ enum RecapVillageBeat {
   /// How long it goes on after the tap.
   double tailFor(RecapDataEntity data) => switch (this) {
         RecapVillageBeat.team => 1.6,
-        RecapVillageBeat.torch => 3.3,
-        RecapVillageBeat.can => RecapVillageView.watered(data) + 1.6,
+        RecapVillageBeat.torch => 1.6,
+        RecapVillageBeat.can => 1.9,
       };
 }
 
@@ -101,11 +99,15 @@ class RecapVillageView {
 
   static double _starAt(int i) => i == 0 ? 1.4 : 3.4 + (i - 1) * 0.07;
 
-  /// When each card appears.
-  static const double _torchCard = 1.1, _canCard = 0.7;
+  /// When he takes hold of each, and when its card appears.
+  static const double _torchGrab = 1.2, _canGrab = 0.7;
+  static final double _torchCard =
+          _torchGrab + RecapPlay.card(RecapItem.torch),
+      _canCard = _canGrab + RecapPlay.card(RecapItem.wateringCan);
 
-  /// After the tap: he lifts the torch and the street lights in one sweep.
-  static const double _lifts = 0.5, _lights = 0.9, _sweep = 0.75;
+  /// Once the torch is up, the light spreads from its flame.
+  static final double _lights = _torchGrab + RecapPlay.lift + 0.35;
+  static const double _spread = 1.5;
 
   static double _ease(double t, double from, double to) =>
       Curves.easeInOut.transform(recapSpan(t, from, to));
@@ -116,23 +118,9 @@ class RecapVillageView {
   static const double _teamOn = 170, _torchOn = 220, _onward = 140;
   static const double _toTorch = 60, _toCan = 20;
 
-  /// Where the saplings are watered from, past him.
-  static const double _pourAt = 78;
-
-  /// After the tap, the pouring starts at [_pours] and takes [_each] a
-  /// sapling.
-  static const double _pours = 0.6;
-  double get _each => min(1.5, 4.2 / max(1, _trees));
-  double get _apart => min(18.0, 60.0 / max(1, _trees));
-
-  /// Seconds after the tap when the last tree has had its water.
-  static double watered(RecapDataEntity data) {
-    final trees = max(1, data.treesPlanted.clamp(0, 5));
-    return _pours + trees * min(1.5, 4.2 / trees) + 0.2;
-  }
-
-  /// The garden bed's left end as the watering screen opens.
-  static const double _bedAt = 182;
+  /// The garden bed's left end as the watering screen opens, and the room
+  /// each sapling has in it.
+  static const double _bedAt = _x + 62 + _toCan, _apart = 14;
 
   /// Where sapling [i] stands then.
   double _sapling(int i) => _bedAt + (i + 0.5) * _apart;
@@ -141,24 +129,13 @@ class RecapVillageView {
   static double _soil(double height) =>
       RecapStage.feet(height) - RecapDimens.pathAboveFeet;
 
-  double _treeWalk(double t) {
-    var walked = 0.0;
-    for (var i = 0; i < _trees; i++) {
-      final far = i == 0 ? _sapling(0) - _toCan - (_x + _pourAt) : _apart;
-      walked += far *
-          _ease(t, _pours + i * _each, _pours + (i + 0.3) * _each);
-    }
-    return walked;
-  }
-
   double _walked(double t, double away) => switch (beat) {
         RecapVillageBeat.team =>
           150 * _ease(t, 0, 1.6) + _teamOn * _ease(away, 0.3, 1.5),
         RecapVillageBeat.torch =>
-          _toTorch * _ease(t, 0, 1) + _torchOn * _ease(away, 2, 3.3),
-        RecapVillageBeat.can => _toCan * _ease(t, 0, 0.6) +
-            _treeWalk(away) +
-            _onward * _ease(away, watered(data), watered(data) + 1.6),
+          _toTorch * _ease(t, 0, 1) + _torchOn * _ease(away, 0.3, 1.6),
+        RecapVillageBeat.can =>
+          _toCan * _ease(t, 0, 0.6) + _onward * _ease(away, 0.3, 1.9),
       };
 
   double _previous = 0;
@@ -172,8 +149,7 @@ class RecapVillageView {
         ground: RecapLandSet.hood);
     stage.world.lit = switch (beat) {
       RecapVillageBeat.team => 0,
-      RecapVillageBeat.torch =>
-        _ease(time - leaveAt, _lights, _lights + _sweep),
+      RecapVillageBeat.torch => _ease(time, _lights, _lights + _spread),
       RecapVillageBeat.can => 1,
     };
     final covered = _walked(time, max(0.0, time - leaveAt));
@@ -186,18 +162,12 @@ class RecapVillageView {
           if (crossed(_starAt(i))) keys.buzz();
         }
       case RecapVillageBeat.torch:
-        if (crossed(_torchCard + RecapCard.grab)) keys.cue(RecapKey.o);
+        if (crossed(_torchGrab)) keys.cue(RecapKey.o);
+        if (crossed(_lights)) keys.buzz();
         if (crossed(_torchCard + RecapCard.lands)) keys.buzz();
-        final away = time - leaveAt;
-        if (away >= _lights && away - dt < _lights) keys.buzz();
       case RecapVillageBeat.can:
-        if (crossed(_canCard + RecapCard.grab)) keys.cue(RecapKey.o);
+        if (crossed(_canGrab)) keys.cue(RecapKey.o);
         if (crossed(_canCard + RecapCard.lands)) keys.buzz();
-        final away = time - leaveAt;
-        for (var i = 0; i < _trees; i++) {
-          final at = _pours + (i + 0.35) * _each;
-          if (away >= at && away - dt < at) keys.cue(RecapKey.o);
-        }
     }
     _previous = time;
   }
@@ -206,10 +176,13 @@ class RecapVillageView {
       {required double breath}) {
     final away = max(0.0, t - leaveAt);
     final walked = _walked(t, away);
+    stage.world.litFrom = beat == RecapVillageBeat.torch
+        ? RecapPlay.flame(Offset(_x, RecapStage.feet(height)))
+        : null;
     stage.paint(canvas, height, ground: false);
     // The camera tilts up off the street into the night.
     final up = beat == RecapVillageBeat.can
-        ? _ease(away, watered(data), watered(data) + 1.2)
+        ? _ease(away, 0.3, 1.5)
         : 0.0;
     if (up > 0) RecapHillView.lookUp(canvas, stage, height, up);
     canvas.save();
@@ -227,15 +200,15 @@ class RecapVillageView {
       _lying(canvas, height, _x + 50 + off);
     }
     if (beat == RecapVillageBeat.can) {
-      _saplings(canvas, away, height, walked);
+      _saplings(canvas, t - _canGrab - RecapPlay.lift, height, walked);
     }
     // The light behind what waits to be picked up.
     if (beat == RecapVillageBeat.torch) {
       recapFindRays(canvas, stage,
-          s: t - _torchCard, lies: _torchLies(height, t), since: t);
+          g: t - _torchGrab, lies: _torchLies(height, t), since: t);
     } else if (beat == RecapVillageBeat.can) {
       recapFindRays(canvas, stage,
-          s: t - _canCard, lies: _canLies(height, t), since: t);
+          g: t - _canGrab, lies: _canLies(height, t), since: t);
     }
 
     RecapTunnel.shaded(
@@ -246,20 +219,22 @@ class RecapVillageView {
       case RecapVillageBeat.team:
         _constellation(canvas, t, height, leaveAt);
       case RecapVillageBeat.torch:
-        _torch(canvas, t, height, away);
+        _held(canvas, height, RecapItem.torch, t - _torchGrab,
+            _torchLies(height, t));
         // The park and what waits in it come into view.
-        final ahead = _torchOn * (1 - _ease(away, 2, 3.3));
+        final ahead = _torchOn * (1 - _ease(away, 0.3, 1.6));
         _saplings(canvas, 0, height, -ahead);
-        if (away > 2) _canLying(canvas, height, _x + 56 + ahead);
+        if (away > 0.3) _canLying(canvas, height, _x + 56 + ahead);
       case RecapVillageBeat.can:
-        _can(canvas, t, height, away);
+        _held(canvas, height, RecapItem.wateringCan, t - _canGrab,
+            _canLies(height, t));
     }
     canvas.restore();
     _words(canvas, t, height, leaveAt);
     _card?.paint(canvas, height,
         s: t - (beat == RecapVillageBeat.torch ? _torchCard : _canCard),
         exit: t - leaveAt,
-        from: RecapPickup.hands(_x, RecapStage.feet(height)));
+        from: Offset(_x + 30, RecapStage.feet(height) - 44));
   }
 
   void _tree(Canvas canvas, double x, double foot, double tall) =>
@@ -342,8 +317,10 @@ class RecapVillageView {
 
   static const double _handSide = 60;
 
-  /// From the burning art's middle to the heart of its flame.
-  static const double _flame = 0.25;
+  void _held(Canvas canvas, double height, RecapItem item, double g,
+          Offset lies) =>
+      RecapPlay.paint(canvas, stage, item,
+          g: g, lies: lies, at: Offset(_x, RecapStage.feet(height)));
 
   /// The burning torch on the path.
   void _lying(Canvas canvas, double height, double x) {
@@ -354,38 +331,6 @@ class RecapVillageView {
   Offset _torchLies(double height, double t) => Offset(
       _x + 50 + _toTorch * (1 - _ease(t, 0, 1)),
       RecapStage.feet(height) - 26);
-
-  /// Picked off the path and sent to its card; after the tap, raised high in
-  /// the fist of the torch pose.
-  void _torch(Canvas canvas, double t, double height, double away) {
-    final feet = RecapStage.feet(height);
-    final head = RecapStage.headTop(height);
-    if (away <= 0) {
-      recapFindItem(canvas, stage, RecapItem.torch,
-          s: t - _torchCard,
-          lies: _torchLies(height, t),
-          hands: RecapPickup.hands(_x, feet));
-      return;
-    }
-    if (away < 0.4 || away >= 2.3) return;
-    var at = Offset.lerp(Offset(_x, feet - 36), Offset(_x - 40, head + 16),
-        _ease(away, _lifts, _lights))!;
-    var side = _handSide;
-    final gone = Curves.easeInCubic.transform(recapSpan(away, 1.8, 2.3));
-    at = Offset.lerp(
-        at, Offset(_x - 12, head + RecapDimens.shellDepth), gone)!;
-    side += (20 - side) * gone;
-    final flame = at - Offset(0, side * _flame);
-    canvas.drawCircle(
-        flame,
-        30,
-        Paint()
-          ..shader = ui.Gradient.radial(flame, 30, [
-            RecapColors.torchAmber.withValues(alpha: 0.5),
-            RecapColors.torchAmber.withValues(alpha: 0),
-          ]));
-    _item(canvas, RecapItem.torch, at, side, 1);
-  }
 
   /// One planter with a sapling for each tree, each growing where the water
   /// fell.
@@ -405,12 +350,12 @@ class RecapVillageView {
     }
     for (var i = 0; i < _trees; i++) {
       final x = _sapling(i) - walked;
-      final from = _pours + (i + 0.35) * _each + 0.2;
+      final from = 0.65 + i * 0.1;
       final grown = beat == RecapVillageBeat.can
           ? Curves.easeOutCubic.transform(recapSpan(t, from, from + 0.8))
           : 0.0;
       if (grown > 0) {
-        final full = i.isEven ? 112.0 : 96.0;
+        final full = i.isEven ? 56.0 : 46.0;
         _tree(canvas, x, soil + 4, 24 + (full - 24) * grown);
         continue;
       }
@@ -432,62 +377,6 @@ class RecapVillageView {
   Offset _canLies(double height, double t) => Offset(
       _x + 56 - _toCan * _ease(t, 0, 0.6), RecapStage.feet(height) - 22);
 
-  /// Found on the grass and sent to its card; after the tap, the same can is
-  /// tipped over each sapling.
-  void _can(Canvas canvas, double t, double height, double away) {
-    final feet = RecapStage.feet(height);
-    if (away <= 0) {
-      recapFindItem(canvas, stage, RecapItem.wateringCan,
-          s: t - _canCard,
-          lies: _canLies(height, t),
-          hands: RecapPickup.hands(_x, feet));
-      return;
-    }
-    final end = watered(data);
-    if (away < 0.35 || away >= end + 0.6) return;
-    var at = Offset(_x + 8, feet - 36);
-    var side = _canSide;
-    var tilt = 0.0, pour = 0.0;
-    var sapling = 0;
-    for (var i = 0; i < _trees; i++) {
-      final from = _pours + (i + 0.3) * _each, to = _pours + (i + 0.85) * _each;
-      if (away < from || away > to + 0.15) continue;
-      sapling = i;
-      tilt = 0.55 *
-          (_ease(away, from, from + 0.15) - _ease(away, to, to + 0.15));
-      pour = _ease(away, from + 0.1, from + 0.2) *
-          (1 - _ease(away, to - 0.1, to));
-    }
-    final gone = Curves.easeInCubic.transform(recapSpan(away, end, end + 0.6));
-    at = Offset.lerp(at,
-        Offset(_x - 12, RecapStage.headTop(height) + RecapDimens.shellDepth),
-        gone)!;
-    side += (20 - side) * gone;
-    canvas.save();
-    canvas.translate(at.dx, at.dy);
-    canvas.rotate(tilt);
-    _item(canvas, RecapItem.wateringCan, Offset.zero, side, 1);
-    canvas.restore();
-
-    if (pour <= 0) return;
-    final rose = at +
-        Offset(side * (0.33 * cos(tilt) + 0.22 * sin(tilt)),
-            side * (0.33 * sin(tilt) - 0.22 * cos(tilt)));
-    // It falls on the soil by its sapling and nowhere else.
-    final onto =
-        Offset(_sapling(sapling) - _walked(t, away), _soil(height));
-    for (var i = 0; i < 30; i++) {
-      final p = (t * 1.8 + i / 30) % 1;
-      final spread = ((i * 7) % 11 - 5) * 1.2 * p;
-      final drop = Offset(ui.lerpDouble(rose.dx, onto.dx, p)! + spread,
-          rose.dy + (onto.dy - rose.dy) * p * p);
-      canvas.drawOval(
-          Rect.fromCenter(center: drop, width: 3.5, height: 5.5),
-          Paint()
-            ..color = const Color(0xFF9FD8FF).withValues(alpha: 0.9 * pour));
-    }
-  }
-
   void _item(Canvas canvas, RecapItem item, Offset centre, double side,
           double alpha) =>
       stage.item(canvas, item, centre, side, alpha);
@@ -506,14 +395,11 @@ class RecapVillageView {
     // On to what comes next, in step with the ground.
     final on = switch (beat) {
       RecapVillageBeat.team => away > 0.3 && away < 1.5,
-      RecapVillageBeat.torch => away > 2 && away < 3.3,
-      RecapVillageBeat.can => away > watered(data),
+      RecapVillageBeat.torch => away > 0.3 && away < 1.6,
+      RecapVillageBeat.can => away > 0.3,
     };
-    // Picking a card's item up: seconds since it began.
-    double picked(double card) => t - card - RecapCard.grab;
     double bend(double g) =>
         sin(pi * recapSpan(g, -0.2, 0.25)).clamp(0.0, 1.0);
-    bool holding(double g) => g >= 0 && g < RecapCard.takes - RecapCard.grab + 0.15;
     switch (beat) {
       case RecapVillageBeat.team:
         size = 0.85 + 0.15 * recapSpan(t, 0.1, 0.9);
@@ -525,30 +411,19 @@ class RecapVillageView {
           lean = -0.08 * _ease(t, 3.5, 3.9);
         }
       case RecapVillageBeat.torch:
-        final g = picked(_torchCard);
+        final g = t - _torchGrab;
         if (t < 1) {
           pose = step(t);
-        } else if (holding(g)) {
-          pose = RecapPose.hold;
-        } else if (away >= _lifts && away < 2) {
-          pose = RecapPose.torchUp;
-        } else if (away > 0.4 && away < _lifts) {
-          pose = RecapPose.hold;
+        } else if (g >= 0) {
+          pose = RecapPlay.pose(RecapItem.torch, g) ?? stand;
         }
-        lean = 0.2 * bend(g) -
-            0.12 * sin(pi * recapSpan(away, _lifts - 0.2, _lifts + 0.2));
+        lean = 0.2 * bend(g);
       case RecapVillageBeat.can:
-        final g = picked(_canCard);
-        final walking = away > _pours - 0.05 &&
-            [
-              for (var i = 0; i < _trees; i++) i
-            ].any((i) =>
-                away >= _pours + i * _each &&
-                away < _pours + (i + 0.3) * _each);
-        if (t < 0.6 || walking) {
-          pose = step(walking ? away : t);
-        } else if (holding(g) || (away > 0.35 && away < watered(data))) {
-          pose = RecapPose.hold;
+        final g = t - _canGrab;
+        if (t < 0.6) {
+          pose = step(t);
+        } else if (g >= 0) {
+          pose = RecapPlay.pose(RecapItem.wateringCan, g) ?? stand;
         }
         lean = 0.2 * bend(g);
     }
