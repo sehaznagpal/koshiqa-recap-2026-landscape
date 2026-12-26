@@ -39,6 +39,15 @@ enum RecapEnter {
 
   /// Slow and calm, a line at a time.
   slow,
+
+  /// The opening chapter's numbers, one clear move each: counting up, digits
+  /// rolling into place, and the whole number growing.
+  countUp,
+  rollIn,
+  grow,
+
+  /// Fading in and up a little, as a number settles above it.
+  fade,
 }
 
 /// One line of a block, or a drawing that stands among them.

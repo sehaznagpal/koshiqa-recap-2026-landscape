@@ -12,6 +12,9 @@ class SandboxChapter {
 
 const String sandboxPlayAll = '/all';
 
+/// The biggest day asked for in the link, as ?date=2026-12-01.
+DateTime? sandboxDate;
+
 const List<SandboxChapter> sandboxChapters = [
   SandboxChapter(1, '/total-stats'),
   SandboxChapter(2, '/contests'),
@@ -24,7 +27,9 @@ const List<SandboxChapter> sandboxChapters = [
 
 /// The script for the typical user.
 List<RecapScreenSpec> sandboxScript() => recapScript(
-    RecapModel.fromJson(recapMockJson(recapTypicalStickers)).toEntity());
+    RecapModel.fromJson(
+            recapMockJson(recapTypicalStickers, bestDay: sandboxDate))
+        .toEntity());
 
 /// The scripted screens of chapter [number], as (first, one past the last), or
 /// null while it has none.

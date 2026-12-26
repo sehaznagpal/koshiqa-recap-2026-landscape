@@ -185,12 +185,7 @@ class _RecapScreenState extends State<RecapScreen>
       child: Scaffold(
         backgroundColor: RecapColors.consoleOuter,
         body: Stack(fit: StackFit.expand, children: [
-          ValueListenableBuilder<double>(
-            valueListenable: _turned,
-            builder: (context, t, phone) => Transform.scale(
-                scale: _doors == null ? 1 : RecapDoors.settle(t),
-                child: phone),
-            child: RepaintBoundary(
+          RepaintBoundary(
             key: _phone,
             // Painted here too, so the picture has no see-through parts.
             child: ColoredBox(
@@ -224,7 +219,6 @@ class _RecapScreenState extends State<RecapScreen>
                 ),
               ),
             ),
-          ),
           ),
           // Nothing underneath can be touched while it plays.
           if (_doors case final doors?)

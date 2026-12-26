@@ -52,7 +52,7 @@ class _SandboxChapterPageState extends State<SandboxChapterPage> {
     super.initState();
     final getIt = GetIt.instance;
     getIt.registerSingleton<RecapRepository>(
-        MockRecapRepository(delay: Duration.zero));
+        MockRecapRepository(delay: Duration.zero, bestDay: sandboxDate));
     getIt.registerFactory(() => RecapStoryController(
           fetchRecap: getIt<FetchRecapUseCase>(),
           buildStory: getIt<BuildRecapStoryUseCase>(),
@@ -87,7 +87,8 @@ class _SandboxChapterPageState extends State<SandboxChapterPage> {
 
   void _pick(RecapMockScenario user) {
     GetIt.instance.registerSingleton<RecapRepository>(
-        MockRecapRepository(scenario: user, delay: Duration.zero));
+        MockRecapRepository(
+            scenario: user, delay: Duration.zero, bestDay: sandboxDate));
     setState(() {
       _user = user;
       _playback = _controller();

@@ -18,7 +18,7 @@ class RecapTitleView {
   static const Color _lip = Color(0xFF32102F);
   static const Color _face = Color(0xFFDB3A2E);
   static const double _lean = -0.178;
-  static const Size _button = Size(204, 60);
+  static const Size _button = Size(188, 52);
 
   /// The capitals of the pixel face at the title's size, and its two tops.
   static const double _size = 149.33, _first = 164, _second = 260;
@@ -97,7 +97,7 @@ class RecapTitleView {
     final shown = land(0.35);
     if (shown > 0) {
       final at = Rect.fromLTWH(_centre - _button.width / 2,
-          tall - 24 - _button.height, _button.width, _button.height);
+          tall - 28 - _button.height, _button.width, _button.height);
       button = Rect.fromPoints(
           at.topLeft * recapUnit, at.bottomRight * recapUnit);
       if (lifted) {

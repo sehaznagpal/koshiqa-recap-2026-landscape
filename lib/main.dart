@@ -45,14 +45,16 @@ Future<void> main() async {
 
 /// Each chapter has its own URL. Anything else goes to the index.
 Route<void> _route(RouteSettings settings) {
+  final link = Uri.parse(settings.name ?? '/');
+  sandboxDate = DateTime.tryParse(link.queryParameters['date'] ?? '');
   SandboxChapter? chapter;
   for (final candidate in sandboxChapters) {
-    if (candidate.route == settings.name &&
+    if (candidate.route == link.path &&
         sandboxSpan(candidate.number) != null) {
       chapter = candidate;
     }
   }
-  final story = chapter != null || settings.name == sandboxPlayAll;
+  final story = chapter != null || link.path == sandboxPlayAll;
   if (!story) sandboxGoHome();
   return PageRouteBuilder<void>(
     settings: settings,

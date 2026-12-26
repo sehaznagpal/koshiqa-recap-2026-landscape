@@ -27,13 +27,13 @@ const double recapUnit = RecapDimens.designWidth / 358;
 
 enum RecapRole {
   number(56, 56, true),
-  phrase(34, 40, true),
+  phrase(27, 32, true),
   lead(22, 28, false),
   support(18, 24, false),
   bubble(16, 24, false),
   label(14, 20, false),
   cardNumber(36, 36, true),
-  cardPhrase(28, 32, true),
+  cardPhrase(23, 28, true),
   cardText(16, 20, false),
   itemName(20, 24, true),
   cardSmall(14, 20, false);
@@ -65,6 +65,12 @@ abstract final class RecapFonts {
       fontWeight: FontWeight.w500,
       color: RecapColors.opaque);
 
+  /// The heat maps' result lines.
+  static TextStyle workBold(double size) => GoogleFonts.workSans(
+      fontSize: size,
+      fontWeight: FontWeight.w700,
+      color: RecapColors.opaque);
+
   /// The title screen only.
   static TextStyle pixel(double size) =>
       GoogleFonts.jersey10(fontSize: size, color: RecapColors.opaque);
@@ -73,6 +79,7 @@ abstract final class RecapFonts {
   static Future<void> preload() async {
     sora(16);
     work(16);
+    workBold(16);
     pixel(16);
     await GoogleFonts.pendingFonts();
   }

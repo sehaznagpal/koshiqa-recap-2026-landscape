@@ -429,16 +429,76 @@ class RecapItemCard {
     final look = _look;
     final (lead, box, tail, _, _) = _rows;
     _put(canvas, _lead, _mid, lead, recapSpan(s, 0.05, 0.55));
-    if (_big case final big?) {
-      final area = Rect.fromLTWH(_mid - big.width / 2 - RecapSpace.x12, box,
-          big.width + RecapSpace.x12 * 2, _boxTall);
+    final linked = card.item == RecapItem.trophy;
+    if (linked) {
+      _linked(canvas, s - 0.35, box);
+    } else if (_big case final big?) {
+      final side = _phrase ? RecapSpace.x8 : RecapSpace.x12;
+      final area = Rect.fromLTWH(_mid - big.width / 2 - side, box,
+          big.width + side * 2, _boxTall);
       final ink = big.height + (big.hangs ? big.role.drop : 0);
       recapBlock(canvas, area, _phrase ? _white : look.block,
           wipe: recapWipe(s - 0.15),
           draw: () =>
               big.paint(canvas, _mid, box + (area.height - ink) / 2));
     }
-    _put(canvas, _tail, _mid, tail, recapSpan(s, 0.19, 0.69));
+    if (!linked) {
+      return _put(canvas, _tail, _mid, tail, recapSpan(s, 0.19, 0.69));
+    }
+    // In, and up a little, as the number settles.
+    final p = _soft.transform(recapSpan(s, 1.15, 1.75));
+    if (p <= 0) return;
+    canvas.saveLayer(null, Paint()..color = _white.withValues(alpha: p));
+    _tail.paint(canvas, _mid, tail + RecapSpace.x8 * (1 - p));
+    canvas.restore();
+  }
+
+  static const Curve _soft = Cubic(0.16, 1, 0.3, 1);
+
+  /// Days in a row: each digit slides in from the right and the block widens to
+  /// hold it, [s] seconds in.
+  void _linked(Canvas canvas, double s, double top) {
+    final big = _big!;
+    final painter = big.painter(0);
+    final text = big.text;
+    final calm = RecapMotion.calm;
+    final shown = [
+      for (var i = 0; i < text.length; i++)
+        calm ? 1.0 : _soft.transform(recapSpan(s - 0.2 * i, 0, 0.8)),
+    ];
+    final wide = [
+      for (var i = 0; i < text.length; i++)
+        painter
+            .getBoxesForSelection(
+                TextSelection(baseOffset: i, extentOffset: i + 1))
+            .fold(0.0, (sum, box) => sum + box.right - box.left),
+    ];
+    var held = wide.first;
+    for (var i = 1; i < text.length; i++) {
+      held += wide[i] * shown[i];
+    }
+    final area = Rect.fromLTWH(
+        _mid - held / 2 - RecapSpace.x12, top, held + RecapSpace.x12 * 2,
+        _boxTall);
+    final alpha = calm ? recapSpan(s, 0, 0.3) : recapSpan(s, -0.1, 0.1);
+    if (alpha <= 0) return;
+    recapBlock(canvas, area, _look.block.withValues(alpha: alpha));
+    final at = big.origin(0, _mid, top + (area.height - big.height) / 2);
+    var x = _mid - held / 2;
+    for (var i = 0; i < text.length; i++) {
+      if (shown[i] <= 0) continue;
+      final from = wide.take(i).fold(0.0, (a, b) => a + b);
+      canvas.saveLayer(
+          null,
+          Paint()
+            ..color = _white.withValues(alpha: min(alpha, shown[i])));
+      canvas.clipRect(Rect.fromLTWH(x + 16 * (1 - shown[i]), top - 8,
+          wide[i], _boxTall + 16));
+      painter.paint(
+          canvas, Offset(x - from + 16 * (1 - shown[i]), at.dy));
+      canvas.restore();
+      x += wide[i] * shown[i];
+    }
   }
 
   void _foundLines(Canvas canvas, double shown, double together) {
@@ -536,16 +596,34 @@ class RecapItemCard {
     switch (card.item) {
       case RecapItem.trophy:
         const soft = Color(0xFFC5BAF2);
-        for (var i = 0; i < in_(5); i++) {
-          final rank = card.value - 2 + i;
+        // The board slides along and stops on theirs, which then fills. Begins
+        // as the streak has settled; [s] is 0.2 behind the card.
+        final slid = RecapMotion.calm
+            ? 1.0
+            : _soft.transform(recapSpan(s, 1.2, 2.1));
+        final filled = Curves.easeInOut.transform(recapSpan(s, 1.9, 2.3));
+        final along = 120 * (1 - slid);
+        canvas.save();
+        canvas.clipRect(const Rect.fromLTWH(16, 150, 294, 90));
+        canvas.saveLayer(null,
+            Paint()..color = _white.withValues(alpha: recapSpan(s, 0, 0.4)));
+        for (var k = -4; k <= 2; k++) {
+          final rank = card.value + k;
           if (rank < 1) continue;
-          final mine = i == 2;
-          final x = mine ? 136.0 : const [20.0, 76.0, 0.0, 200.0, 256.0][i];
-          _rect(canvas, x, mine ? 160 : 170, mine ? 54 : 50, mine ? 54 : 34,
-              mine ? look.block : soft);
+          final mine = k == 0;
+          final middle = 163 + along + k * 60 + (k.sign * 2);
+          _rect(
+              canvas,
+              middle - (mine ? 27 : 25),
+              mine ? 160 : 170,
+              mine ? 54 : 50,
+              mine ? 54 : 34,
+              mine ? Color.lerp(soft, look.block, filled)! : soft);
           word('$rank', mine ? RecapRole.itemName : RecapRole.cardSmall,
-              mine ? _white : _ink, x + (mine ? 27 : 25), 187);
+              mine && filled > 0.5 ? _white : _ink, middle, 187);
         }
+        canvas.restore();
+        canvas.restore();
       case RecapItem.rocket:
         final days = max(1, card.of);
         final across = max(1, (days / 3).ceil());

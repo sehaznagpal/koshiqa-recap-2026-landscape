@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
@@ -21,25 +22,21 @@ class RecapDoors extends CustomPainter {
   final ValueListenable<double> since;
 
   /// Grown over the whole phone: the screen behind can be changed.
-  static const double covered = 0.65;
-  static const double _press = 0.12, _opens = 0.75;
+  static const double covered = 1.05;
+  static const double _press = 0.15, _opens = 1.25;
 
-  /// The doors are all but gone: the story starts again.
-  static const double clear = 1.25;
-  static const double lasts = 1.4;
+  /// The doors have left: the story starts.
+  static const double clear = lasts;
+  static const double lasts = 2.4;
 
   static const Color _purple = Color(0xFF55204F);
   static const Color _lip = Color(0xFF32102F);
-  static const Curve _grow = Cubic(0.65, 0, 0.2, 1);
-  static const Curve _part = Cubic(0.22, 1, 0.36, 1);
+  static const Color _black = RecapColors.consoleOuter;
+  static const Curve _grow = Cubic(0.5, 0, 0.2, 1);
+  static const Curve _part = Cubic(0.5, 0, 0.1, 1);
 
   /// The button's size on the 358 wide screen.
-  static const double _wide = 204;
-
-  /// What is behind settles from 106% to its own size.
-  static double settle(double t) => t < covered
-      ? 1
-      : 1.06 - 0.06 * _part.transform(recapSpan(t, _opens, lasts));
+  static const double _wide = 188;
 
   late final TextPainter _label = TextPainter(
       text: TextSpan(
@@ -62,7 +59,8 @@ class RecapDoors extends CustomPainter {
   }
 
   void _growing(Canvas canvas, Size size, double t, double u) {
-    final dip = 1 - 0.04 * Curves.easeOut.transform(recapSpan(t, 0, 0.06));
+    final dip =
+        1 - 0.04 * Curves.easeInOut.transform(recapSpan(t, 0, _press));
     final whole = Rect.fromCenter(
         center: button.center,
         width: button.width * dip,
@@ -79,10 +77,15 @@ class RecapDoors extends CustomPainter {
         ui.lerpDouble(from.top, to.top, down)!,
         ui.lerpDouble(from.right, to.right, across)!,
         ui.lerpDouble(from.bottom, to.bottom, down)!);
+    // Black well before it has half the phone: bright purple never fills it.
+    final on = face.intersect(Offset.zero & size);
+    final share = on.width * on.height / (size.width * size.height);
+    final dark = Curves.easeInOut
+        .transform(max(recapSpan(share, 0, 0.4), recapSpan(x, 0.05, 0.55)));
     _block(canvas,
         Rect.fromLTRB(face.left, face.top, face.right, face.bottom + 8 * u),
-        _lip, 3 * u);
-    _block(canvas, face, _purple, 3 * u);
+        Color.lerp(_lip, _black, dark)!, 3 * u);
+    _block(canvas, face, Color.lerp(_purple, _black, dark)!, 3 * u);
 
     final leaving = recapSpan(t, _press, _press + 0.15);
     if (leaving >= 1) return;
@@ -140,7 +143,7 @@ class RecapDoors extends CustomPainter {
         ..add(Offset(min(x + run, size.width), y));
     }
     final paint = Paint()
-      ..color = _purple
+      ..color = _black
       ..isAntiAlias = false;
     for (final top in const [true, false]) {
       final outer = top ? -1.0 : size.height + 1;

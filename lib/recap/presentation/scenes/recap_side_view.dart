@@ -212,7 +212,10 @@ class RecapSideView {
       _clouds(canvas, t, height, leaveAt, breath);
     }
     canvas.restore();
-    _dialog?.paint(canvas, t, height, leaveAt);
+    // Where he is on the way in, the only time he speaks here.
+    const middle = RecapDimens.designWidth / 2;
+    _dialog?.paint(canvas, t, height, leaveAt,
+        head: middle + (RecapDimens.tortyX - middle) * _ease(t, 0, _door));
   }
 
   // Shared pieces.

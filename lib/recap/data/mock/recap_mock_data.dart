@@ -8,7 +8,9 @@ const _boomerang = {
 const _lightning = {'type': 'lightning_legs', 'count': 38};
 
 /// Sample API response. This is the contract for the backend.
-Map<String, dynamic> recapMockJson(List<Map<String, Object>> stickers) => {
+Map<String, dynamic> recapMockJson(List<Map<String, Object>> stickers,
+        {DateTime? bestDay}) =>
+    {
       'data': {
         'userName': 'Meera',
         'percentile': 90, // PLACEHOLDER
@@ -63,7 +65,7 @@ Map<String, dynamic> recapMockJson(List<Map<String, Object>> stickers) => {
         'totalSteps': 4312480,
         'activeDays': 331,
         'bestDay': {
-          'date': '2026-03-14',
+          'date': bestDay?.toIso8601String() ?? '2026-03-14',
           'steps': 31240,
           'contest': 'Hyderabad',
           'contestDay': 19,

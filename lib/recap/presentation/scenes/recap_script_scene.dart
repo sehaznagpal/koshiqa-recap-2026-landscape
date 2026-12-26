@@ -318,7 +318,9 @@ class RecapScriptScene extends RecapScene {
                   RecapTimings.walkSpeed, RecapScreenSpec.at(spec.speeds, time))
               : RecapScreenSpec.at(spec.speeds, time),
       blend: onward != null ? _crossTime : spec.blend,
-      fade: onward != null ? _crossTime : RecapTimings.weatherFade,
+      fade: onward != null
+          ? _crossTime
+          : (spec.lying != null ? spec.blend : RecapTimings.weatherFade),
       glimmer: spec.glimmer,
       ground: _land(time),
     );
@@ -602,14 +604,14 @@ class RecapScriptScene extends RecapScene {
     if (soft > 0.01) canvas.restore();
     canvas.restore();
 
+    // With no walk to hand over to, he walks back to the middle.
+    final away = onward == null ? t - frame.leaveAt : 0.0;
+    final k = RecapPickup.back(away);
+    final x = RecapPickup.x(t) + (_middle - RecapPickup.stop) * k;
     if (gone > 0) {
       _paintCrossing(canvas, height, gone, short);
     } else {
       final bend = trophy.bend(t);
-      // With no walk to hand over to, he walks back to the middle.
-      final away = onward == null ? t - frame.leaveAt : 0.0;
-      final k = RecapPickup.back(away);
-      final x = RecapPickup.x(t) + (_middle - RecapPickup.stop) * k;
       final feet = RecapStage.feet(height);
       trophy.paintRays(canvas, stage, height, t);
       canvas.save();
@@ -635,7 +637,7 @@ class RecapScriptScene extends RecapScene {
     }
     trophy.paint(canvas, stage, _found!, height, t);
     for (final dialog in _dialogs) {
-      dialog.paint(canvas, t, height, frame.leaveAt);
+      dialog.paint(canvas, t, height, frame.leaveAt, head: x);
     }
   }
 
@@ -698,6 +700,7 @@ class RecapScriptScene extends RecapScene {
     if (spec.chapter != 0) return _lands[spec.chapter];
     return switch (RecapScreenSpec.at(spec.seasons, time)) {
       RecapSeason.winter => RecapLandSet.snow,
+      RecapSeason.blossom => RecapLandSet.bloom,
       _ => RecapLandSet.open,
     };
   }

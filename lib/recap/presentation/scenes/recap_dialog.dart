@@ -14,7 +14,8 @@ import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/type/recap_line.dart';
 
 /// Torty's bubble, as in Figma. It opens at the size of all he has to say,
-/// centred above him, and types each line where it will stay.
+/// above him, and types each line where it will stay. Its words are set left,
+/// centre or right by which third of the screen he opens it in.
 class RecapDialog {
   RecapDialog(this.cue, this.stage, double textScale)
       : _times = recapTalkTimes(cue.beat.talk!);
@@ -56,8 +57,15 @@ class RecapDialog {
     }
   }
 
+  /// 0 left, 0.5 centred, 1 right: fixed as it opens.
+  double? _align;
+
+  static double _sideOf(double x) => x < RecapDimens.designWidth / 3
+      ? 0
+      : (x > RecapDimens.designWidth * 2 / 3 ? 1 : 0.5);
+
   Size get _box => Size(
-      RecapSpace.snap(_set.width) + RecapSpace.x16 * 2,
+      _set.width + RecapSpace.x16 * 2,
       RecapSpace.snap(_set.height) + RecapSpace.x16 * 2);
 
   /// Where the box stands in design units, for what must keep out from behind.
@@ -88,6 +96,9 @@ class RecapDialog {
     final said = time - cue.at - RecapTimings.dialogOpen;
     final box = _box;
     final x = head ?? RecapDimens.tortyX;
+    // A replay opens it afresh.
+    if (_align == null || time - cue.at < _quick) _align = _sideOf(x);
+    final align = _align!;
     final at = area(height, foot: foot, head: head);
     // The box stays on screen and its tail finds him.
     final tail = ((x - at.left) / recapUnit).clamp(16.0, box.width - 16);
@@ -126,7 +137,8 @@ class RecapDialog {
     canvas.saveLayer(Offset.zero & box,
         Paint()..color = RecapColors.opaque.withValues(alpha: shown));
     var start = 0;
-    var cursor = Offset(box.width / 2, RecapSpace.x16);
+    var cursor = Offset(
+        RecapSpace.x16 + _set.width * align, RecapSpace.x16);
     for (var i = 0; i < _set.count; i++) {
       final line = _set.lines[i];
       var count = 0;
@@ -135,7 +147,12 @@ class RecapDialog {
       }
       if (count > 0) {
         final painter = _set.painter(i);
-        final origin = _set.origin(i, box.width / 2, RecapSpace.x16);
+        final origin = _set.origin(
+            i,
+            RecapSpace.x16 +
+                painter.width / 2 +
+                (_set.width - painter.width) * align,
+            RecapSpace.x16);
         var right = painter.width;
         if (count < line.length) {
           right = painter

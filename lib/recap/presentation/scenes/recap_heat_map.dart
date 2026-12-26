@@ -21,7 +21,7 @@ class RecapHeatMap {
   final List<bool> _without, _with;
 
   static const int _across = 15, _count = 60;
-  static const double _cell = 16, _apart = 4;
+  static const double _cell = 14, _apart = 4;
   static const double _wide = 326, _centre = RecapSpace.screen / 2;
   static const double _grid = _across * (_cell + _apart) - _apart;
   static const double _rows = 4 * (_cell + _apart) - _apart;
@@ -50,10 +50,43 @@ class RecapHeatMap {
       _set(RecapStrings.heatWithout, RecapRole.label, _ink);
   late final RecapSet _second =
       _set(RecapStrings.heatWith, RecapRole.label, _ink);
-  late final RecapSet _firstRate =
-      _set(RecapStrings.heatRate(heat.without), RecapRole.label, _ink);
-  late final RecapSet _secondRate =
-      _set(RecapStrings.heatRate(heat.during), RecapRole.label, _ink);
+  static RecapSet _bold(String text) => RecapSet(text, RecapRole.lead,
+      style: RecapFonts.workBold(22).copyWith(color: _ink));
+
+  static RecapSet _share(int rate, Color colour) => RecapSet(
+      '$rate%', RecapRole.lead,
+      style: RecapFonts.sora(22).copyWith(color: colour));
+
+  late final RecapSet _reached = _bold(RecapStrings.heatReached.trim()),
+      _ofDays = _bold(RecapStrings.heatOfDays.trim()),
+      _firstRate = _share(heat.without, RecapTone.deep),
+      _secondRate = _share(heat.during, RecapTone.white);
+
+  /// "10K on 56% of days", the share alone in a block.
+  static const double _line = 32;
+
+  void _result(Canvas canvas, RecapSet share, Color block, double top,
+      double since) {
+    final p = RecapMotion.calm
+        ? (since < 0 ? 0.0 : 1.0)
+        : const Cubic(0.22, 1, 0.36, 1).transform(recapSpan(since, 0, 0.5));
+    if (p <= 0) return;
+    final box = share.width + RecapSpace.x8 * 2;
+    var x = _centre -
+        (_reached.width + box + _ofDays.width + RecapSpace.x8 * 2) / 2;
+    final words = top + (_line - _reached.height) / 2;
+    canvas.saveLayer(Rect.fromLTWH(0, top - 8, RecapSpace.screen, _line + 16),
+        Paint()..color = RecapTone.white.withValues(alpha: p));
+    canvas.translate(0, RecapSpace.x8 * (1 - p));
+    _reached.paint(canvas, x + _reached.width / 2, words);
+    x += _reached.width + RecapSpace.x8;
+    recapBlock(canvas, Rect.fromLTWH(x, top, box, _line), block);
+    share.paint(canvas, x + box / 2, words);
+    x += box + RecapSpace.x8;
+    _ofDays.paint(canvas, x + _ofDays.width / 2, words);
+    canvas.restore();
+  }
+
   late final List<RecapSet> _legend = [
     for (final label in RecapStrings.heatLegend)
       _set(label, RecapRole.label, _ink)
@@ -104,10 +137,10 @@ class RecapHeatMap {
     add(RecapSpace.snap(RecapRole.lead.cap), RecapSpace.x12);
     add(RecapSpace.snap(RecapRole.phrase.cap), RecapSpace.x32);
     add(RecapSpace.snap(RecapRole.label.cap), RecapSpace.x8);
-    add(RecapSpace.snap(RecapRole.label.cap), RecapSpace.x16);
+    add(_line, RecapSpace.x8);
     add(_rows, RecapSpace.x32);
     add(RecapSpace.snap(RecapRole.label.cap), RecapSpace.x8);
-    add(RecapSpace.snap(RecapRole.label.cap), RecapSpace.x16);
+    add(_line, RecapSpace.x8);
     add(_rows, RecapSpace.x24);
     add(_cell, RecapSpace.x24);
     return (tops, y);
@@ -152,10 +185,11 @@ class RecapHeatMap {
     _show(canvas, _best, _centre, tops[1], t - second);
     _show(canvas, _first, _centre, tops[2], t - second);
     _cells(canvas, _without, tops[4], t - second - 0.2, 1.4);
-    _show(canvas, _firstRate, _centre, tops[3], t - second - 1.4);
+    // Each result once its map has filled.
+    _result(canvas, _firstRate, _under, tops[3], t - second - 1.75);
     _show(canvas, _second, _centre, tops[5], t - swap);
     _cells(canvas, _with, tops[7], t - swap, 0.7);
-    _show(canvas, _secondRate, _centre, tops[6], t - swap - 0.6);
+    _result(canvas, _secondRate, _over, tops[6], t - swap - 0.85);
 
     var wide = -RecapSpace.x24;
     for (final label in _legend) {
@@ -180,6 +214,8 @@ class RecapHeatMap {
       _best,
       _first,
       _second,
+      _reached,
+      _ofDays,
       _firstRate,
       _secondRate,
       ..._legend

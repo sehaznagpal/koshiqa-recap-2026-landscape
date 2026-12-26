@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/physics.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
@@ -31,6 +32,10 @@ class RecapBlock {
     var y = 0.0;
     RecapPart? before;
     for (final part in parts) {
+      // A phrase's box is padded in step with its smaller words.
+      final side = part.fill == RecapFill.white
+          ? RecapSpace.x12
+          : RecapSpace.x16;
       final set = part.art != null
           ? null
           : RecapSet(part.text, part.role,
@@ -41,7 +46,7 @@ class RecapBlock {
                   : (part.role == RecapRole.number
                           ? RecapSpace.boxWide
                           : RecapSpace.textWide) -
-                      RecapSpace.x16 * 2);
+                      side * 2);
       final Size box;
       if (set == null) {
         box = part.artSize;
@@ -49,7 +54,7 @@ class RecapBlock {
         box = Size(set.width, RecapSpace.snap(set.height));
       } else {
         final ink = set.height + (set.hangs ? part.role.drop : 0);
-        box = Size(set.width + RecapSpace.x16 * 2,
+        box = Size(set.width + side * 2,
             RecapSpace.snap(ink) + RecapSpace.x8 * 2);
       }
       if (before != null) y += _gap(before, part);
@@ -209,6 +214,40 @@ class RecapBlock {
         ? RecapTone.white
         : part.boxColour ?? tone.box;
     switch (part.enter) {
+      case RecapEnter.countUp ||
+                RecapEnter.rollIn ||
+                RecapEnter.grow
+            when RecapMotion.calm:
+        _faded(canvas, area.inflate(8), recapSpan(since, 0, 0.3), () {
+          recapBlock(canvas, area, fill);
+          _words(canvas, placed, double.infinity, inside, ink, null);
+        });
+      case RecapEnter.countUp:
+        _countUp(canvas, placed, since, area, inside, fill, ink);
+      case RecapEnter.rollIn:
+        _rollIn(canvas, placed, since, area, inside, fill, ink);
+      case RecapEnter.grow:
+        // Whole, from 60% to its own size.
+        final p = _soft.transform(recapSpan(since, 0, 1.2));
+        canvas.save();
+        canvas.translate(area.center.dx, area.center.dy);
+        canvas.scale(0.6 + 0.4 * p);
+        canvas.translate(-area.center.dx, -area.center.dy);
+        _faded(canvas, area.inflate(8), recapSpan(since, 0, 0.3), () {
+          recapBlock(canvas, area, fill);
+          _words(canvas, placed, double.infinity, inside, ink, null);
+        });
+        canvas.restore();
+      case RecapEnter.fade:
+        final p = RecapMotion.calm
+            ? recapSpan(since, 0, 0.3)
+            : _soft.transform(recapSpan(since, 0, 0.6));
+        canvas.save();
+        if (!RecapMotion.calm) canvas.translate(0, 8 * (1 - p));
+        _faded(canvas, area.inflate(16), p, () {
+          _words(canvas, placed, double.infinity, inside, ink, null);
+        });
+        canvas.restore();
       case RecapEnter.spring:
         // Box and words arrive whole.
         final p = _sprung(since);
@@ -255,6 +294,161 @@ class RecapBlock {
         _words(canvas, placed, since - 0.08, inside, ink,
             p < 1 ? open.intersect(area) : area);
     }
+  }
+
+  /// Quick to start and long to land: the numbers' one easing.
+  static const Curve _soft = Cubic(0.16, 1, 0.3, 1);
+
+  void _faded(Canvas canvas, Rect area, double alpha, VoidCallback draw) {
+    if (alpha <= 0) return;
+    canvas.saveLayer(
+        area, Paint()..color = RecapColors.opaque.withValues(alpha: alpha));
+    draw();
+    canvas.restore();
+  }
+
+  final Map<String, TextPainter> _chars = {};
+
+  TextPainter _char(RecapSet set, String char) =>
+      _chars['$char${set.style.fontSize}'] ??= TextPainter(
+          text: TextSpan(text: char, style: set.style),
+          textDirection: TextDirection.ltr)
+        ..layout();
+
+  /// Every digit as wide as the widest, so nothing jitters as it moves.
+  double _cell(RecapSet set, String char) => int.tryParse(char) == null
+      ? _char(set, char).width
+      : [for (var d = 0; d < 10; d++) _char(set, '$d').width].reduce(max);
+
+  double _spread(RecapSet set, String text) =>
+      text.split('').fold(0.0, (sum, c) => sum + _cell(set, c));
+
+  /// The middle of each character: equal widths, easing by [home] into the
+  /// finished number's own spacing.
+  List<double> _middles(RecapSet set, String text, double home) {
+    final painter = set.painter(0);
+    final left = set.origin(0, _centre, 0).dx;
+    var x = _centre - _spread(set, text) / 2;
+    final middles = <double>[];
+    for (var i = 0; i < text.length; i++) {
+      final wide = _cell(set, text[i]);
+      var middle = x + wide / 2;
+      x += wide;
+      if (home > 0 && text.length == set.text.length) {
+        final own = painter.getBoxesForSelection(
+            TextSelection(baseOffset: i, extentOffset: i + 1));
+        if (own.isNotEmpty) {
+          final there = left + (own.first.left + own.first.right) / 2;
+          middle += (there - middle) * home;
+        }
+      }
+      middles.add(middle);
+    }
+    return middles;
+  }
+
+  void _glyph(Canvas canvas, RecapSet set, String char, double middle,
+      double y) {
+    final painter = _char(set, char);
+    painter.paint(canvas, Offset(middle - painter.width / 2, y));
+  }
+
+  /// From 0 to the number, the block widening with it.
+  void _countUp(Canvas canvas, _Placed placed, double since, Rect area,
+      double top, Color fill, Color ink) {
+    final set = placed.set!;
+    final target = int.parse(set.text.replaceAll(',', ''));
+    final format = NumberFormat.decimalPattern('en_IN');
+    final digits = '$target'.length;
+    final p = recapSpan(since, 0, 1.8);
+    // Digits are added steadily at first, however fast the count runs.
+    final room =
+        1 + (digits - 1) * Curves.easeInOut.transform(recapSpan(p, 0, 0.45));
+    final value = p >= 1
+        ? target
+        : min((target * _soft.transform(p)).round(),
+            (pow(10, room) - 1).floor());
+    final home = Curves.easeInOut.transform(recapSpan(p, 0.6, 1));
+    final alpha = recapSpan(since, 0, 0.2);
+    double widthOf(int count) =>
+        _spread(set, format.format(pow(10, count - 1).toInt())) +
+        RecapSpace.x16 * 2;
+    final at = min(digits.toDouble(), log(value + 1) / ln10 + 1);
+    final low = at.floor(), high = at.ceil();
+    var wide = ui.lerpDouble(widthOf(low), widthOf(high), at - low)!;
+    wide += (area.width - wide) * home;
+    final box = Rect.fromCenter(
+        center: area.center, width: wide, height: area.height);
+    final text = format.format(value);
+    final middles = _middles(set, text, value == target ? home : 0);
+    final y = set.origin(0, _centre, top).dy;
+    _faded(canvas, box.inflate(32), alpha, () {
+      recapBlock(canvas, box, fill);
+      canvas.saveLayer(box.inflate(16),
+          Paint()..colorFilter = ColorFilter.mode(ink, BlendMode.srcIn));
+      for (var i = 0; i < text.length; i++) {
+        _glyph(canvas, set, text[i], middles[i], y);
+      }
+      canvas.restore();
+    });
+  }
+
+  /// Each digit rolls up into place in the full block, left to right, its top
+  /// and bottom edges softened.
+  void _rollIn(Canvas canvas, _Placed placed, double since, Rect area,
+      double top, Color fill, Color ink) {
+    final set = placed.set!;
+    final text = set.text;
+    const apart = 0.12, passes = 4;
+    final each = 1.2 - apart * (text.length - 1);
+    final home = Curves.easeInOut.transform(recapSpan(since, 0.8, 1.2));
+    final middles = _middles(set, text, home);
+    final y = set.origin(0, _centre, top).dy;
+    final step = area.height;
+    _faded(canvas, area.inflate(8), recapSpan(since, 0, 0.25), () {
+      recapBlock(canvas, area, fill);
+      canvas.saveLayer(area,
+          Paint()..colorFilter = ColorFilter.mode(ink, BlendMode.srcIn));
+      canvas.clipRect(area);
+      var nth = 0;
+      for (var i = 0; i < text.length; i++) {
+        final digit = int.tryParse(text[i]);
+        if (digit == null) {
+          _glyph(canvas, set, text[i], middles[i], y);
+          continue;
+        }
+        final from = apart * nth++;
+        final still =
+            passes * (1 - _soft.transform(recapSpan(since, from, from + each)));
+        final value = (digit - still) % 10;
+        final turned = value - value.floor();
+        _glyph(canvas, set, '${value.floor() % 10}', middles[i],
+            y - turned * step);
+        if (turned > 0) {
+          _glyph(canvas, set, '${(value.floor() + 1) % 10}', middles[i],
+              y + (1 - turned) * step);
+        }
+      }
+      if (since < 1.2) {
+        final edge = 12 / area.height;
+        canvas.drawRect(
+            area,
+            Paint()
+              ..blendMode = BlendMode.dstIn
+              ..shader = ui.Gradient.linear(area.topCenter, area.bottomCenter, [
+                RecapColors.clear,
+                RecapColors.opaque,
+                RecapColors.opaque,
+                RecapColors.clear,
+              ], [
+                0,
+                edge,
+                1 - edge,
+                1,
+              ]));
+      }
+      canvas.restore();
+    });
   }
 
   /// A soft lantern light behind the number.
@@ -394,6 +588,9 @@ class RecapBlock {
   }
 
   void dispose() {
+    for (final painter in _chars.values) {
+      painter.dispose();
+    }
     for (final placed in _parts) {
       placed.set?.dispose();
     }

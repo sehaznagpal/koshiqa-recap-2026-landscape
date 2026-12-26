@@ -19,10 +19,14 @@ class MockRecapRepository implements RecapRepository {
   MockRecapRepository({
     this.scenario = RecapMockScenario.typical,
     this.delay = const Duration(milliseconds: 600),
+    this.bestDay,
   });
 
   final RecapMockScenario scenario;
   final Duration delay;
+
+  /// Another date for the biggest day, to try its season.
+  final DateTime? bestDay;
 
   @override
   APIResponse<RecapDataEntity> fetchRecap() async {
@@ -38,7 +42,7 @@ class MockRecapRepository implements RecapRepository {
     }
     final json = scenario == RecapMockScenario.empty
         ? const <String, dynamic>{}
-        : recapMockJson(stickers);
+        : recapMockJson(stickers, bestDay: bestDay);
     return Right(RecapModel.fromJson(json).toEntity());
   }
 }

@@ -269,12 +269,18 @@ const double _turn = 1.45, _thenAt = 1.7;
 /// A screen holding one stat, waiting for its tap once [settled] and Torty has
 /// [said] what he thinks of it.
 RecapScreenSpec _stat(RecapStat stat, double settled,
-    {required String said, bool walking = true, bool lying = false}) {
+    {required String said,
+    bool walking = true,
+    bool lying = false,
+    RecapSeason season = RecapSeason.openSky,
+    double blend = RecapTimings.themeBlend}) {
   final saidAt = settled + _beforeSaying;
   final rest = saidAt + recapTalkLength(said) + RecapTimings.settled;
   return RecapScreenSpec(
     chapter: 0,
     duration: rest,
+    seasons: [(0, season)],
+    blend: blend,
     speeds: [
       // With an item coming into view, the screen moves him itself.
       (0, lying ? 0 : RecapTimings.walkSpeed),
@@ -298,6 +304,18 @@ const double recapBridgeGround = 490;
 double recapCrossing(double to) =>
     (recapBridgeGround + to - RecapPickup.stop) / RecapJourney.pace + 0.3;
 
+/// The season of the month the biggest day fell in.
+RecapSeason recapSeasonOf(DateTime date) => switch (date.month) {
+      12 || 1 => RecapSeason.winter,
+      2 || 3 => RecapSeason.blossom,
+      4 || 5 || 6 => RecapSeason.openSky,
+      7 || 8 || 9 => RecapSeason.monsoon,
+      _ => RecapSeason.autumn,
+    };
+
+/// How long the season takes to turn as he walks to the biggest day.
+const double _seasonTurn = 2;
+
 /// Chapter 1: one stat to a tap, a winter welcome and then open, sunny land.
 List<RecapScreenSpec> _totals(
     RecapDataEntity data, (RecapJourney, int)? onward) {
@@ -310,6 +328,10 @@ List<RecapScreenSpec> _totals(
           ? RecapStrings.aheadOf(data.percentile)
           : RecapStrings.howFar(data.totalSteps));
   const stepsSaidAt = _landed + _beforeSaying;
+  final season =
+      best == null ? RecapSeason.openSky : recapSeasonOf(best.date);
+  // The date waits for its season.
+  final dated = season == RecapSeason.openSky ? 0.2 : _seasonTurn;
   final stepsRest =
       stepsSaidAt + recapTalkLength(ahead) + RecapTimings.settled;
 
@@ -361,6 +383,8 @@ List<RecapScreenSpec> _totals(
         (0.25, RecapTimings.walkSpeed),
         (0.65, 0),
         (_rollAt, RecapTimings.walkSpeed),
+        // Slowing, to stop as the number lands.
+        (_rollAt + 1, RecapTimings.walkSpeed / 2),
         (_rollAt + 1.3, 0),
       ],
       cues: [
@@ -379,9 +403,9 @@ List<RecapScreenSpec> _totals(
               RecapPart(number.format(data.totalSteps), RecapRole.number,
                   at: _rollAt - _thenAt,
                   fill: RecapFill.colour,
-                  enter: RecapEnter.roll),
+                  enter: RecapEnter.countUp),
               const RecapPart(RecapStrings.stepsYear, RecapRole.lead,
-                  at: 0.2),
+                  at: _rollAt - _thenAt + 1.4, enter: RecapEnter.fade),
             ])),
             _thenAt,
             stepsRest),
@@ -393,11 +417,14 @@ List<RecapScreenSpec> _totals(
     _stat(
         RecapStat([
           RecapPart(number.format(data.activeDays), RecapRole.number,
-              at: 0.2, fill: RecapFill.colour, enter: RecapEnter.spring),
-          const RecapPart(RecapStrings.daysWord, RecapRole.lead, at: 0.8),
-          const RecapPart(RecapStrings.daysShowed, RecapRole.support, at: 1.1),
+              at: 0.2, fill: RecapFill.colour, enter: RecapEnter.rollIn),
+          const RecapPart(RecapStrings.daysWord, RecapRole.lead,
+              at: 1, enter: RecapEnter.fade),
+          const RecapPart(RecapStrings.daysShowed, RecapRole.support,
+              at: 1.15, enter: RecapEnter.fade),
         ]),
-        1.6,
+        1.5,
+        walking: false,
         said: RecapStrings.daysManaged,
         lying: best == null),
     // 4. Biggest day, with the trophy ahead
@@ -405,12 +432,17 @@ List<RecapScreenSpec> _totals(
       _stat(
           RecapStat([
             const RecapPart(RecapStrings.bestAsk, RecapRole.lead, at: 0.1),
-            recapCalendarPart(best.date, at: 0.2),
+            recapCalendarPart(best.date, at: dated),
             RecapPart(number.format(best.steps), RecapRole.number,
-                at: 0.95, fill: RecapFill.colour),
-            const RecapPart(RecapStrings.bestUnit, RecapRole.support, at: 1.1),
+                at: dated + 0.85,
+                fill: RecapFill.colour,
+                enter: RecapEnter.grow),
+            RecapPart(RecapStrings.bestUnit, RecapRole.support,
+                at: dated + 1.65, enter: RecapEnter.fade),
           ], topAt: 0.11),
-          1.6,
+          dated + 2.15,
+          season: season,
+          blend: _seasonTurn,
           said: RecapStrings.bestAside,
           walking: false,
           lying: true),
@@ -419,6 +451,7 @@ List<RecapScreenSpec> _totals(
       chapter: 0,
       duration: onward == null ? talkRest : across - RecapTimings.textLeave,
       trophy: RecapTrophy(drop: drop, card: card),
+      seasons: [(0, season)],
       cues: [
         RecapCue(
             const RecapBeat.talk(RecapStrings.intoShell),
