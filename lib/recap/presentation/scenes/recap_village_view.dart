@@ -41,7 +41,7 @@ enum RecapVillageBeat {
     double card(RecapItem item) =>
         RecapPickup.grab +
         RecapPlay.card(item, plants: _plants(data)) +
-        RecapCard.settles +
+        RecapCard.of(item, data).settled +
         0.5;
     return switch (this) {
       RecapVillageBeat.team => 5.2,

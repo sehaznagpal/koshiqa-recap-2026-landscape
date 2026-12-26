@@ -59,7 +59,8 @@ class RecapCard {
       this.value = 0,
       this.of = 0,
       this.names = const [],
-      this.together});
+      this.together,
+      this.everyone = 0});
 
   factory RecapCard.of(RecapItem item, RecapDataEntity data) {
     final number = NumberFormat.decimalPattern('en_IN');
@@ -154,7 +155,8 @@ class RecapCard {
             tail: RecapStrings.cardTorchTail(data.referrals),
             together: data.communityReferrals > 0
                 ? RecapStrings.peopleTogether(n(data.communityReferrals))
-                : null);
+                : null,
+            everyone: data.communityReferrals);
       default:
         return RecapCard._(RecapItem.wateringCan,
             lead: RecapStrings.cardCanLead,
@@ -163,7 +165,8 @@ class RecapCard {
             tail: RecapStrings.cardCanTail(data.treesPlanted),
             together: data.communityTrees > 0
                 ? RecapStrings.treesTogether(n(data.communityTrees))
-                : null);
+                : null,
+            everyone: data.communityTrees);
     }
   }
 
@@ -175,6 +178,12 @@ class RecapCard {
   final int value, of;
   final List<String> names;
   final String? together;
+
+  /// The number in [together].
+  final int everyone;
+
+  /// When all of it has settled: the "Together" footer comes last.
+  double get settled => together == null ? settles : lands + 2.2;
 
   (String, String) get _found =>
       RecapStrings.cardFound[item.name] ?? const ('', '');
@@ -210,6 +219,10 @@ class RecapItemCard {
   static const double _wide = 326;
   static const double _mid = _wide / 2;
   static const double _textWide = _wide - RecapSpace.x24 * 2;
+
+  /// The reason's room, 16 in from each side of the card.
+  static const double _whyWide = _wide - RecapSpace.x16 * 2;
+
   static const double _art = 108;
 
   /// Under the progress bar's label.
@@ -234,8 +247,8 @@ class RecapItemCard {
         RecapItem.bingo => (53, 120),
         RecapItem.clock => (0, 64),
         RecapItem.backpack => (172, 32),
-        RecapItem.torch => (154, 68),
-        _ => (148, 68),
+        RecapItem.torch => (166, 54),
+        _ => (160, 54),
       };
 
   RecapSet _set(String text, RecapRole role, Color colour,
@@ -263,58 +276,140 @@ class RecapItemCard {
 
   static double _tall(RecapSet set) => RecapSpace.snap(set.height);
 
-  /// The tops of the lead, the box, the tail, the picture and the item.
+  /// The gaps that give way on a short screen: the card's own top, above "You
+  /// found", either side of the item and below the reason.
+  double _head = RecapSpace.x28,
+      _above = RecapSpace.x28,
+      _near = RecapSpace.x16,
+      _below = RecapSpace.x24;
+
+  /// The tops of the lead, the box, the tail and the picture, and where the
+  /// picture and its words end.
   (double, double, double, double, double) get _rows {
-    const lead = RecapSpace.x28;
+    final lead = _head;
     var y = lead + _tall(_lead) + RecapSpace.x12;
     final double box, tail, picture;
     if (card.big != null) {
       box = y;
       tail = box + _boxTall + RecapSpace.x12;
       picture = tail + _tall(_tail) + RecapSpace.x24;
-      y = picture + _picture.$2 + RecapSpace.x24;
+      y = picture + _picture.$2;
     } else {
       box = y;
       picture = y;
       tail = picture + _picture.$2 + RecapSpace.x12;
-      y = tail + _tall(_tail) + RecapSpace.x24;
+      y = tail + _inkOf(_tail);
     }
     return (lead, box, tail, picture, y);
   }
 
-  Offset get _itemAt => Offset(_mid, _rows.$5 + _art / 2);
+  /// From a line's capitals to the lowest thing in it.
+  static double _inkOf(RecapSet set) =>
+      set.height + (set.hangs ? set.role.drop : 0);
 
-  double get _before => _rows.$5 + _art + RecapSpace.x28;
+  /// The clear edge above and below each sticker, as shares of its square.
+  (double, double) get _margins => switch (card.item) {
+        RecapItem.rocket => (0.13, 0.09),
+        RecapItem.shoe => (0.19, 0.13),
+        RecapItem.wateringCan => (0.15, 0.07),
+        RecapItem.gloves => (0.07, 0.11),
+        RecapItem.queencrown || RecapItem.crown => (0.09, 0.11),
+        RecapItem.trophy => (0.09, 0.09),
+        _ => (0.07, 0.08),
+      };
 
-  (RecapSet, RecapSet, RecapSet, bool) get _found {
-    final (name, why) = card._found;
-    final lead = _set(RecapStrings.found, RecapRole.cardText, _ink);
-    final named = _set(name, RecapRole.itemName, _ink);
-    return (
-      lead,
-      named,
-      _set(why, RecapRole.cardText, _ink, 248),
-      lead.width + RecapSpace.x4 + named.width <= _textWide
-    );
-  }
+  RecapSet get _foundSet => _set(RecapStrings.found, RecapRole.cardText, _ink);
+  RecapSet get _name => _set(card._found.$1, RecapRole.cardTitle, _ink,
+      _wide - RecapSpace.x8 * 2);
+  RecapSet get _why => _set(_reason(card._found.$2), RecapRole.cardText, _ink,
+      _whyWide);
 
-  double get _after {
-    final (lead, named, why, oneLine) = _found;
-    var y = _rows.$5 + _art + RecapSpace.x16;
-    y += oneLine
-        ? _tall(named)
-        : _tall(lead) + RecapSpace.x8 + _tall(named);
-    y += RecapSpace.x8 + _tall(why);
-    if (card.together case final everyone?) {
-      y += RecapSpace.x12 +
-          _tall(_set(everyone, RecapRole.cardSmall, _ink));
+  final Map<String, String> _reasons = {};
+
+  /// A sentence to a line; a long one on two even lines, broken at a pause,
+  /// three words or more on each.
+  String _reason(String why) => _reasons[why] ??= () {
+        final sentences = why.split(RegExp(r'(?<=[.!?]) '));
+        if (sentences.length > 1) {
+          return '${sentences.first}\n${sentences.skip(1).join(' ')}';
+        }
+        double wide(String text) {
+          final set = RecapSet(text, RecapRole.cardText, max: 4000);
+          final width = set.width;
+          set.dispose();
+          return width;
+        }
+
+        if (wide(why) <= _whyWide) return why;
+        final words = why.split(' ');
+        var best = why;
+        var most = 0.0;
+        for (var i = 3; i <= words.length - 3; i++) {
+          final one = words.take(i).join(' '), two = words.skip(i).join(' ');
+          final a = wide(one), b = wide(two);
+          if (a > _whyWide || b > _whyWide) continue;
+          final even = min(a, b) / max(a, b);
+          var score = even;
+          // Among even enough breaks, a natural pause wins.
+          if (even >= 0.7) {
+            score += 1;
+            if (one.endsWith(',')) score += 0.5;
+            if (const {'and', 'on', 'for', 'to', 'when', 'with', 'of', 'terms'}
+                .contains(words[i])) {
+              score += 0.3;
+            }
+          }
+          if (score > most) {
+            most = score;
+            best = '$one\n$two';
+          }
+        }
+        return best;
+      }();
+
+  double get _foundTop => _rows.$5 + _above;
+  double get _nameTop =>
+      _foundTop + RecapRole.cardText.cap + RecapSpace.x4;
+  double get _itemTop =>
+      _nameTop + _inkOf(_name) + _near - _margins.$1 * _art;
+  Offset get _itemAt => Offset(_mid, _itemTop + _art / 2);
+  double get _whyTop => _itemTop + _art * (1 - _margins.$2) + _near;
+
+  /// Where the card's words end, and the footer begins.
+  double get _footTop => _whyTop + _inkOf(_why) + _below;
+
+  double get _footTall => card.together == null
+      ? 0
+      : 2 + RecapSpace.x12 * 2 + RecapSpace.snap(RecapRole.cardSmall.cap + 2);
+
+  /// The card's whole height, the same from the moment it appears: the border
+  /// takes the last 10.
+  double get _height => _footTop + _footTall + 10;
+
+  /// Gives up the large gaps first where the card would reach him, and only
+  /// then shrinks it evenly.
+  double _fit(double height) {
+    _head = RecapSpace.x28;
+    _above = RecapSpace.x28;
+    _near = RecapSpace.x16;
+    _below = RecapSpace.x24;
+    final room = (RecapStage.headTop(height) - 4 - top) / recapUnit;
+    var over = _height - room;
+    double give(double most) {
+      final given = over.clamp(0.0, most);
+      over -= given;
+      return given;
     }
-    return y + RecapSpace.x28;
-  }
 
-  /// Shrunk evenly where it would reach him.
-  double _fit(double height) => min(
-      1, (RecapStage.headTop(height) - 4 - top) / (_after * recapUnit));
+    if (over > 0) {
+      final first = give(28);
+      _above -= first * 16 / 28;
+      _below -= first * 12 / 28;
+      _head -= give(12);
+      _near -= give(16) / 2;
+    }
+    return min(1, room / _height);
+  }
 
   /// Centred on [x], the capitals at [top], risen from behind its foot by
   /// [shown].
@@ -351,14 +446,12 @@ class RecapItemCard {
     final fit = _fit(height);
     final scale = recapUnit * fit;
     final left = (RecapDimens.designWidth - _wide * scale) / 2 - 200 * gone;
-    final grown = Curves.easeOutCubic.transform(
-        recapSpan(s, RecapCard.lands - 0.15, RecapCard.lands + 0.25));
-    final tall = _before + (_after - _before) * grown;
+    final tall = _height;
 
     canvas.save();
     canvas.translate(left, top);
     canvas.scale(scale);
-    canvas.saveLayer(Rect.fromLTWH(-12, -12, _wide + 24, _after + 24),
+    canvas.saveLayer(Rect.fromLTWH(-12, -12, _wide + 24, tall + 24),
         Paint()..color = _white.withValues(alpha: shown));
     final look = _look;
     recapBlock(canvas, Rect.fromLTWH(0, 0, _wide, tall), look.lip, step: 4);
@@ -372,10 +465,8 @@ class RecapItemCard {
     canvas.translate(0, _rows.$4 - _picture.$1);
     _visual(canvas, s - 0.2);
     canvas.restore();
-    _foundLines(
-        canvas,
-        recapSpan(s, RecapCard.lands, RecapCard.lands + 0.3),
-        recapSpan(s, RecapCard.lands + 0.3, RecapCard.lands + 0.6));
+    _foundLines(canvas, s - RecapCard.lands);
+    _footer(canvas, s - RecapCard.lands - 0.7, tall);
     // The silhouette gives way as the item lands on it.
     final shade = 1 - recapSpan(s, RecapCard.lands, RecapCard.lands + 0.15);
     if (shade > 0) {
@@ -503,30 +594,67 @@ class RecapItemCard {
     }
   }
 
-  void _foundLines(Canvas canvas, double shown, double together) {
-    if (shown <= 0) return;
-    final (lead, named, why, oneLine) = _found;
-    var y = _rows.$5 + _art + RecapSpace.x16;
-    if (oneLine) {
-      final row = lead.width + RecapSpace.x4 + named.width;
-      final x = _mid - row / 2;
-      // Both stand on the name's baseline.
-      _put(canvas, lead, x + lead.width / 2,
-          y + named.role.cap - lead.role.cap, shown);
-      _put(canvas, named, x + row - named.width / 2, y, shown);
-      y += _tall(named);
-    } else {
-      _put(canvas, lead, _mid, y, shown);
-      y += _tall(lead) + RecapSpace.x8;
-      _put(canvas, named, _mid, y, shown);
-      y += _tall(named);
-    }
-    y += RecapSpace.x8;
-    _put(canvas, why, _mid, y, shown);
-    if (card.together case final everyone?) {
-      _put(canvas, _set(everyone, RecapRole.cardSmall, _ink), _mid,
-          y + _tall(why) + RecapSpace.x12, together);
-    }
+  void _faded(Canvas canvas, double alpha, VoidCallback draw) {
+    if (alpha <= 0) return;
+    canvas.saveLayer(null,
+        Paint()..color = _white.withValues(alpha: alpha.clamp(0.0, 1.0)));
+    draw();
+    canvas.restore();
+  }
+
+  /// [since] the item landed: what it is, then why.
+  void _foundLines(Canvas canvas, double since) {
+    _faded(canvas, recapSpan(since, 0, 0.3), () {
+      _foundSet.paint(canvas, _mid, _foundTop);
+      _name.paint(canvas, _mid, _nameTop);
+    });
+    _faded(canvas, recapSpan(since, 0.3, 0.6),
+        () => _why.paint(canvas, _mid, _whyTop));
+  }
+
+  /// The "Together" strip rises from the card's bottom edge, then its number
+  /// counts up, once. [since] is when it starts to rise.
+  void _footer(Canvas canvas, double since, double tall) {
+    final together = card.together;
+    if (together == null || since <= 0) return;
+    final look = _look;
+    final up = RecapMotion.calm ? 1.0 : _soft.transform(recapSpan(since, 0, 0.5));
+    final y = _footTop + (1 - up) * (tall - _footTop);
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(0, y, _wide, tall));
+    recapBlock(canvas, Rect.fromLTWH(4, 4, _wide - 8, tall - 14),
+        Color.lerp(look.panel, look.border, 0.1)!,
+        step: 3);
+    _rect(canvas, 4, y, _wide - 8, 2,
+        Color.lerp(look.panel, look.border, 0.35)!);
+
+    final format = NumberFormat.decimalPattern('en_IN');
+    final number = format.format(card.everyone);
+    final at = together.indexOf(number);
+    final before = _set(together.substring(0, at).trim(), RecapRole.cardSmall,
+        _ink, _wide);
+    final after = _set(together.substring(at + number.length).trim(),
+        RecapRole.cardSmall, _ink, _wide);
+    RecapSet figure(String text) => RecapSet(text, RecapRole.cardSmall,
+        style: RecapFonts.sora(RecapRole.cardSmall.size).copyWith(
+            color: look.border,
+            height: RecapRole.cardSmall.line / RecapRole.cardSmall.size));
+    final whole = figure(number);
+    final run = RecapMotion.calm
+        ? 1.0
+        : Curves.easeOutCubic.transform(recapSpan(since, 0.5, 1.3));
+    final counted = figure(format.format((card.everyone * run).round()));
+    final row = before.width + whole.width + after.width + RecapSpace.x4 * 2;
+    final words = y + 2 + RecapSpace.x12;
+    var x = _mid - row / 2;
+    before.paint(canvas, x + before.width / 2, words);
+    x += before.width + RecapSpace.x4;
+    counted.paint(canvas, x + whole.width / 2, words);
+    x += whole.width + RecapSpace.x4;
+    after.paint(canvas, x + after.width / 2, words);
+    counted.dispose();
+    whole.dispose();
+    canvas.restore();
   }
 
   /// The morning counter's two pages, the last turning once to its number.
@@ -630,9 +758,11 @@ class RecapItemCard {
         final days = max(1, card.of);
         final across = max(1, (days / 3).ceil());
         final pitch = 276 / max(1, across - 1);
+        final side = min(10.0, pitch - 3);
+        final from = _mid - (side + (across - 1) * pitch) / 2;
         for (var i = 0; i < in_(days); i++) {
-          _rect(canvas, 24 + (i % across) * pitch,
-              169 + (i ~/ across) * 14.0, min(10, pitch - 3), 10,
+          _rect(canvas, from + (i % across) * pitch,
+              169 + (i ~/ across) * 14.0, side, 10,
               i < card.value ? look.block : const Color(0xFFD6B9CE));
         }
       case RecapItem.yoyo:
@@ -752,10 +882,9 @@ class RecapItemCard {
               line(_white, 3.5));
         }
       case RecapItem.torch:
-        _row(canvas, word, look.border, (x, i) {
+        _row(canvas, s, word, look.border, (x, i) {
           // Dim until a flame takes their torch, one after another.
-          final from = 0.6 + i * 0.5;
-          final lit = recapSpan(s, from, from + 0.3);
+          final lit = _lit(s, i);
           final body = look.border.withValues(alpha: 0.35 + 0.65 * lit);
           _rect(canvas, x - 10, 176, 12, 12, body);
           _rect(canvas, x - 14, 190, 20, 18, body);
@@ -775,9 +904,8 @@ class RecapItemCard {
               const Color(0xFFFFF7D6));
         });
       default:
-        _row(canvas, word, look.border, (x, i) {
-          final up = Curves.easeOutCubic
-              .transform(recapSpan(s, i * 0.3, i * 0.3 + 0.5));
+        _row(canvas, s, word, look.border, (x, i) {
+          final up = Curves.easeOutCubic.transform(_lit(s, i));
           if (up <= 0) return;
           _rect(canvas, x - 16, 208, 32, 6, const Color(0xFF6B4423));
           canvas.save();
@@ -796,6 +924,7 @@ class RecapItemCard {
   /// as "+7".
   void _row(
       Canvas canvas,
+      double s,
       void Function(String, RecapRole, Color, double, double) word,
       Color ink,
       void Function(double x, int i) one) {
@@ -807,10 +936,19 @@ class RecapItemCard {
       one(_mid - wide / 2 + (i + 0.5) * pitch, i);
     }
     if (more > 0) {
-      word('+$more', RecapRole.itemName, ink,
-          _mid - wide / 2 + (count + 0.5) * pitch, 198);
+      // With the last of them.
+      _faded(
+          canvas,
+          _lit(s, count - 1),
+          () => word('+$more', RecapRole.itemName, ink,
+              _mid - wide / 2 + (count + 0.5) * pitch, 198));
     }
   }
+
+  /// How far the [i]th of a row has come: quickly from the left, overlapping,
+  /// all five within 0.8s.
+  static double _lit(double s, int i) =>
+      recapSpan(s, 0.2 + i * 0.15, 0.4 + i * 0.15);
 
   void dispose() {
     for (final set in _cache.values) {

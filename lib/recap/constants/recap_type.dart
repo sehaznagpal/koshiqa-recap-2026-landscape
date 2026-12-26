@@ -18,8 +18,9 @@ import 'package:koshiqa/recap/constants/recap_dimens.dart';
 ///   month and weekday, heat map captions and legend
 /// - cardNumber / cardPhrase: a card's highlight, the calendar date, the
 ///   morning counter
-/// - cardText: a card's lead, tail, "You found:" and reason
-/// - itemName: the item's name, the welcome board's place, the streak rank
+/// - cardText: a card's lead, tail, "You found" and reason
+/// - cardTitle: the found item's name on its card
+/// - itemName: the welcome board's place, the streak rank
 /// - cardSmall: card graphics and the "Together" line
 /// - the pixel face: the title screen's words and button only
 /// The share card is a finished picture of its own and keeps its Figma art.
@@ -36,6 +37,7 @@ enum RecapRole {
   cardPhrase(23, 28, true),
   cardText(16, 20, false),
   itemName(20, 24, true),
+  cardTitle(28, 32, true),
   cardSmall(14, 20, false);
 
   const RecapRole(this.size, this.line, this.sora);

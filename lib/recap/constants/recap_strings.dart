@@ -281,7 +281,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String cardCanLead = 'You planted';
   static String cardCanTail(int n) => n == 1 ? 'tree in 2026.' : 'trees in 2026.';
 
-  static const String found = 'You found:';
+  static const String found = 'You found';
   static const Map<String, (String, String)> cardFound = {
     'trophy': ('The Trophy!', 'For showing up, again and again.'),
     'rocket': ('The Rocket!', 'For taking off on your very first try.'),
