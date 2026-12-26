@@ -150,6 +150,7 @@ class RecapCard {
         return RecapCard._(item,
             lead: RecapStrings.cardTorchLead,
             big: n(data.referrals),
+            value: data.referrals,
             tail: RecapStrings.cardTorchTail(data.referrals),
             together: data.communityReferrals > 0
                 ? RecapStrings.peopleTogether(n(data.communityReferrals))
@@ -158,6 +159,7 @@ class RecapCard {
         return RecapCard._(RecapItem.wateringCan,
             lead: RecapStrings.cardCanLead,
             big: n(data.treesPlanted),
+            value: data.treesPlanted,
             tail: RecapStrings.cardCanTail(data.treesPlanted),
             together: data.communityTrees > 0
                 ? RecapStrings.treesTogether(n(data.communityTrees))
@@ -750,23 +752,63 @@ class RecapItemCard {
               line(_white, 3.5));
         }
       case RecapItem.torch:
-        final lit = recapSpan(s, 0.2, 0.7);
-        _rect(canvas, 152, 172, 22, 48 * recapSpan(s, 0, 0.3), look.border);
-        _rect(canvas, 138, 154, 50, 46 * lit, const Color(0x66FFE9A0));
-        _rect(canvas, 148, 156, 30, 26 * lit, const Color(0xFFFFD35C));
-        _rect(canvas, 154, 160, 18, 18 * lit, const Color(0xFFFFC22E));
-        _rect(canvas, 159, 164, 8, 10 * lit, const Color(0xFFFFF7D6));
+        _row(canvas, word, look.border, (x, i) {
+          // Dim until a flame takes their torch, one after another.
+          final from = 0.6 + i * 0.5;
+          final lit = recapSpan(s, from, from + 0.3);
+          final body = look.border.withValues(alpha: 0.35 + 0.65 * lit);
+          _rect(canvas, x - 10, 176, 12, 12, body);
+          _rect(canvas, x - 14, 190, 20, 18, body);
+          _rect(canvas, x - 12, 208, 6, 12, body);
+          _rect(canvas, x - 2, 208, 6, 12, body);
+          _rect(canvas, x + 6, 192, 6, 4, body);
+          _rect(canvas, x + 10, 180, 4, 20,
+              const Color(0xFF6B4423).withValues(alpha: 0.5 + 0.5 * lit));
+          _rect(canvas, x + 8, 176, 8, 4,
+              const Color(0xFF6B4423).withValues(alpha: 0.5 + 0.5 * lit));
+          if (lit <= 0) return;
+          final tall =
+              (stage.world.clock * 6 + i * 2.3).floor().isEven ? 2.0 : 0.0;
+          _rect(canvas, x + 8, 176 - 8 * lit - tall, 8, 8 * lit + tall,
+              const Color(0xFFFFC22E));
+          _rect(canvas, x + 10, 176 - 4 * lit, 4, 4 * lit,
+              const Color(0xFFFFF7D6));
+        });
       default:
-        final up = Curves.easeOutCubic.transform(p);
-        _rect(canvas, 130, 204, 66, 10, const Color(0xFF6B4423));
-        _rect(canvas, 160, 204 - 32 * up, 6, 32 * up, const Color(0xFF3F8F3A));
-        final leaf = recapSpan(s, 0.5, 1);
-        _rect(canvas, 163 - 27 * leaf, 158, 54 * leaf, 16,
-            const Color(0xFF5DB84B));
-        _rect(canvas, 163 - 17 * leaf, 148, 34 * leaf, 10,
-            const Color(0xFF5DB84B));
-        _rect(canvas, 163 - 17 * leaf, 160, 12 * leaf, 5,
-            const Color(0xFFA5E27F));
+        _row(canvas, word, look.border, (x, i) {
+          final up = Curves.easeOutCubic
+              .transform(recapSpan(s, i * 0.3, i * 0.3 + 0.5));
+          if (up <= 0) return;
+          _rect(canvas, x - 16, 208, 32, 6, const Color(0xFF6B4423));
+          canvas.save();
+          canvas.translate(x, 208);
+          canvas.scale(up);
+          _rect(canvas, -2, -20, 6, 20, const Color(0xFF6B4423));
+          _rect(canvas, -16, -38, 32, 20, const Color(0xFF5DB84B));
+          _rect(canvas, -10, -48, 20, 10, const Color(0xFF5DB84B));
+          _rect(canvas, -10, -36, 8, 4, const Color(0xFFA5E27F));
+          canvas.restore();
+        });
+    }
+  }
+
+  /// Up to five of [one], one for each counted, in a centred row, and the rest
+  /// as "+7".
+  void _row(
+      Canvas canvas,
+      void Function(String, RecapRole, Color, double, double) word,
+      Color ink,
+      void Function(double x, int i) one) {
+    final count = min(5, max(0, card.value));
+    final more = card.value - count;
+    const pitch = 44.0;
+    final wide = count * pitch + (more > 0 ? pitch : 0);
+    for (var i = 0; i < count; i++) {
+      one(_mid - wide / 2 + (i + 0.5) * pitch, i);
+    }
+    if (more > 0) {
+      word('+$more', RecapRole.itemName, ink,
+          _mid - wide / 2 + (count + 0.5) * pitch, 198);
     }
   }
 

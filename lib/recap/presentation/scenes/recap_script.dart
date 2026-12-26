@@ -508,12 +508,14 @@ List<RecapScreenSpec> _ending(RecapDataEntity data) {
 /// Chapter 5: golden hour deepening towards midnight as others join him.
 List<RecapScreenSpec> _community(RecapDataEntity data) {
   return [
-    for (final beat in RecapVillageBeat.values)
+    for (final (beat, rest) in [
+      for (final beat in RecapVillageBeat.values) (beat, beat.restFor(data))
+    ])
       RecapScreenSpec(
         chapter: 4,
-        duration: beat.rest,
+        duration: rest,
         seasons: const [(0, RecapSeason.dusk)],
-        stops: [RecapStop(beat.rest, beat.rest)],
+        stops: [RecapStop(rest, rest)],
         tail: beat.tailFor(data),
         village: beat,
         fromDark: beat == RecapVillageBeat.team,

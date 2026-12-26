@@ -209,8 +209,10 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
 
   // Community.
   static const String startedAlone = 'You started Hyderabad alone.';
-  static const String hadTeam =
-      'By Madhya\u00A0Pradesh,\nyou were a team of';
+  static const String teamBy = 'By',
+      teamState = 'Madhya\u00A0Pradesh',
+      teamComma = ',',
+      teamOf = 'you were a team of';
   static const String broughtIn = 'You brought in';
   static const String people = 'people.';
   static const String person = 'person.';

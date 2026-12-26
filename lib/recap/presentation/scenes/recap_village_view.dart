@@ -14,11 +14,13 @@ import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_highlight.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_tunnel.dart';
 import 'package:koshiqa/recap/presentation/type/recap_block.dart';
+import 'package:koshiqa/recap/presentation/type/recap_line.dart';
 import 'package:koshiqa/recap/presentation/type/recap_part.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
@@ -35,15 +37,20 @@ enum RecapVillageBeat {
   /// to the foot of the next chapter's hill.
   can;
 
-  double get rest {
+  double restFor(RecapDataEntity data) {
     double card(RecapItem item) =>
-        RecapPickup.opens(item) + RecapCard.settles + 0.5;
+        RecapPickup.grab +
+        RecapPlay.card(item, plants: _plants(data)) +
+        RecapCard.settles +
+        0.5;
     return switch (this) {
       RecapVillageBeat.team => 5.2,
       RecapVillageBeat.torch => card(RecapItem.torch),
       RecapVillageBeat.can => card(RecapItem.wateringCan),
     };
   }
+
+  static int _plants(RecapDataEntity data) => data.treesPlanted.clamp(0, 5);
 
   /// How long it goes on after the tap.
   double tailFor(RecapDataEntity data) => switch (this) {
@@ -62,8 +69,8 @@ class RecapVillageView {
         : RecapBlock([
             const RecapPart(RecapStrings.startedAlone, RecapRole.lead,
                 at: 0.2, enter: RecapEnter.glide),
-            const RecapPart(RecapStrings.hadTeam, RecapRole.lead,
-                at: 1.1, thought: true),
+            _state(),
+            const RecapPart(RecapStrings.teamOf, RecapRole.lead, at: 1.1),
             RecapPart('${data.teamSize}', RecapRole.number,
                 at: 1.35, fill: RecapFill.colour, enter: RecapEnter.spring),
           ]);
@@ -79,11 +86,47 @@ class RecapVillageView {
     label = [
       if (_words != null) ...[
         RecapStrings.startedAlone,
-        RecapStrings.hadTeam.replaceAll('\n', ' '),
+        RecapStrings.teamBy,
+        '${RecapStrings.teamState}${RecapStrings.teamComma}',
+        RecapStrings.teamOf,
         '${data.teamSize}',
       ],
       if (_card case final card?) card.card.label,
     ].join(' ');
+  }
+
+  final List<RecapSet> _sets = [];
+
+  /// "By" and the state in its white box, on one line where they fit.
+  RecapPart _state() {
+    RecapSet set(String text, RecapRole role, Color colour) {
+      final made = RecapSet(text, role, colour: colour);
+      _sets.add(made);
+      return made;
+    }
+
+    final by = set(RecapStrings.teamBy, RecapRole.lead, RecapTone.night.text);
+    final comma =
+        set(RecapStrings.teamComma, RecapRole.lead, RecapTone.night.text);
+    final name = set(RecapStrings.teamState, RecapRole.phrase,
+        RecapTone.night.onWhite);
+    final ink = name.height + (name.hangs ? RecapRole.phrase.drop : 0);
+    final box = Size(name.width + RecapSpace.x12 * 2,
+        RecapSpace.snap(ink) + RecapSpace.x8 * 2);
+    final row = by.width + RecapSpace.x8 + box.width + comma.width;
+    final fits = row <= RecapSpace.boxWide;
+    final over = fits ? 0.0 : RecapRole.lead.line;
+    return RecapPart.art((canvas, since) {
+      final left = fits ? -row / 2 + by.width + RecapSpace.x8 : -box.width / 2;
+      final words = over + (box.height - ink) / 2;
+      final baseline = words + RecapRole.phrase.cap - RecapRole.lead.cap;
+      recapBlock(canvas, Offset(left, over) & box, RecapTone.white);
+      name.paint(canvas, left + box.width / 2, words);
+      by.paint(canvas, fits ? -row / 2 + by.width / 2 : 0,
+          fits ? baseline : 0);
+      comma.paint(canvas, left + box.width + comma.width / 2, baseline);
+    }, Size(fits ? row : box.width, over + box.height),
+        at: 1.1, thought: true);
   }
 
   final RecapVillageBeat beat;
@@ -123,8 +166,9 @@ class RecapVillageView {
   static const double _torchGrab = RecapPickup.grab,
       _canGrab = RecapPickup.grab;
   static final double _torchCard =
-          _torchGrab + RecapPlay.card(RecapItem.torch),
-      _canCard = _canGrab + RecapPlay.card(RecapItem.wateringCan);
+      _torchGrab + RecapPlay.card(RecapItem.torch);
+  late final double _canCard =
+      _canGrab + RecapPlay.card(RecapItem.wateringCan, plants: _trees);
 
   /// Once the torch is up, the light spreads from its flame.
   static final double _lights = _torchGrab + RecapPlay.lift + 0.35;
@@ -140,7 +184,8 @@ class RecapVillageView {
 
   /// The garden bed's left end as the watering screen opens, where the water
   /// falls, and the room each sapling has in it.
-  static const double _bedAt = RecapPickup.stop + 48, _apart = 14;
+  static const double _bedAt = RecapPickup.stop + 48;
+  double get _apart => min(30, 100 / max(1, _trees));
 
   /// Where sapling [i] stands then.
   double _sapling(int i) => _bedAt + (i + 0.5) * _apart;
@@ -334,7 +379,14 @@ class RecapVillageView {
   void _held(Canvas canvas, double height, RecapItem item, double g,
           Offset lies, double x) =>
       RecapPlay.paint(canvas, stage, item,
-          g: g, lies: lies, at: Offset(x, RecapStage.feet(height)));
+          g: g,
+          lies: lies,
+          at: Offset(x, RecapStage.feet(height)),
+          plants: _trees,
+          pourAt: [
+            for (var i = 0; i < _trees; i++)
+              Offset(_sapling(i), _soil(height) - 14)
+          ]);
 
   /// The burning torch on the path.
   void _lying(Canvas canvas, double height, double x) {
@@ -364,18 +416,37 @@ class RecapVillageView {
     }
     for (var i = 0; i < _trees; i++) {
       final x = _sapling(i) - walked;
-      final from = 0.65 + i * 0.1;
-      final grown = beat == RecapVillageBeat.can
-          ? Curves.easeOutCubic.transform(recapSpan(t, from, from + 0.8))
-          : 0.0;
-      if (grown > 0) {
-        final full = i.isEven ? 56.0 : 46.0;
-        _tree(canvas, x, soil + 4, 24 + (full - 24) * grown);
-        continue;
+      final from = RecapPlay.plantAt(i, _trees);
+      final p = beat == RecapVillageBeat.can ? recapSpan(t, from, from + 1.2) : 0.0;
+      // A seedling, then a sprout, a small plant and a tree, each swelling
+      // into place from the soil.
+      final stage = p <= 0 ? 0 : 1 + min(2, (p * 3).floor());
+      final within = p <= 0 ? 1.0 : (p >= 1 ? 1.0 : (p * 3) % 1);
+      final size = 0.7 + 0.3 * Curves.easeOut.transform(within);
+      canvas.save();
+      canvas.translate(x, soil + 4);
+      canvas.scale(size);
+      void leaf(double dx, double up, double w, double h, Color colour) =>
+          block(dx, -up, w, h, colour);
+      const stem = Color(0xFF4E8A34), green = Color(0xFF8FD05A);
+      switch (stage) {
+        case 0:
+          leaf(-2, 8, 4, 6, stem);
+          leaf(-4, 10, 8, 4, green);
+        case 1:
+          leaf(-2, 22, 4, 20, stem);
+          leaf(-10, 24, 8, 6, green);
+          leaf(2, 28, 8, 6, green);
+        case 2:
+          leaf(-2, 34, 4, 32, stem);
+          leaf(-12, 24, 10, 8, green);
+          leaf(2, 30, 10, 8, green);
+          leaf(-10, 40, 20, 10, green);
+          leaf(-6, 44, 12, 4, green);
+        default:
+          _tree(canvas, 0, 0, i.isEven ? 56 : 46);
       }
-      block(x - 2, soil - 18, 4, 20, const Color(0xFF4E8A34));
-      block(x - 10, soil - 20, 8, 6, const Color(0xFF8FD05A));
-      block(x + 2, soil - 24, 8, 6, const Color(0xFF8FD05A));
+      canvas.restore();
     }
   }
 
@@ -427,7 +498,11 @@ class RecapVillageView {
           final found = RecapPickup.pose(item, t,
               noticed: RecapPose.thinking, reacts: stand);
           walking = found == null;
-          pose = found ?? stand;
+          final g = t - RecapPickup.grab;
+          final holds = beat == RecapVillageBeat.can &&
+              g >= 0 &&
+              g < _canCard - _canGrab + RecapCard.takes + 0.15;
+          pose = holds ? RecapPose.hold : (found ?? stand);
           lean = 0.2 * RecapPickup.bend(t - RecapPickup.grab);
         }
     }
@@ -443,6 +518,9 @@ class RecapVillageView {
   }
 
   void dispose() {
+    for (final set in _sets) {
+      set.dispose();
+    }
     _words?.dispose();
     _card?.dispose();
   }

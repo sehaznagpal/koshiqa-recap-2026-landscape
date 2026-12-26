@@ -42,7 +42,18 @@ abstract final class RecapPlay {
       };
 
   /// When the card opens.
-  static double card(RecapItem item) => lift + span(item);
+  static double card(RecapItem item, {int plants = 2}) =>
+      lift +
+      (item == RecapItem.wateringCan ? watering(plants) : span(item));
+
+  /// When the water reaches plant [i] of [count], once the can is up: a second
+  /// apart, and all of them within four.
+  static double plantAt(int i, int count) =>
+      0.7 + i * (count < 2 ? 0 : min(1.0, 4 / (count - 1)));
+
+  /// Until the last plant has grown.
+  static double watering(int plants) =>
+      plants < 1 ? span(RecapItem.wateringCan) : plantAt(plants - 1, plants) + 1.4;
 
   static Offset _from(Offset at, double dx, double dy, double face) =>
       at + Offset(dx * face, dy);
@@ -145,8 +156,10 @@ abstract final class RecapPlay {
       {required double g,
       required Offset lies,
       required Offset at,
-      double face = 1}) {
-    if (g >= card(item) + RecapCard.takes) return;
+      double face = 1,
+      int plants = 2,
+      List<Offset> pourAt = const []}) {
+    if (g >= card(item, plants: plants) + RecapCard.takes) return;
     void draw(Offset centre,
         {double side = 60, double turn = 0, bool flip = false}) {
       canvas.save();
@@ -169,7 +182,7 @@ abstract final class RecapPlay {
           lies, first, Curves.easeInOutCubic.transform(g / lift))!);
       return;
     }
-    if (g >= card(item)) {
+    if (g >= card(item, plants: plants)) {
       draw(end(item, at, face),
           side: item == RecapItem.backpack ? 52 : 60);
       return;
@@ -320,17 +333,25 @@ abstract final class RecapPlay {
         pixel(heart + Offset(-sway / 2, -6), 6, 6,
             const Color(0xFFFFF3B0).withValues(alpha: up.clamp(0, 1)));
       case RecapItem.wateringCan:
-        final out = ease(0, 0.3) - ease(1.7, 2);
+        final done = watering(plants);
+        // Poured until the last has had its share.
+        final stop = plants < 1 ? 1.4 : plantAt(plants - 1, plants) + 0.5;
+        final out = ease(0, 0.3) - ease(done - 0.3, done);
         final held = _from(at, 40, -54, face);
         final spot = Offset.lerp(hands, held, out)!;
-        final tilt = 0.55 * (ease(0.3, 0.5) - ease(1.5, 1.7));
+        final tilt = 0.55 * (ease(0.3, 0.5) - ease(stop + 0.1, stop + 0.3));
         draw(spot, turn: tilt);
-        final pour = ease(0.45, 0.6) - ease(1.4, 1.55);
+        final pour = ease(0.45, 0.6) - ease(stop, stop + 0.15);
         if (pour <= 0) return;
         final rose = spot +
             Offset(60 * (0.33 * cos(tilt) + 0.22 * sin(tilt)),
                 60 * (0.33 * sin(tilt) - 0.22 * cos(tilt)));
-        final onto = _from(at, 74, -30, face);
+        // The water moves along to each plant in turn.
+        var onto = pourAt.isEmpty ? _from(at, 74, -30, face) : pourAt.first;
+        for (var i = 1; i < pourAt.length; i++) {
+          final from = plantAt(i, plants);
+          onto = Offset.lerp(onto, pourAt[i], ease(from - 0.3, from))!;
+        }
         for (var i = 0; i < 30; i++) {
           final p = (stage.world.clock * 1.8 + i / 30) % 1;
           final spread = ((i * 7) % 11 - 5) * 1.4 * p;
