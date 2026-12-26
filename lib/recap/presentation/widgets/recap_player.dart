@@ -85,13 +85,21 @@ class _RecapPlayerState extends State<RecapPlayer> {
         .attach([for (final scene in _scenes) scene.timeline], start: start);
     widget.keys.onConfirm = _confirm;
     widget.keys.buttonAt = () {
-      final button = _scenes.first.button;
+      final scene = _scenes[_playback.index];
+      final button = scene.button;
       final box = _screen.currentContext?.findRenderObject() as RenderBox?;
-      if (button == null || box == null) return null;
-      return box.localToGlobal(
-          (button + Offset(0, RecapDimens.safeTop)) *
-              (box.size.width / RecapDimens.designWidth));
+      if (scene.spec.pressAt == null ||
+          !_playback.ready ||
+          button == null ||
+          box == null) {
+        return null;
+      }
+      final scale = box.size.width / RecapDimens.designWidth;
+      final at = button.shift(Offset(0, RecapDimens.safeTop));
+      return Rect.fromPoints(box.localToGlobal(at.topLeft * scale),
+          box.localToGlobal(at.bottomRight * scale));
     };
+    widget.keys.onLift = () => _scenes.first.lifted = true;
     widget.keys.onTurn = () {
       _playback.jumpTo(1);
       _scenes[1].arrive(widget.keys);
@@ -101,11 +109,11 @@ class _RecapPlayerState extends State<RecapPlayer> {
           _playback.time, _playback.leaveAt, dt, widget.keys,
           resting: _playback.ready, leaving: _playback.leaving);
       widget.keys.ready = _playback.ready;
-      final pressAt = _scenes[_playback.index].spec.pressAt;
       // Total stats opens on the welcome, so it starts in the console too.
-      widget.keys.full = (widget.startChapter ?? 1) > 1 ||
-          _playback.index > 0 ||
-          (pressAt != null && _playback.time > pressAt);
+      widget.keys.full =
+          (widget.startChapter ?? 1) > 1 || _playback.index > 0;
+      // Back for watching again.
+      if (_playback.index > 0) _scenes.first.lifted = false;
       final view = _onCard ? _scenes[_playback.index].ending : null;
       widget.keys.onPick =
           view != null && _playback.time >= view.actionsAt ? view.step : null;
@@ -118,6 +126,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
     widget.keys.onConfirm = null;
     widget.keys.buttonAt = null;
     widget.keys.onTurn = null;
+    widget.keys.onLift = null;
     widget.keys.ready = false;
     widget.keys.onPick = null;
     if (_listener case final listener?) _photo?.removeListener(listener);
@@ -131,6 +140,9 @@ class _RecapPlayerState extends State<RecapPlayer> {
   bool get _onCard => _scenes[_playback.index].spec.ending == RecapEnding.card;
 
   bool _sharing = false;
+
+  /// Whether this touch has already started the walk.
+  bool _taken = false;
 
   void _confirm() {
     if (_onCard) {
@@ -176,6 +188,10 @@ class _RecapPlayerState extends State<RecapPlayer> {
         .scale(1)
         .clamp(1.0, RecapDimens.maxTextScale)
         .toDouble();
+    // The first screen is laid out while the welcome is still up.
+    if (_scenes.length > 1 && _scenes.first.spec.pressAt != null) {
+      _scenes[1].warm(textScale);
+    }
     return LayoutBuilder(builder: (context, constraints) {
       final size = constraints.biggest;
       final scale = size.width / RecapDimens.designWidth;
@@ -188,10 +204,16 @@ class _RecapPlayerState extends State<RecapPlayer> {
           },
           child: Focus(
               autofocus: true,
-              child: GestureDetector(
+              child: Listener(
+                onPointerDown: (_) {
+                  _taken = widget.keys.buttonAt?.call() != null;
+                  if (_taken) widget.keys.press(RecapKey.right);
+                },
+                child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 // The card waits for the user; a stray tap does nothing there.
                 onTapUp: (details) {
+                  if (_taken) return;
                   if (!_onCard) {
                     // With the keys gone, the left quarter goes back.
                     final back = widget.keys.full &&
@@ -210,8 +232,12 @@ class _RecapPlayerState extends State<RecapPlayer> {
                     widget.keys.press(speed < 0 ? RecapKey.right : RecapKey.left);
                   }
                 },
-                onLongPressStart: (_) => _playback.pause(),
-                onLongPressEnd: (_) => _playback.resume(),
+                onLongPressStart: (_) {
+                  if (!_taken) _playback.pause();
+                },
+                onLongPressEnd: (_) {
+                  if (!_taken) _playback.resume();
+                },
                 child: Stack(children: [
                   Positioned.fill(
                     child: RepaintBoundary(
@@ -280,7 +306,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
                     ),
                   ),
                 ]),
-              )));
+              ))));
     });
   }
 }

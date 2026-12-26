@@ -11,7 +11,7 @@ import 'package:koshiqa/recap/presentation/controllers/recap_key_sound.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_playback_controller.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_story_controller.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_tiles.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_doors.dart';
 import 'package:koshiqa/recap/presentation/widgets/recap_console.dart';
 import 'package:koshiqa/recap/presentation/widgets/recap_player.dart';
 import 'package:koshiqa/recap/presentation/widgets/recap_states.dart';
@@ -60,12 +60,19 @@ class _RecapScreenState extends State<RecapScreen>
   /// A chapter after the welcome opens full screen.
   bool get _skipsConsole => (widget.startChapter ?? 1) > 1;
 
-  /// The whole phone, to take its picture for the turn.
+  /// The whole phone, to take its picture for the crossfade.
   final GlobalKey _phone = GlobalKey();
+
+  /// Seconds since "Let's walk" was touched.
   final ValueNotifier<double> _turned = ValueNotifier(0);
-  RecapTiles? _tiles;
-  bool _turning = false;
+  RecapDoors? _doors;
+
+  /// With reduced motion, the welcome as it was, fading away.
+  ui.Image? _was;
+  bool _turning = false, _covered = false;
   Duration _last = Duration.zero;
+
+  static const double _fade = 0.3;
 
   @override
   void initState() {
@@ -74,80 +81,86 @@ class _RecapScreenState extends State<RecapScreen>
       final delta = (elapsed - _last).inMicroseconds / 1e6;
       _last = elapsed;
       _keys.tick(delta.clamp(0, 0.1));
-      _turned.value += _tiles?.back == null ? 0 : delta.clamp(0, 0.05);
       if (_turning) {
-        if (_turned.value >= RecapTiles.lasts) _land();
+        _turnOn(delta.clamp(0, 0.05));
         return;
       }
       // Watching again starts back in the console.
-      final full = _skipsConsole || _keys.full;
-      if (full &&
-          _zoom.value == 0 &&
-          _playback.index == 0 &&
-          _keys.onTurn != null) {
-        _turn();
-      } else {
-        _zoom.value = full ? 1 : 0;
-      }
+      _zoom.value = _skipsConsole || _keys.full ? 1 : 0;
     })
       ..start();
+    _keys.onStart = _start;
   }
 
-  Future<ui.Image> _picture(double density) async {
-    // Only once the frame in hand has been painted.
-    await WidgetsBinding.instance.endOfFrame;
-    final phone =
-        _phone.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-    return phone.toImage(pixelRatio: density);
-  }
-
-  /// "Let's walk": the whole phone turns over into the next screen, which
-  /// stands still until the last tile is down.
-  Future<void> _turn() async {
+  /// Takes the press that starts the walk, and any made while it plays.
+  bool _start(RecapKey key) {
+    if (_turning) return true;
+    if (key != RecapKey.right && key != RecapKey.o) return false;
+    final button = _keys.buttonAt?.call();
+    final phone = _phone.currentContext?.findRenderObject() as RenderBox?;
+    if (button == null || phone == null) return false;
     _turning = true;
-    _playback.pause();
-    final media = MediaQuery.of(context);
-    try {
-      if (!media.disableAnimations) {
-        final front = await _picture(media.devicePixelRatio);
-        if (!mounted) return front.dispose();
-        final phone = _phone.currentContext!.findRenderObject()! as RenderBox;
-        final button = _keys.buttonAt?.call();
-        final from = button == null
-            ? phone.size.center(Offset.zero)
-            : phone.globalToLocal(button);
-        _turned.value = 0;
-        setState(() => _tiles =
-            RecapTiles(front: front, back: null, since: _turned, from: from));
-        await WidgetsBinding.instance.endOfFrame;
-        if (!mounted) return;
-        _zoom.value = 1;
-        _keys.onTurn?.call();
-        _playback.pause();
-        final back = await _picture(media.devicePixelRatio);
-        if (!mounted) return back.dispose();
-        setState(() => _tiles =
-            RecapTiles(front: front, back: back, since: _turned, from: from));
-        return;
-      }
-    } catch (_) {
-      // Without pictures of the screen, it simply changes.
+    _covered = false;
+    _turned.value = 0;
+    if (MediaQuery.of(context).disableAnimations) {
+      _crossfade();
+    } else {
+      // The welcome stands still under the growing button.
+      _keys.onLift?.call();
+      _playback.pause();
+      setState(() => _doors = RecapDoors(
+          button: Rect.fromPoints(phone.globalToLocal(button.topLeft),
+              phone.globalToLocal(button.bottomRight)),
+          since: _turned));
     }
-    if (!mounted) return;
-    _zoom.value = 1;
-    _keys.onTurn?.call();
-    _land();
+    return true;
   }
 
-  /// The last tile is down: the live screen is what it shows.
+  Future<void> _crossfade() async {
+    _playback.pause();
+    try {
+      final phone =
+          _phone.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final was = await phone.toImage(
+          pixelRatio: MediaQuery.of(context).devicePixelRatio);
+      if (!mounted) return was.dispose();
+      setState(() => _was = was);
+    } catch (_) {
+      // Without a picture of the screen, it simply changes.
+    }
+    if (mounted) _swap();
+  }
+
+  /// Out of sight, the welcome gives way to the first screen.
+  void _swap() {
+    _covered = true;
+    _zoom.value = 1;
+    _keys.full = true;
+    _keys.onTurn?.call();
+    _playback.pause();
+  }
+
+  void _turnOn(double delta) {
+    if (_doors == null) {
+      if (!_covered) return;
+      _turned.value += delta;
+      if (_turned.value >= _fade) _land();
+      return;
+    }
+    _turned.value += delta;
+    if (!_covered && _turned.value >= RecapDoors.covered) _swap();
+    if (_turned.value >= RecapDoors.clear) _playback.resume();
+    if (_turned.value >= RecapDoors.lasts) _land();
+  }
+
   void _land() {
-    final tiles = _tiles;
-    setState(() => _tiles = null);
-    if (tiles != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        tiles.front.dispose();
-        tiles.back?.dispose();
-      });
+    final was = _was;
+    setState(() {
+      _doors = null;
+      _was = null;
+    });
+    if (was != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => was.dispose());
     }
     _turning = false;
     _turned.value = 0;
@@ -156,8 +169,7 @@ class _RecapScreenState extends State<RecapScreen>
 
   @override
   void dispose() {
-    _tiles?.front.dispose();
-    _tiles?.back?.dispose();
+    _was?.dispose();
     _turned.dispose();
     _ticker.dispose();
     _keys.dispose();
@@ -173,7 +185,12 @@ class _RecapScreenState extends State<RecapScreen>
       child: Scaffold(
         backgroundColor: RecapColors.consoleOuter,
         body: Stack(fit: StackFit.expand, children: [
-          RepaintBoundary(
+          ValueListenableBuilder<double>(
+            valueListenable: _turned,
+            builder: (context, t, phone) => Transform.scale(
+                scale: _doors == null ? 1 : RecapDoors.settle(t),
+                child: phone),
+            child: RepaintBoundary(
             key: _phone,
             // Painted here too, so the picture has no see-through parts.
             child: ColoredBox(
@@ -208,9 +225,19 @@ class _RecapScreenState extends State<RecapScreen>
               ),
             ),
           ),
-          // Nothing underneath can be touched while it turns.
-          if (_tiles case final tiles?)
-            AbsorbPointer(child: CustomPaint(painter: tiles)),
+          ),
+          // Nothing underneath can be touched while it plays.
+          if (_doors case final doors?)
+            AbsorbPointer(child: CustomPaint(painter: doors)),
+          if (_was case final was?)
+            AbsorbPointer(
+              child: ValueListenableBuilder<double>(
+                valueListenable: _turned,
+                builder: (context, t, _) => Opacity(
+                    opacity: (1 - t / _fade).clamp(0, 1),
+                    child: RawImage(image: was, fit: BoxFit.fill)),
+              ),
+            ),
         ]),
       ),
     );

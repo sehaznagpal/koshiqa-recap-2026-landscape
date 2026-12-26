@@ -1,7 +1,6 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
-import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_highlight.dart';
@@ -29,8 +28,11 @@ class RecapTitleView {
   late final TextPainter _go = _lay(RecapStrings.start, 36, RecapTone.white);
   final Map<String, TextPainter> _cache = {};
 
-  /// The middle of the button, once it has been drawn.
-  Offset? pressed;
+  /// Where the button stands in design units, once it has been drawn.
+  Rect? button;
+
+  /// Set while the button has left to become the way in.
+  bool lifted = false;
 
   TextPainter _lay(String text, double size, Color colour) =>
       _cache['$text$colour'] ??= TextPainter(
@@ -66,7 +68,7 @@ class RecapTitleView {
   }
 
   void paint(Canvas canvas, double time, double height,
-      {required double leaveAt, double? pressAt}) {
+      {required double leaveAt}) {
     if (time < cue.at || cue.at >= leaveAt) return;
     final end = cue.until < leaveAt ? cue.until : leaveAt;
     final gone = Curves.easeInCubic
@@ -94,17 +96,18 @@ class RecapTitleView {
 
     final shown = land(0.35);
     if (shown > 0) {
-      final down = pressAt != null &&
-          time >= pressAt &&
-          time < pressAt + RecapTimings.pressDown;
       final at = Rect.fromLTWH(_centre - _button.width / 2,
           tall - 24 - _button.height, _button.width, _button.height);
-      pressed = at.center * recapUnit;
+      button = Rect.fromPoints(
+          at.topLeft * recapUnit, at.bottomRight * recapUnit);
+      if (lifted) {
+        canvas.restore();
+        return;
+      }
       canvas.saveLayer(null,
           Paint()..color = RecapTone.white.withValues(alpha: shown));
       recapBlock(canvas, at, _lip, step: 3);
-      final face = Rect.fromLTWH(
-          at.left, at.top + (down ? 4 : 0), at.width, at.height - 8);
+      final face = Rect.fromLTWH(at.left, at.top, at.width, at.height - 8);
       recapBlock(canvas, face, _ink, step: 3);
       _go.paint(canvas,
           face.center - Offset(_go.width / 2, _go.height / 2));

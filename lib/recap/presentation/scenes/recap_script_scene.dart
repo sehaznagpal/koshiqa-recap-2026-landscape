@@ -206,11 +206,21 @@ class RecapScriptScene extends RecapScene {
   }
 
   /// Where the title's button was last drawn.
-  Offset? get button =>
-      _titles.map((title) => title.pressed).whereType<Offset>().firstOrNull;
+  Rect? get button =>
+      _titles.map((title) => title.button).whereType<Rect>().firstOrNull;
+
+  /// Set while the button has left the title to become the way in.
+  set lifted(bool value) {
+    for (final title in _titles) {
+      title.lifted = value;
+    }
+  }
+
+  /// Lays the screen's words out before it is first shown.
+  void warm(double textScale) => _prepare(textScale);
 
   /// Puts the world in this screen's summer at once, with nothing to blend
-  /// from, for the welcome to turn over into.
+  /// from, for the welcome to open onto.
   void arrive(RecapKeys keys) {
     stage.world
       ..startIn(spec.seasons.first.$2)
@@ -450,7 +460,7 @@ class RecapScriptScene extends RecapScene {
             : _bob(t) + (frame.resting ? _breath : 0),
         shift: shift + RecapDimens.centreShift);
     for (final title in _titles) {
-      title.paint(canvas, t, height, leaveAt: leaveAt, pressAt: spec.pressAt);
+      title.paint(canvas, t, height, leaveAt: leaveAt);
     }
     for (final stat in _stats) {
       stat.paint(canvas, t, height, leaveAt, tone: _tone(t));

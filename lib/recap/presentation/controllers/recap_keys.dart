@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart' show Offset;
+import 'package:flutter/painting.dart' show Rect;
 import 'package:flutter/services.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_key_sound.dart';
@@ -47,10 +47,14 @@ class RecapKeys extends ChangeNotifier {
   /// Moves the story's world along. Set by the player.
   void Function(double seconds)? onTick;
 
-  /// For the turn out of the welcome: where its button is on the phone, and a
-  /// jump to the screen behind it. Set by the player.
-  Offset? Function()? buttonAt;
-  VoidCallback? onTurn;
+  /// For the way out of the welcome: where its button is on the phone once it
+  /// can be pressed, taking it off the screen, and a jump to what is behind.
+  /// Set by the player.
+  Rect? Function()? buttonAt;
+  VoidCallback? onLift, onTurn;
+
+  /// Takes a press for that way out. Set by the screen.
+  bool Function(RecapKey key)? onStart;
 
   /// What the O button does. Set by the player.
   VoidCallback? onConfirm;
@@ -133,6 +137,10 @@ class RecapKeys extends ChangeNotifier {
     onButtonSound?.call(
         key == RecapKey.o ? RecapButtonSound.pressO : RecapButtonSound.press);
     _haptic();
+    if (onStart?.call(key) ?? false) {
+      notifyListeners();
+      return;
+    }
     final pick = onPick;
     if (pick != null && (key == RecapKey.left || key == RecapKey.right)) {
       pick(key == RecapKey.left ? -1 : 1);
