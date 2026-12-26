@@ -7,6 +7,7 @@ import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_heat_map.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/type/recap_block.dart';
+import 'package:koshiqa/recap/presentation/type/recap_digits.dart';
 
 /// A stat on screen: a block of words, or the heat maps.
 class RecapStatView {
@@ -68,9 +69,9 @@ class RecapStatView {
   void _landings(double since) {
     for (final part in cue.beat.stat!.parts) {
       final takes = switch (part.enter) {
-        RecapEnter.countUp => 1.7,
-        RecapEnter.rollIn => 1.1,
-        RecapEnter.grow => 0.9,
+        RecapEnter.countUp => RecapDigits.countLands,
+        RecapEnter.rollIn => RecapDigits.daysLands,
+        RecapEnter.grow => RecapDigits.growLands,
         _ => null,
       };
       if (takes == null) continue;

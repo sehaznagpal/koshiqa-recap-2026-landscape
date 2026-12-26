@@ -5,6 +5,7 @@ import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
+import 'package:koshiqa/recap/presentation/type/recap_digits.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_calendar.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
@@ -261,7 +262,7 @@ List<RecapScreenSpec> recapScript(RecapDataEntity data) {
 const double _beforeSaying = 0.6;
 
 /// The steps screen: when the walk and the number begin, and have landed.
-const double _rollAt = 1.9, _landed = 3.4;
+const double _rollAt = 1.9, _landed = 3.5;
 
 /// When the first thought of it goes, and the second comes.
 const double _turn = 1.45, _thenAt = 1.7;
@@ -405,7 +406,8 @@ List<RecapScreenSpec> _totals(
                   fill: RecapFill.colour,
                   enter: RecapEnter.countUp),
               const RecapPart(RecapStrings.stepsYear, RecapRole.lead,
-                  at: _rollAt - _thenAt + 1.4, enter: RecapEnter.fade),
+                  at: _rollAt - _thenAt + RecapDigits.countLands,
+                  enter: RecapEnter.fade),
             ])),
             _thenAt,
             stepsRest),
@@ -419,11 +421,11 @@ List<RecapScreenSpec> _totals(
           RecapPart(number.format(data.activeDays), RecapRole.number,
               at: 0.2, fill: RecapFill.colour, enter: RecapEnter.rollIn),
           const RecapPart(RecapStrings.daysWord, RecapRole.lead,
-              at: 1, enter: RecapEnter.fade),
+              at: 1.75, enter: RecapEnter.fade),
           const RecapPart(RecapStrings.daysShowed, RecapRole.support,
-              at: 1.15, enter: RecapEnter.fade),
+              at: 1.9, enter: RecapEnter.fade),
         ]),
-        1.5,
+        2.25,
         walking: false,
         said: RecapStrings.daysManaged,
         lying: best == null),
@@ -434,13 +436,13 @@ List<RecapScreenSpec> _totals(
             const RecapPart(RecapStrings.bestAsk, RecapRole.lead, at: 0.1),
             recapCalendarPart(best.date, at: dated),
             RecapPart(number.format(best.steps), RecapRole.number,
-                at: dated + 0.85,
+                at: dated + 0.84,
                 fill: RecapFill.colour,
                 enter: RecapEnter.grow),
             RecapPart(RecapStrings.bestUnit, RecapRole.support,
-                at: dated + 1.65, enter: RecapEnter.fade),
+                at: dated + 1.85, enter: RecapEnter.fade),
           ], topAt: 0.11),
-          dated + 2.15,
+          dated + 2.45,
           season: season,
           blend: _seasonTurn,
           said: RecapStrings.bestAside,

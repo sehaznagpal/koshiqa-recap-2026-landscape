@@ -12,6 +12,7 @@ import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_highlight.dart';
+import 'package:koshiqa/recap/presentation/type/recap_digits.dart';
 import 'package:koshiqa/recap/presentation/type/recap_line.dart';
 
 /// The card's own colours: panel, border, block, lip and silhouette.
@@ -555,50 +556,24 @@ class RecapItemCard {
 
   static const Curve _soft = Cubic(0.16, 1, 0.3, 1);
 
-  /// Days in a row: each digit slides in from the right and the block widens to
-  /// hold it, [s] seconds in.
+  /// The streak's number, in a box at its finished size from the start.
+  late final RecapDigits _streak = RecapDigits(
+      card.big!, RecapRole.cardNumber,
+      max: _textWide - RecapDigits.side * 2);
+
+  /// Days in a row: each digit slides into place, [s] seconds in.
   void _linked(Canvas canvas, double s, double top) {
-    final big = _big!;
-    final painter = big.painter(0);
-    final text = big.text;
     final calm = RecapMotion.calm;
-    final shown = [
-      for (var i = 0; i < text.length; i++)
-        calm ? 1.0 : _soft.transform(recapSpan(s - 0.2 * i, 0, 0.8)),
-    ];
-    final wide = [
-      for (var i = 0; i < text.length; i++)
-        painter
-            .getBoxesForSelection(
-                TextSelection(baseOffset: i, extentOffset: i + 1))
-            .fold(0.0, (sum, box) => sum + box.right - box.left),
-    ];
-    var held = wide.first;
-    for (var i = 1; i < text.length; i++) {
-      held += wide[i] * shown[i];
-    }
-    final area = Rect.fromLTWH(
-        _mid - held / 2 - RecapSpace.x12, top, held + RecapSpace.x12 * 2,
-        _boxTall);
     final alpha = calm ? recapSpan(s, 0, 0.3) : recapSpan(s, -0.1, 0.1);
     if (alpha <= 0) return;
+    final wide = _streak.width + RecapDigits.side * 2;
+    final area = Rect.fromLTWH(_mid - wide / 2, top, wide, _boxTall);
     recapBlock(canvas, area, _look.block.withValues(alpha: alpha));
-    final at = big.origin(0, _mid, top + (area.height - big.height) / 2);
-    var x = _mid - held / 2;
-    for (var i = 0; i < text.length; i++) {
-      if (shown[i] <= 0) continue;
-      final from = wide.take(i).fold(0.0, (a, b) => a + b);
-      canvas.saveLayer(
-          null,
-          Paint()
-            ..color = _white.withValues(alpha: min(alpha, shown[i])));
-      canvas.clipRect(Rect.fromLTWH(x + 16 * (1 - shown[i]), top - 8,
-          wide[i], _boxTall + 16));
-      painter.paint(
-          canvas, Offset(x - from + 16 * (1 - shown[i]), at.dy));
-      canvas.restore();
-      x += wide[i] * shown[i];
-    }
+    _faded(canvas, alpha, () {
+      _streak.paint(canvas, area, top + (area.height - _streak.cap) / 2,
+          _streak.slid(s, calm: calm));
+    });
+    RecapSound.current?.at(_streak, s, _streak.slideLands, 'number');
   }
 
   void _faded(Canvas canvas, double alpha, VoidCallback draw) {
@@ -958,6 +933,7 @@ class RecapItemCard {
       recapSpan(s, 0.2 + i * 0.15, 0.4 + i * 0.15);
 
   void dispose() {
+    if (card.item == RecapItem.trophy) _streak.dispose();
     for (final set in _cache.values) {
       set.dispose();
     }
