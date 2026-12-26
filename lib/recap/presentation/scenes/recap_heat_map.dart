@@ -60,12 +60,16 @@ class RecapHeatMap {
   ];
 
   void _show(Canvas canvas, RecapSet set, double x, double top, double since) {
-    final p = Curves.easeOutCubic.transform(recapSpan(since, 0, 0.3));
+    final p = RecapMotion.calm
+        ? (since < 0 ? 0.0 : 1.0)
+        : const Cubic(0.22, 1, 0.36, 1).transform(recapSpan(since, 0, 0.5));
     if (p <= 0) return;
-    if (p >= 1) return set.paint(canvas, x, top);
-    canvas.saveLayer(null,
-        Paint()..color = RecapTone.white.withValues(alpha: p));
-    set.paint(canvas, x, top + 8 * (1 - p));
+    // Up from behind its own foot.
+    final drop = set.role.cap + set.role.drop + 4;
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(x - set.width / 2 - 8, top - 8,
+        x + set.width / 2 + 8, top + set.height + set.role.drop + 2));
+    set.paint(canvas, x, top + drop * (1 - p));
     canvas.restore();
   }
 

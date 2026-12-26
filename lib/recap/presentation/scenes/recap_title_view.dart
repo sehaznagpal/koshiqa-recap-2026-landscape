@@ -84,9 +84,9 @@ class RecapTitleView {
 
     final above = land(0);
     if (above > 0) {
-      canvas.saveLayer(null,
-          Paint()..color = RecapTone.white.withValues(alpha: above));
-      _presents.paint(canvas, _centre, 72 + 16 * (1 - above));
+      canvas.save();
+      canvas.clipRect(const Rect.fromLTWH(0, 64, RecapSpace.screen, 32));
+      _presents.paint(canvas, _centre, 72 + 24 * (1 - above));
       canvas.restore();
     }
     _word(canvas, RecapStrings.titleTop, _first, land(0.1));

@@ -50,14 +50,16 @@ class RecapHillView {
     _first = RecapBlock([
       const RecapPart(RecapStrings.together, RecapRole.lead, at: _answers),
       RecapPart(billions, RecapRole.number,
-          at: _answers + 0.25, ink: RecapInkOf.glow),
+          at: _answers + 0.25,
+          ink: RecapInkOf.glow,
+          enter: RecapEnter.blur),
       const RecapPart(RecapStrings.stepsOnly, RecapRole.lead,
-          at: _answers + 0.45),
+          at: _answers + 0.7),
     ]);
     _second = RecapBlock([
       const RecapPart(RecapStrings.planted, RecapRole.lead, at: _says),
       RecapPart(trees, RecapRole.number,
-          at: _says + 0.2, fill: RecapFill.colour, enter: RecapEnter.roll),
+          at: _says + 0.2, fill: RecapFill.colour, enter: RecapEnter.quickRoll),
       // Once the sky behind it is light.
       const RecapPart(RecapStrings.treesWord, RecapRole.lead,
           at: _says + 0.6),
@@ -77,9 +79,9 @@ class RecapHillView {
     if (beat == RecapHillBeat.down) {
       _ending = RecapBlock([
         RecapPart(year, RecapRole.phrase,
-            at: _counted, fill: RecapFill.white),
+            at: _counted, fill: RecapFill.white, enter: RecapEnter.settle),
         const RecapPart(RecapStrings.keptShowing, RecapRole.lead,
-            at: _counted + 0.9),
+            at: _counted + 1.3, enter: RecapEnter.slow),
       ]);
     }
     label = switch (beat) {
@@ -105,7 +107,7 @@ class RecapHillView {
   /// On the way down: the words, then about a second after they land, what he
   /// asks.
   static const double _counted = 1.5;
-  static const double asks = _counted + 2.5;
+  static const double asks = _counted + 3.8;
 
   static const double _climbAt = 0, _topAt = 3.8;
 
@@ -127,7 +129,7 @@ class RecapHillView {
   static const double arrives = 4.8, _pace = 60;
 
   static double restFor(RecapHillBeat beat, RecapDataEntity data) =>
-      beat == RecapHillBeat.steps ? _answers + 3.4 : 6.8;
+      beat == RecapHillBeat.steps ? _answers + 2.6 : 5.2;
 
   static double _ease(double t, double from, double to) =>
       Curves.easeInOut.transform(recapSpan(t, from, to));

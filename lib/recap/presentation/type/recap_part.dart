@@ -9,8 +9,37 @@ enum RecapFill { none, colour, white }
 /// billion" with its lantern light, and [deep] the heat map's purple.
 enum RecapInkOf { main, soft, glow, deep }
 
-/// How a line arrives.
-enum RecapEnter { rise, roll }
+/// How a line arrives. [rise] is the shared one; the rest are each screen's one
+/// signature moment.
+enum RecapEnter {
+  rise,
+
+  /// Word by word, like steps.
+  words,
+
+  /// Digits turning over, and the lighter, quicker turn.
+  roll,
+  quickRoll,
+
+  /// Whole, on one soft spring.
+  spring,
+
+  /// The box sweeping open behind the phrase.
+  sweep,
+
+  /// Slower and softer, settling down into place.
+  settle,
+
+  /// From soft to sharp as its glow warms.
+  blur,
+
+  /// Alone in the middle first, then up to its place, softening, as the next
+  /// thought comes.
+  glide,
+
+  /// Slow and calm, a line at a time.
+  slow,
+}
 
 /// One line of a block, or a drawing that stands among them.
 class RecapPart {

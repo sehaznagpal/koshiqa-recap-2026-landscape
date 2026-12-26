@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/physics.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
@@ -110,6 +111,20 @@ class RecapBlock {
   static const Curve _land = Cubic(0.22, 1, 0.36, 1);
   static const double _rise = 0.5, _apart = 0.07;
 
+  /// One soft spring, under 4% past its mark.
+  static final SpringSimulation _spring = SpringSimulation(
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 230, ratio: 0.72),
+      0,
+      1,
+      0);
+
+  static double _sprung(double since) => RecapMotion.calm
+      ? 1
+      : (since <= 0 ? 0 : (since >= 0.7 ? 1 : _spring.x(since)));
+
+  /// What softens a line that has glided up; still readable on the dusk.
+  static const Color _softened = Color(0xFFE3DBFF);
+
   /// [t] is seconds since the block's screen began, [leaveAt] when it starts
   /// to go.
   void paint(Canvas canvas, double t, double height, RecapTone tone,
@@ -124,7 +139,8 @@ class RecapBlock {
       if (since < 0) continue;
       // Lines go to the left one after another.
       final end = min(leaveAt, part.until);
-      final gone = recapSpan(t - end - i * 0.04, 0, RecapMotion.leave);
+      final each = RecapMotion.leave - 0.04 * (_parts.length - 1);
+      final gone = recapSpan(t - end - i * 0.04, 0, max(0.16, each));
       if (gone >= 1) continue;
       final away = Curves.easeInCubic.transform(gone);
       canvas.save();
@@ -135,25 +151,38 @@ class RecapBlock {
             Paint()
               ..color = RecapColors.opaque.withValues(alpha: 1 - away));
       }
-      _part(canvas, placed, since, top + placed.top, tone);
+      var y = top + placed.top;
+      var soft = 0.0;
+      if (part.enter == RecapEnter.glide && i + 1 < _parts.length) {
+        // From the middle of the screen's block up to its own place.
+        final next = _parts[i + 1].part.at;
+        soft = _land.transform(recapSpan(t, next - 0.3, next + 0.4));
+        y += (tall / 2 - placed.top - placed.box.height / 2) * (1 - soft);
+      }
+      _part(canvas, placed, since, y, tone, soft);
       if (away > 0) canvas.restore();
       canvas.restore();
     }
     canvas.restore();
   }
 
-  static double _risen(double since) =>
-      RecapMotion.calm ? 1 : _land.transform(recapSpan(since, 0, _rise));
+  static double _risen(double since, [double lasts = _rise]) =>
+      RecapMotion.calm ? 1 : _land.transform(recapSpan(since, 0, lasts));
 
   void _part(Canvas canvas, _Placed placed, double since, double top,
-      RecapTone tone) {
+      RecapTone tone, double soft) {
     final part = placed.part;
     final box = placed.box;
     final set = placed.set;
     if (set == null) {
       final p = _risen(since);
       canvas.save();
-      canvas.translate(_centre, top + 16 * (1 - p));
+      // Out from behind its own foot.
+      if (p < 1) {
+        canvas.clipRect(Rect.fromLTRB(_centre - box.width / 2 - 8, top - 16,
+            _centre + box.width / 2 + 8, top + box.height + 4));
+      }
+      canvas.translate(_centre, top + (box.height + 8) * (1 - p));
       part.art!(canvas, since);
       canvas.restore();
       return;
@@ -161,7 +190,7 @@ class RecapBlock {
     final area =
         Rect.fromLTWH(_centre - box.width / 2, top, box.width, box.height);
     final boxed = part.fill != RecapFill.none;
-    final ink = switch (part.fill) {
+    var ink = switch (part.fill) {
       RecapFill.colour => part.onBoxColour ?? tone.onBox,
       RecapFill.white => tone.onWhite,
       RecapFill.none => switch (part.ink) {
@@ -171,26 +200,66 @@ class RecapBlock {
           RecapInkOf.deep => RecapTone.deep,
         },
     };
+    if (soft > 0) ink = Color.lerp(ink, _softened, soft)!;
     // Where the words' capitals start inside their place.
     final inside = boxed
         ? top + (box.height - set.height - (set.hangs ? part.role.drop : 0)) / 2
         : top + (box.height - set.height) / 2;
-    if (boxed) {
-      final fill = part.fill == RecapFill.white
-          ? RecapTone.white
-          : part.boxColour ?? tone.box;
-      recapBlock(canvas, area, fill,
-          wipe: recapWipe(since),
-          draw: () => _words(canvas, placed, since, inside, ink, area));
-      return;
+    final fill = part.fill == RecapFill.white
+        ? RecapTone.white
+        : part.boxColour ?? tone.box;
+    switch (part.enter) {
+      case RecapEnter.spring:
+        // Box and words arrive whole.
+        final p = _sprung(since);
+        if (p <= 0) return;
+        canvas.save();
+        canvas.translate(area.center.dx, area.center.dy);
+        canvas.scale(p);
+        canvas.translate(-area.center.dx, -area.center.dy);
+        if (boxed) recapBlock(canvas, area, fill);
+        _words(canvas, placed, double.infinity, inside, ink, null);
+        canvas.restore();
+      case RecapEnter.sweep when boxed:
+        recapBlock(canvas, area, fill,
+            wipe: recapWipe(since),
+            draw: () => _words(
+                canvas, placed, double.infinity, inside, ink, null));
+      case RecapEnter.settle:
+        final p = RecapMotion.calm
+            ? 1.0
+            : Curves.easeOutSine.transform(recapSpan(since, 0, 0.9));
+        canvas.save();
+        canvas.translate(0, -12 * (1 - p));
+        canvas.saveLayer(
+            area.inflate(24),
+            Paint()..color = RecapColors.opaque.withValues(alpha: p));
+        if (boxed) recapBlock(canvas, area, fill);
+        _words(canvas, placed, double.infinity, inside, ink, null);
+        canvas.restore();
+        canvas.restore();
+      default:
+        if (!boxed) {
+          if (part.ink == RecapInkOf.glow) _glow(canvas, area, since);
+          _words(canvas, placed, since, inside, ink, null);
+          return;
+        }
+        // It opens from its centre and the words rise inside it.
+        final p = _sprung(since);
+        if (p <= 0) return;
+        final open = Rect.fromCenter(
+            center: area.center,
+            width: area.width * p,
+            height: area.height * (0.6 + 0.4 * p));
+        recapBlock(canvas, open, fill);
+        _words(canvas, placed, since - 0.08, inside, ink,
+            p < 1 ? open.intersect(area) : area);
     }
-    if (part.ink == RecapInkOf.glow) _glow(canvas, area, since);
-    _words(canvas, placed, since, inside, ink, null);
   }
 
   /// A soft lantern light behind the number.
   void _glow(Canvas canvas, Rect area, double since) {
-    final shown = recapSpan(since, 0, 0.8);
+    final shown = recapSpan(since, 0, 1.2);
     final reach = area.width * 0.7;
     canvas.save();
     canvas.translate(area.center.dx, area.center.dy);
@@ -211,33 +280,70 @@ class RecapBlock {
       Color ink, Rect? box) {
     final set = placed.set!;
     final role = placed.part.role;
+    final enter = placed.part.enter;
     final tint = Paint()..colorFilter = ColorFilter.mode(ink, BlendMode.srcIn);
-    if (placed.part.enter == RecapEnter.roll) {
-      _roll(canvas, set, since, top, tint);
+    if (enter == RecapEnter.roll || enter == RecapEnter.quickRoll) {
+      _roll(canvas, set, since, top, tint, enter == RecapEnter.quickRoll);
       return;
     }
+    if (enter == RecapEnter.blur && since < 0.9 && !RecapMotion.calm) {
+      final p = Curves.easeOutCubic.transform(recapSpan(since, 0, 0.9));
+      final painter = set.painter(0);
+      final at = set.origin(0, _centre, top);
+      final area = (at & painter.size).inflate(32);
+      canvas.saveLayer(
+          area,
+          Paint()
+            ..color = RecapColors.opaque.withValues(alpha: p)
+            ..imageFilter = ui.ImageFilter.blur(
+                sigmaX: 10 * (1 - p), sigmaY: 10 * (1 - p)));
+      canvas.saveLayer(area, tint);
+      painter.paint(canvas, at);
+      canvas.restore();
+      canvas.restore();
+      return;
+    }
+    final slow = enter == RecapEnter.slow;
+    var word = 0;
     for (var i = 0; i < set.count; i++) {
-      final p = _risen(since - i * _apart);
-      if (p <= 0) continue;
       final painter = set.painter(i);
       final at = set.origin(i, _centre, top);
       final foot = top + role.cap + i * role.line + role.drop;
       final mask = box ??
-          Rect.fromLTRB(at.dx - 8, foot - role.line - 8, at.dx + painter.width + 8,
-              foot + 2);
-      canvas.save();
-      if (p < 1) canvas.clipRect(mask);
-      final moved = at + Offset(0, (1 - p) * (role.cap + role.drop + 4));
-      canvas.saveLayer((moved & painter.size).inflate(8), tint);
-      painter.paint(canvas, moved);
-      canvas.restore();
-      canvas.restore();
+          Rect.fromLTRB(at.dx - 8, foot - role.line - 8,
+              at.dx + painter.width + 8, foot + 2);
+      void line(double p, Rect? only) {
+        if (p <= 0) return;
+        canvas.save();
+        if (only != null) canvas.clipRect(only);
+        if (p < 1) canvas.clipRect(mask);
+        final moved = at + Offset(0, (1 - p) * (role.cap + role.drop + 4));
+        canvas.saveLayer((moved & painter.size).inflate(8), tint);
+        painter.paint(canvas, moved);
+        canvas.restore();
+        canvas.restore();
+      }
+
+      if (enter != RecapEnter.words) {
+        line(
+            _risen(since - i * (slow ? 0.45 : _apart), slow ? 0.8 : _rise),
+            null);
+        continue;
+      }
+      // One word after another, each from its own place in the line.
+      for (final found in RegExp(r'\S+').allMatches(set.lines[i])) {
+        final boxes = painter.getBoxesForSelection(TextSelection(
+            baseOffset: found.start, extentOffset: found.end));
+        final left = at.dx + boxes.first.left, right = at.dx + boxes.last.right;
+        line(_risen(since - 0.12 * word++, 0.4),
+            Rect.fromLTRB(left - 2, foot - role.line - 8, right + 2, foot + 2));
+      }
     }
   }
 
   /// Digits turn over and settle one after another from the left.
   void _roll(Canvas canvas, RecapSet set, double since, double top,
-      Paint tint) {
+      Paint tint, bool quick) {
     final painter = set.painter(0);
     final origin = set.origin(0, _centre, top);
     final text = set.text;
@@ -269,10 +375,12 @@ class RecapBlock {
         draw(text[i], 0);
         continue;
       }
-      final ends = 0.5 + 0.8 * nth / max(1, digits - 1);
+      final ends = (quick ? 0.35 : 0.6) +
+          (quick ? 0.45 : 0.9) * nth / max(1, digits - 1);
       final still = RecapMotion.calm
           ? 0.0
-          : (1 - _land.transform(recapSpan(since, 0, ends))) * (10 + nth);
+          : (1 - _land.transform(recapSpan(since, 0, ends))) *
+              (quick ? 6 + nth : 10 + nth);
       nth++;
       final value = (digit - still) % 10;
       final turned = value - value.floor();

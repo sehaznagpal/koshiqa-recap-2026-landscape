@@ -24,7 +24,7 @@ import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 /// Community: one screen to a tap, resting at [rest].
 enum RecapVillageBeat {
   /// Its tail walks him on to where the torches stand.
-  team(7),
+  team(5.2),
 
   /// He raises the torch, the street lights and its card opens. After the tap
   /// he walks on to where the park begins.
@@ -53,11 +53,11 @@ class RecapVillageView {
         ? null
         : RecapBlock([
             const RecapPart(RecapStrings.startedAlone, RecapRole.lead,
-                at: 0.4, ink: RecapInkOf.soft),
+                at: 0.2, enter: RecapEnter.glide),
             const RecapPart(RecapStrings.hadTeam, RecapRole.lead,
-                at: 3.1, thought: true),
+                at: 1.1, thought: true),
             RecapPart('${data.teamSize}', RecapRole.number,
-                at: 3.3, fill: RecapFill.colour),
+                at: 1.35, fill: RecapFill.colour, enter: RecapEnter.spring),
           ]);
     if (beat != RecapVillageBeat.team) {
       _card = RecapItemCard(

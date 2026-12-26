@@ -314,16 +314,17 @@ class RecapItemCard {
   double _fit(double height) => min(
       1, (RecapStage.headTop(height) - 4 - top) / (_after * recapUnit));
 
-  /// Centred on [x], the capitals at [top], faded in by [shown].
+  /// Centred on [x], the capitals at [top], risen from behind its foot by
+  /// [shown].
   void _put(Canvas canvas, RecapSet set, double x, double top,
       [double shown = 1]) {
     if (shown <= 0) return;
     if (shown >= 1) return set.paint(canvas, x, top);
-    canvas.saveLayer(
-        Rect.fromLTWH(x - set.width / 2 - 4, top - 16, set.width + 8,
-            set.height + 40),
-        Paint()..color = _white.withValues(alpha: shown));
-    set.paint(canvas, x, top);
+    final p = const Cubic(0.22, 1, 0.36, 1).transform(shown);
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(x - set.width / 2 - 4, top - 8,
+        x + set.width / 2 + 4, top + set.height + set.role.drop + 2));
+    set.paint(canvas, x, top + (set.role.cap + set.role.drop + 4) * (1 - p));
     canvas.restore();
   }
 
@@ -427,7 +428,7 @@ class RecapItemCard {
   void _words(Canvas canvas, double s) {
     final look = _look;
     final (lead, box, tail, _, _) = _rows;
-    _put(canvas, _lead, _mid, lead);
+    _put(canvas, _lead, _mid, lead, recapSpan(s, 0.05, 0.55));
     if (_big case final big?) {
       final area = Rect.fromLTWH(_mid - big.width / 2 - RecapSpace.x12, box,
           big.width + RecapSpace.x12 * 2, _boxTall);
@@ -437,7 +438,7 @@ class RecapItemCard {
           draw: () =>
               big.paint(canvas, _mid, box + (area.height - ink) / 2));
     }
-    _put(canvas, _tail, _mid, tail);
+    _put(canvas, _tail, _mid, tail, recapSpan(s, 0.19, 0.69));
   }
 
   void _foundLines(Canvas canvas, double shown, double together) {

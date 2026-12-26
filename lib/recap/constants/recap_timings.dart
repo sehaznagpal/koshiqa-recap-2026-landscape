@@ -11,7 +11,7 @@ abstract final class RecapTimings {
   static const double wordRise = 24;
   static const double headerEnter = 0.6;
   static const double headerFrom = 0.94;
-  static const double textLeave = 0.25;
+  static const double textLeave = 0.28;
 
   /// The tap hint: its wait once a beat is in, its fades and one breath.
   static const double hintWait = 0.6, hintIn = 0.4, hintOut = 0.15;
@@ -34,10 +34,10 @@ abstract final class RecapTimings {
   static const double stepsHold = 1.5;
 
   /// From the last words settling to the arrows lighting.
-  static const double settled = 1;
+  static const double settled = 0.4;
   static const double seasonTurn = 2.5;
   /// Only Torty walking, between one idea and the next.
-  static const double quiet = 0.4;
+  static const double quiet = 0;
 
   /// How long to leave [words] up once they are all in.
   static double hold(int words) => max(2, 1 + 0.2 * words);

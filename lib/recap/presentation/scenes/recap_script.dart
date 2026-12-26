@@ -260,10 +260,10 @@ List<RecapScreenSpec> recapScript(RecapDataEntity data) {
 const double _beforeSaying = 0.6;
 
 /// The steps screen: when the walk and the number begin, and have landed.
-const double _rollAt = 3, _landed = 4.8;
+const double _rollAt = 1.9, _landed = 3.4;
 
 /// When the first thought of it goes, and the second comes.
-const double _turn = 2.15, _thenAt = 2.5;
+const double _turn = 1.45, _thenAt = 1.7;
 
 /// A screen holding one stat, waiting for its tap once [settled] and Torty has
 /// [said] what he thinks of it.
@@ -354,14 +354,15 @@ List<RecapScreenSpec> _totals(
         (0.25, RecapTimings.walkSpeed),
         (0.65, 0),
         (_rollAt, RecapTimings.walkSpeed),
-        (_rollAt + 1.4, 0),
+        (_rollAt + 1.3, 0),
       ],
       cues: [
         const RecapCue(
             RecapBeat.stat(RecapStat([
-              RecapPart(RecapStrings.stepsLead, RecapRole.lead, at: 0.1),
+              RecapPart(RecapStrings.stepsLead, RecapRole.lead,
+                  at: 0.1, enter: RecapEnter.words),
               RecapPart(RecapStrings.oneStep, RecapRole.phrase,
-                  at: 0.5, fill: RecapFill.white),
+                  at: 0.55, fill: RecapFill.white),
             ])),
             0,
             _turn),
@@ -385,7 +386,7 @@ List<RecapScreenSpec> _totals(
     _stat(
         RecapStat([
           RecapPart(number.format(data.activeDays), RecapRole.number,
-              at: 0.3, fill: RecapFill.colour),
+              at: 0.2, fill: RecapFill.colour, enter: RecapEnter.spring),
           const RecapPart(RecapStrings.daysWord, RecapRole.lead, at: 0.8),
           const RecapPart(RecapStrings.daysShowed, RecapRole.support, at: 1.1),
         ]),
@@ -395,13 +396,13 @@ List<RecapScreenSpec> _totals(
     if (best != null)
       _stat(
           RecapStat([
-            const RecapPart(RecapStrings.bestAsk, RecapRole.lead, at: 0.2),
-            recapCalendarPart(best.date, at: 0.4),
+            const RecapPart(RecapStrings.bestAsk, RecapRole.lead, at: 0.1),
+            recapCalendarPart(best.date, at: 0.2),
             RecapPart(number.format(best.steps), RecapRole.number,
-                at: 1.5, fill: RecapFill.colour),
-            const RecapPart(RecapStrings.bestUnit, RecapRole.support, at: 1.7),
+                at: 0.95, fill: RecapFill.colour),
+            const RecapPart(RecapStrings.bestUnit, RecapRole.support, at: 1.1),
           ], topAt: 0.11),
-          2.2,
+          1.6,
           said: RecapStrings.bestAside,
           walking: false,
           lying: 0),

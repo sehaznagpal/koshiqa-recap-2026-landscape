@@ -1,18 +1,28 @@
 ## Recap UI rules
 
-Apply these to every chapter. They live in the shared widgets:
-`lib/recap/presentation/scenes/recap_stat_view.dart` (stat text block) and
-`recap_item_card.dart` (item card). Chapters 5 and 6 use `recap_sky_group.dart`
-(a centred column). Use those rather than drawing text by hand.
+### Type system (this wins over any older rule below)
+
+- Every text has a `RecapRole` from `lib/recap/constants/recap_type.dart`
+  (sizes in the 358 wide Figma units); every gap comes from `RecapSpace`.
+  Stat text is a list of `RecapPart`s laid out by
+  `presentation/type/recap_block.dart`; single lines use `RecapSet`. Never
+  lay out a `TextPainter` by hand. The share card keeps its Figma art.
+- Everything is centred, its middle 30% down, at most 312 wide.
+- Highlights are only: the main number's coloured box; a white box for "with
+  one step.", "your first contest.", "It's okay.", "What a year, Meera.",
+  "came right back" and "everything"; and no box for "30.4 billion" (glow)
+  and "the best in you" (deep purple).
+- Torty stands in the centre on stat screens, and at 24% for item moments and
+  Side stuff. His bubble is centred above him, with no name tag or arrow.
+- Text rises from behind a mask (500ms, cubic .22 1 .36 1, 70ms apart), boxes
+  open on a soft spring, exits slide left in 280ms, and each screen has one
+  signature move (`RecapEnter`). Cards use the shared rise only.
+- No cloud, sun, star or weather behind words or the chapter's name.
 
 ### All chapters
 
 - A text group's position is set once, from its finished layout. It never
   shifts or re-centres when a later line arrives.
-- A small word never sits on the baseline beside a big number, except "31,240
-  steps.", "12K Club.", "62 days." and "64 days,". Use STACK (the word, 32,
-  centred under the number, 70, visible gap 12) or MIDDLE (the word, 32, beside
-  the number, vertically centred on the number's height).
 - The next thing starts only when the previous action has visibly finished.
 - A chapter opened on its own starts in its own sky and light, never in plain
   blue first.
@@ -55,51 +65,26 @@ Apply these to every chapter. They live in the shared widgets:
 - Anything Torty says in the first person goes in his dialog box, not in the
   stat text.
 
-- Fonts come only from the `RecapType` roles and sizes from `RecapLayout`, both
-  in `lib/recap/constants/recap_type.dart`. No layout may depend on a font.
-- Stat screens pick a `layout` on `RecapStat`, drawn by
-  `scenes/recap_layouts.dart`: one thought, highlight, lockup, in scene, count.
 - Text must never lose words. Check every line of the string is drawn when
-  wrapping (split with `RecapInkLine.split`, never `getLineBoundary`).
+  wrapping (`RecapSet` splits it).
 - A finished line must make sense with everything still on screen beside it.
-- Lead, hero and punchline, where there are these, differ by size, colour and
-  treatment. Never one ink for a whole screen, except in Contests (see below).
 - A screen doesn't need a punchline. Fewer words are better than an extra line.
-- Supporting text sits close to its group and shares its edge.
-- Words are never larger than 32. Only bare numbers use 56 or 70.
 - No italics, numbered lists or stair-stepped text.
 - When the entry is simple, the exit can be the interesting part. Exits take
   0.6s at most.
-- No two stat screens in a row share a layout.
 - Never show the same idea twice, such as a sun beside a number acting as the
   sun.
-- Gaps are optical: baseline to the next line's x-height or cap height,
-  ignoring commas and descenders (`optical` on `RecapRow`). Usually 12 within a
-  sentence (18 in Contests) and 32 before the punchline.
 - Each screen has one hero. Supporting details are clearly smaller, not nearly
   the same size.
-- Two screens in a row never use the same treatment, such as a filled block.
+- Neighbouring screens have different signature moves.
 - Torty can talk while he walks. Never make people wait for talking and then
   walking.
 - Walk frames never go above 18 a second.
-- Lines about one stat sit in one tight group with one shared edge.
-- No purple text or blocks. Chapter 1 uses navy, crimson and cream only.
-- Heroes are large and need 3:1 contrast; other text 4.5:1.
-- No number above 70, or 56 with more than 4 characters.
-- Cards and plates never touch Torty, raised hands included.
 - Walking and pickups are brisk. Only finished text gets a long hold.
-- Text block centred between the top of the screen and the horizon, above any
-  welcome board. No word alone on the last line. Numbers never wrap.
 - No typewriter (except Torty's dialog), bounce or spin, except an item doing
   what it does (the yo-yo spins). The crown floats down without bouncing. Hold 1s after the last
   line.
-- Solid blocks, strips and pills behind text are part of the layouts. In
-  Contests only "It's okay." has one.
 - No clouds, sun, kites or board behind text.
-- Whenever Torty stops, his centre is at 24% of the screen width, fully
-  visible, in every scene and behind every card (`RecapDimens.tortyX`). Fit
-  boards and props around him (board right, Torty left, item between, nothing
-  overlapping); never move the camera or Torty to make room.
 - One story = one tap. Related lines play by themselves.
 - The hour screen (chapter 3) shows the real sky at that hour, India time:
   sunrise 5-8, high sun 8-16, sunset 16-19, rising moon and stars 19-5.
@@ -108,23 +93,11 @@ Apply these to every chapter. They live in the shared widgets:
 
 ### Contests (chapter 2)
 
-- Uses chapter 1's fonts, navy text and centred layouts. No maroon text
-  anywhere. Crimson is the only accent, never on Hyderabad's sky (the first
-  contest's date sticker excepted).
-- No blocks, strips, side bars or underlines on text in this chapter, except
-  the crimson block behind "It's okay.".
 - Items are shown doing what they do: a rocket launches, a yo-yo is played
   with.
-- Closing lines use `RecapType.aside` (upright body face, 18) on one line.
-  The rocket card's is the exception: display face, 26, gold.
-- "You managed it all." (chapter 1) is always deep crimson `8A0E2E`, with no
-  contrast fallback. Rolling month names are 20, semi-bold, the same crimson.
 
 ### Community and Koshiqa (chapters 5 and 6)
 
-- Text is one centred column, sentence case, with no slow counting. It sits high
-  in open sky and ends at least 24 above the rooftops, hills or Torty. These
-  screens are all set the same way, and ignore the horizon centring rule.
 - Two different landscapes are never on screen together, except the contest
   lands joined by their bridges.
 - To move between other places, tilt up to the sky and come down at the next
@@ -143,15 +116,11 @@ Apply these to every chapter. They live in the shared widgets:
 - No crowds, silhouettes or extra characters.
 - Water, smoke and similar effects always start from a clearly visible object,
   away from Torty's body.
-- Both hill screens carry a tiny "Koshiqa, 2026" at the very top, level with
-  the middle of the moon (13, 70%), with at least 72 clear under it. No logo.
+- Both hill screens carry "Koshiqa, 2026" at the very top.
 - The night sky is Figma `Q9pVKhRUXqvkMQLyT7H3KN` node `188:1415`: a plain
   navy to royal blue gradient, small square stars, the crescent top right and
   two flat stepped clouds that never pass behind text. Lanterns are the only
   warm colour, spread over the whole sky, none directly behind letters.
-- On the hill, "30.4" is soft pink `FFB3D1`, the lead cream, and "billion
-  steps." navy on a pink block (padding 6 by 3). "30.4" breathes a soft warm
-  halo. On the trees' screen "24,664" is crimson and the other lines navy.
 
 ### Share card
 
@@ -176,32 +145,23 @@ The tap hint is one shared overlay in the player. Scenes never draw their own.
 
 One shared widget, `recap_dialog.dart`. Never draw his words any other way.
 
-- The box hugs its longest finished line, maximum 300 wide, 16px padding; text, tag, arrow and tail are laid out from the
-  box, never from the screen.
+- The box hugs its longest finished line, 16px padding.
 - Types letter by letter: 40ms a letter, a 350ms pause after `.` `?` or `,`,
   a slim blinking cursor until it ends, a soft tick on every second letter.
   Line breaks come from the full sentence.
-- Opens at the full size of the message and never grows. The bottom edge and
-  tail stay just above his head; the TORTY tag rides the top edge.
+- Opens at the full size of the message and never grows. The tail stays
+  16 above his head.
 - Opens and closes with a small quick scale from the tail.
 - He keeps his expression: no mouth movement or new poses.
-- The arrow, and the console arrow keys, only after the last letter, and the
-  arrow only when a tap is needed. Otherwise hold the finished text 2.5s.
 
 ### Item card
 
-- Same width and same top position on every card; height fits the content.
-  28px inner padding, no empty areas.
+- Same width and top on every card; height fits the content, 28px top and
+  bottom, 24 at the sides, everything centred.
 - Every item gets its own treatment and animation. A box is optional. When
   there is one, it uses the pixel outline (`recapFrame`): stepped corners, a
   light inner border and a dark outer line, around the card's own fill.
-- Order: item art breaking out of the top edge, centred; top line; hero; closing
-  line; then any graphic, 28px below the text, as support. On a growing card
-  the closing line may sit below the graphic (the rocket), and the crown is
-  worn on the top edge. An item being used
-  may move inside the card (the yo-yo hangs in its own space above the text).
+- Order: lead, hero, closing line, graphic, item, "You found:" and name,
+  reason, "Together" line.
 - The crown is its card's star: about 130 wide on the top edge, with sun rays
   from behind it over the sky and behind the card, never inside it.
-- Words are centred on one card and left aligned on the next. The closing line
-  is treated differently from the lead (a solid strip). Contests cards are
-  always centred, with no strip.

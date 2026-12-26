@@ -228,6 +228,10 @@ class RecapJourney {
     'Madhya Pradesh': RecapSeason.autumn,
   };
 
+  /// Assam's words settle, slower and softer.
+  static RecapEnter _enter(RecapLand land, RecapEnter otherwise) =>
+      land.season == RecapSeason.monsoon ? RecapEnter.settle : otherwise;
+
   static String _month(int month) =>
       DateFormat.MMMM().format(DateTime(2026, month));
 
@@ -267,7 +271,7 @@ class RecapJourney {
           RecapPart(RecapStrings.joined(_month(contest.month)), RecapRole.lead,
               at: 0.3),
           const RecapPart(RecapStrings.firstContest, RecapRole.phrase,
-              at: 0.9, fill: RecapFill.white),
+              at: 0.9, fill: RecapFill.white, enter: RecapEnter.sweep),
         ]),
         0,
         cleared);
@@ -335,9 +339,12 @@ class RecapJourney {
                   RecapPart(
                       RecapStrings.satOut(_month(month), land.contest.name),
                       RecapRole.lead,
-                      at: 0.1),
-                  const RecapPart(RecapStrings.itsOkay, RecapRole.phrase,
-                      at: comfort, fill: RecapFill.white),
+                      at: 0.1,
+                      enter: _enter(land, RecapEnter.rise)),
+                  RecapPart(RecapStrings.itsOkay, RecapRole.phrase,
+                      at: comfort,
+                      fill: RecapFill.white,
+                      enter: _enter(land, RecapEnter.rise)),
                 ], lulls: true),
                 ready,
                 rest),
@@ -363,7 +370,7 @@ class RecapJourney {
     }
 
     final at = there + 0.4;
-    final rest = at + 1.4 + 1 + RecapTimings.settled;
+    final rest = at + 1.3 + RecapTimings.settled;
     _close(to, start, rest,
         months: months,
         monthsAt: 0.3,
@@ -371,13 +378,19 @@ class RecapJourney {
         cues: [
           _cue(
               RecapStat([
-                const RecapPart(RecapStrings.rainAndAll, RecapRole.lead,
-                    at: 0.1),
+                RecapPart(RecapStrings.rainAndAll, RecapRole.lead,
+                    at: 0.1, enter: _enter(land, RecapEnter.rise)),
                 RecapPart('${land.contest.hitDays}', RecapRole.number,
-                    at: 0.6, fill: RecapFill.colour),
+                    at: 0.6,
+                    fill: RecapFill.colour,
+                    enter: _enter(
+                        land,
+                        land.contest.hitDays < 20
+                            ? RecapEnter.spring
+                            : RecapEnter.rise)),
                 RecapPart(
                     RecapStrings.ofDays(land.contest.days), RecapRole.lead,
-                    at: 0.8),
+                    at: 0.8, enter: _enter(land, RecapEnter.rise)),
               ]),
               at,
               rest),
@@ -433,14 +446,14 @@ class RecapJourney {
           RecapGait.walk, Curves.easeInOut);
     }
     final cleared = _time - start;
-    final rest = cleared + 1.4 + 1 + RecapTimings.settled;
+    final rest = cleared + 1.3 + RecapTimings.settled;
     acts.add(RecapAct(start + cleared + 1,
         start + rest + RecapTimings.textLeave, RecapPose.proud));
     _close(land, start, rest, cues: [
       _cue(
           RecapStat([
             RecapPart('${data.medals}', RecapRole.number,
-                at: 0.4, fill: RecapFill.colour),
+                at: 0.4, fill: RecapFill.colour, enter: RecapEnter.spring),
             RecapPart(RecapStrings.medalsHome(data.medals), RecapRole.lead,
                 at: 0.8),
           ]),
