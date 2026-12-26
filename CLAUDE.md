@@ -137,6 +137,15 @@
 - Always exported with a transparent background, keeping the white outline.
   All four corners of `assets/recap/recap_<item>.png` must be fully transparent.
 
+### Sound
+
+- All sound goes through `presentation/audio/recap_sound.dart`; the audio
+  package sits behind `RecapAudioEngine` in one sandbox file.
+- Volumes, ducking and files: `assets/recap/sounds/recap_sounds.json`. Rebuild
+  the files with `tool/recap_sounds.py` and list them in `SOUND_CREDITS.md`.
+- Sounds are triggered by the animation that makes them, never by a timer.
+- No sound for text appearing, dialog typing or "Tap to continue".
+
 ### Tap hint
 
 The tap hint is one shared overlay in the player. Scenes never draw their own.
@@ -147,7 +156,7 @@ One shared widget, `recap_dialog.dart`. Never draw his words any other way.
 
 - The box hugs its longest finished line, 16px padding.
 - Types letter by letter: 40ms a letter, a 350ms pause after `.` `?` or `,`,
-  a slim blinking cursor until it ends, a soft tick on every second letter.
+  a slim blinking cursor until it ends. Typing is silent.
   Line breaks come from the full sentence.
 - Opens at the full size of the message and never grows. The tail stays
   16 above his head.

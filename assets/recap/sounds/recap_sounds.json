@@ -1,0 +1,525 @@
+{
+ "volumes": {
+  "weather": 0.15,
+  "steps": 0.25,
+  "moment": 0.35,
+  "item": 0.45,
+  "chime": 0.6,
+  "music": 0.3
+ },
+ "cardWeather": 0.3,
+ "duck": {
+  "to": 0.5,
+  "stepsTo": 0.6,
+  "down": 0.15,
+  "up": 0.6
+ },
+ "crossfade": 1.5,
+ "maxVoices": 4,
+ "chimeSteps": [
+  0,
+  2,
+  4,
+  5,
+  7,
+  9,
+  11,
+  12
+ ],
+ "sounds": [
+  {
+   "id": "step_soil",
+   "name": "Footsteps: soil and grass",
+   "group": "steps",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "step_soil_1.wav",
+      "step_soil_2.wav",
+      "step_soil_3.wav",
+      "step_soil_4.wav"
+     ],
+     "seconds": 0.41
+    },
+    "B": {
+     "files": [
+      "step_soil_b_1.wav",
+      "step_soil_b_2.wav",
+      "step_soil_b_3.wav",
+      "step_soil_b_4.wav"
+     ],
+     "seconds": 0.11
+    }
+   }
+  },
+  {
+   "id": "step_stone",
+   "name": "Footsteps: stone road",
+   "group": "steps",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "step_stone_1.wav",
+      "step_stone_2.wav",
+      "step_stone_3.wav",
+      "step_stone_4.wav"
+     ],
+     "seconds": 0.33
+    },
+    "B": {
+     "files": [
+      "step_stone_b_1.wav",
+      "step_stone_b_2.wav",
+      "step_stone_b_3.wav",
+      "step_stone_b_4.wav"
+     ],
+     "seconds": 0.23
+    }
+   }
+  },
+  {
+   "id": "step_wood",
+   "name": "Footsteps: wooden bridge",
+   "group": "steps",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "step_wood_1.wav",
+      "step_wood_2.wav",
+      "step_wood_3.wav"
+     ],
+     "seconds": 0.23
+    }
+   }
+  },
+  {
+   "id": "step_wet",
+   "name": "Footsteps: wet ground in rain",
+   "group": "steps",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "step_wet_1.wav",
+      "step_wet_2.wav",
+      "step_wet_3.wav"
+     ],
+     "seconds": 0.41
+    }
+   }
+  },
+  {
+   "id": "step_echo",
+   "name": "Footsteps: tunnel",
+   "group": "steps",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "step_echo_1.wav",
+      "step_echo_2.wav",
+      "step_echo_3.wav"
+     ],
+     "seconds": 0.37
+    }
+   }
+  },
+  {
+   "id": "amb_snow",
+   "name": "Snow: winter wind",
+   "group": "weather",
+   "loop": true,
+   "options": {
+    "A": {
+     "files": [
+      "amb_snow.ogg"
+     ],
+     "seconds": 8.0
+    }
+   }
+  },
+  {
+   "id": "amb_rain",
+   "name": "Rain",
+   "group": "weather",
+   "loop": true,
+   "options": {
+    "A": {
+     "files": [
+      "amb_rain.ogg"
+     ],
+     "seconds": 6.0
+    }
+   }
+  },
+  {
+   "id": "amb_autumn",
+   "name": "Autumn: breeze and dry leaves",
+   "group": "weather",
+   "loop": true,
+   "options": {
+    "A": {
+     "files": [
+      "amb_autumn.ogg"
+     ],
+     "seconds": 8.0
+    }
+   }
+  },
+  {
+   "id": "amb_breeze",
+   "name": "Sunny and spring: breeze and a bird",
+   "group": "weather",
+   "loop": true,
+   "options": {
+    "A": {
+     "files": [
+      "amb_breeze.ogg"
+     ],
+     "seconds": 12.0
+    }
+   }
+  },
+  {
+   "id": "amb_night",
+   "name": "Night: crickets",
+   "group": "weather",
+   "loop": true,
+   "options": {
+    "A": {
+     "files": [
+      "amb_night.ogg"
+     ],
+     "seconds": 8.0
+    }
+   }
+  },
+  {
+   "id": "item_pop",
+   "name": "Item pickup pop",
+   "group": "item",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "item_pop.wav"
+     ],
+     "seconds": 0.09
+    },
+    "B": {
+     "files": [
+      "item_pop_b.wav"
+     ],
+     "seconds": 0.04
+    }
+   }
+  },
+  {
+   "id": "chime",
+   "name": "Achievement chime",
+   "group": "chime",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "chime.wav"
+     ],
+     "seconds": 1.03
+    },
+    "B": {
+     "files": [
+      "chime_b.wav"
+     ],
+     "seconds": 0.97
+    }
+   }
+  },
+  {
+   "id": "chime_ending",
+   "name": "Ending chime",
+   "group": "chime",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "chime_ending.wav"
+     ],
+     "seconds": 2.0
+    }
+   }
+  },
+  {
+   "id": "rocket",
+   "name": "Rocket: whoosh",
+   "group": "item",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "rocket.wav"
+     ],
+     "seconds": 0.66
+    }
+   }
+  },
+  {
+   "id": "yoyo",
+   "name": "Yo-yo: whirr",
+   "group": "item",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "yoyo.wav"
+     ],
+     "seconds": 1.44
+    }
+   }
+  },
+  {
+   "id": "whistle",
+   "name": "Whistle: one short blow",
+   "group": "item",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "whistle.wav"
+     ],
+     "seconds": 0.55
+    }
+   }
+  },
+  {
+   "id": "bolt",
+   "name": "Bolt: soft zap",
+   "group": "item",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "bolt.wav"
+     ],
+     "seconds": 0.6
+    }
+   }
+  },
+  {
+   "id": "dart",
+   "name": "Bullseye: soft thud",
+   "group": "item",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "dart.wav"
+     ],
+     "seconds": 0.2
+    }
+   }
+  },
+  {
+   "id": "clock",
+   "name": "Alarm clock: two rings",
+   "group": "item",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "clock.wav"
+     ],
+     "seconds": 0.95
+    }
+   }
+  },
+  {
+   "id": "flame",
+   "name": "Torch: flame catching",
+   "group": "item",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "flame.wav"
+     ],
+     "seconds": 0.74
+    }
+   }
+  },
+  {
+   "id": "water",
+   "name": "Watering can: pour",
+   "group": "item",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "water.wav"
+     ],
+     "seconds": 1.29
+    }
+   }
+  },
+  {
+   "id": "sprout",
+   "name": "Tree grows: small pop",
+   "group": "item",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "sprout.wav"
+     ],
+     "seconds": 0.12
+    }
+   }
+  },
+  {
+   "id": "crown",
+   "name": "Crown: shimmer",
+   "group": "item",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "crown.wav"
+     ],
+     "seconds": 0.62
+    }
+   }
+  },
+  {
+   "id": "trophy",
+   "name": "Trophy: raised",
+   "group": "item",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "trophy.wav"
+     ],
+     "seconds": 0.86
+    }
+   }
+  },
+  {
+   "id": "heart",
+   "name": "Plaster heart: warm hug",
+   "group": "item",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "heart.wav"
+     ],
+     "seconds": 0.86
+    }
+   }
+  },
+  {
+   "id": "backpack",
+   "name": "Backpack: rustle",
+   "group": "item",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "backpack.wav"
+     ],
+     "seconds": 0.46
+    },
+    "B": {
+     "files": [
+      "backpack_b.wav"
+     ],
+     "seconds": 0.27
+    }
+   }
+  },
+  {
+   "id": "walk_click",
+   "name": "Let's walk: click",
+   "group": "moment",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "walk_click.wav"
+     ],
+     "seconds": 0.08
+    },
+    "B": {
+     "files": [
+      "walk_click_b.wav"
+     ],
+     "seconds": 0.01
+    }
+   }
+  },
+  {
+   "id": "walk_whoosh",
+   "name": "Let's walk: screen opening",
+   "group": "moment",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "walk_whoosh.wav"
+     ],
+     "seconds": 0.82
+    }
+   }
+  },
+  {
+   "id": "number",
+   "name": "A number lands",
+   "group": "moment",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "number.wav"
+     ],
+     "seconds": 0.6
+    },
+    "B": {
+     "files": [
+      "number_b.wav"
+     ],
+     "seconds": 0.42
+    }
+   }
+  },
+  {
+   "id": "hop",
+   "name": "Cloud jump: hop",
+   "group": "moment",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "hop.wav"
+     ],
+     "seconds": 0.16
+    }
+   }
+  },
+  {
+   "id": "puff",
+   "name": "Cloud jump: puffy landing",
+   "group": "moment",
+   "loop": false,
+   "options": {
+    "A": {
+     "files": [
+      "puff.wav"
+     ],
+     "seconds": 0.24
+    }
+   }
+  }
+ ]
+}

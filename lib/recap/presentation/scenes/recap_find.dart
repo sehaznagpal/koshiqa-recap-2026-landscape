@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
+import 'package:koshiqa/recap/presentation/audio/recap_sound.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
@@ -160,6 +161,7 @@ abstract final class RecapPlay {
       int plants = 2,
       List<Offset> pourAt = const []}) {
     if (g >= card(item, plants: plants) + RecapCard.takes) return;
+    _sounds(item, g, plants);
     void draw(Offset centre,
         {double side = 60, double turn = 0, bool flip = false}) {
       canvas.save();
@@ -368,6 +370,37 @@ abstract final class RecapPlay {
         }
       default:
         draw(hands);
+    }
+  }
+
+  /// Each item's action, [u] seconds after it is up.
+  static const Map<RecapItem, (double, String)> _actions = {
+    RecapItem.yoyo: (0, 'yoyo'),
+    RecapItem.bolt: (0.25, 'bolt'),
+    RecapItem.bingo: (1, 'dart'),
+    RecapItem.whistle: (0.2, 'whistle'),
+    RecapItem.clock: (0.3, 'clock'),
+    RecapItem.rocket: (0.55, 'rocket'),
+    RecapItem.trophy: (0.3, 'trophy'),
+    RecapItem.queencrown: (1.05, 'crown'),
+    RecapItem.crown: (1.05, 'crown'),
+    RecapItem.bandage: (0.55, 'heart'),
+    RecapItem.backpack: (0.8, 'backpack'),
+    RecapItem.torch: (0.2, 'flame'),
+    RecapItem.wateringCan: (0.45, 'water'),
+  };
+
+  /// The pop as it reaches his hand, then what it does.
+  static void _sounds(RecapItem item, double g, int plants) {
+    final sound = RecapSound.current;
+    if (sound == null) return;
+    sound.at(item, g, 0.02, 'item_pop');
+    if (_actions[item] case (final at, final id)) {
+      sound.at(item, g - lift, at, id);
+    }
+    if (item != RecapItem.wateringCan) return;
+    for (var i = 0; i < plants; i++) {
+      sound.at(item, g - lift, plantAt(i, plants) + 0.4, 'sprout');
     }
   }
 

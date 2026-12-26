@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:intl/intl.dart';
+import 'package:koshiqa/recap/presentation/audio/recap_sound.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
@@ -162,6 +163,11 @@ class RecapHillView {
       _covered = covered;
     }
     bool crossed(double at) => _previous < at && time >= at && at < leaveAt;
+    if (beat == RecapHillBeat.steps) {
+      if (crossed(_topAt + 0.8)) RecapSound.current?.play('flame');
+    } else if (beat == RecapHillBeat.trees && crossed(_wave)) {
+      RecapSound.current?.play('sprout');
+    }
     if (beat == RecapHillBeat.steps) {
       if (crossed(_letGo)) keys.cue(RecapKey.up);
     } else if (beat == RecapHillBeat.trees && crossed(0.4)) {

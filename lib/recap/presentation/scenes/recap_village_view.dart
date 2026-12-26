@@ -283,10 +283,12 @@ class RecapVillageView {
           g: t - _canGrab, lies: _canLies(height));
     }
 
+    stage.inTunnel = beat == RecapVillageBeat.team && t < 0.6;
     RecapTunnel.shaded(
         canvas,
         beat == RecapVillageBeat.team ? 1 - recapSpan(t, 0.1, 0.9) : 0,
         () => _torty(canvas, t, height, away, breath));
+    stage.inTunnel = false;
     switch (beat) {
       case RecapVillageBeat.team:
         _constellation(canvas, t, height, leaveAt);

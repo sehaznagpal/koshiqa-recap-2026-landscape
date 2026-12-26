@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:koshiqa/recap/presentation/audio/recap_sound.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 
@@ -131,6 +132,7 @@ class RecapPlaybackController extends ChangeNotifier {
   void next() {
     final resume = _stop?.resume;
     if (!_ready || resume == null) return;
+    RecapSound.current?.cut();
     _time = resume;
     _passed++;
     _ready = false;
@@ -143,6 +145,7 @@ class RecapPlaybackController extends ChangeNotifier {
 
   /// The beat before, already in.
   void previous() {
+    RecapSound.current?.cut();
     var index = _index, passed = _passed - 1;
     bool waits(int i, int stop) => _timelines[i].stops[stop].resume != null;
     while (index >= 0) {
@@ -164,6 +167,8 @@ class RecapPlaybackController extends ChangeNotifier {
 
   void jumpTo(int index) {
     if (_timelines.isEmpty) return;
+    RecapSound.current?.cut();
+    if (index <= 0) RecapSound.current?.restart();
     _paused = false;
     _tapped = false;
     _start(index.clamp(0, _timelines.length - 1), 0);

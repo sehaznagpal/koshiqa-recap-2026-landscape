@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recap 2026 sounds</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #FFFFFF; color: #222222; font-family: 'Jersey 10', monospace; font-size: 24px; }
+  main { max-width: 420px; margin: 0 auto; padding: 24px; }
+  h1 { color: #DB3A2E; font-weight: 400; font-size: 56px; text-align: center; margin-bottom: 16px; }
+  h2 { font-weight: 400; font-size: 32px; margin: 24px 0 8px; }
+  button, .back { font: inherit; border: 0; cursor: pointer; background: #E9E9EC; color: #222222; min-height: 44px; min-width: 44px; padding: 0 12px; }
+  .test, .back { display: flex; align-items: center; justify-content: center; width: 100%; height: 52px; margin-bottom: 8px; background: #000000; color: #FFFFFF; font-size: 28px; text-decoration: none; }
+  .row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .row span { flex: 1; line-height: 1.1; }
+  .row button.on { background: #000000; color: #FFFFFF; }
+  p { font-size: 20px; color: #666666; }
+</style>
+</head>
+<body>
+<main>
+  <h1>SOUNDS</h1>
+  <a class="back" href="/">Back</a>
+  <button class="test" data-test="rain">Walking in rain</button>
+  <button class="test" data-test="collect">Walking, then collecting an item</button>
+  <p>A or B picks the one used across the prototype in this browser. Volumes are the prototype's own.</p>
+  <div id="list"></div>
+</main>
+<script>
+  var folder = '/play/assets/assets/recap/sounds/';
+  var settings, context, buffers = {}, running = [];
+  var choices = JSON.parse(localStorage.getItem('recap_sound_choice') || '{}');
+  var groups = { steps: 'Footsteps', weather: 'Weather', item: 'Items', chime: 'Chimes', moment: 'Small moments' };
+
+  fetch(folder + 'recap_sounds.json').then(function (r) { return r.json(); }).then(function (json) {
+    settings = json;
+    var list = document.getElementById('list');
+    Object.keys(groups).forEach(function (group) {
+      var title = document.createElement('h2');
+      title.textContent = groups[group];
+      list.appendChild(title);
+      settings.sounds.filter(function (s) { return s.group === group; }).forEach(function (sound) {
+        var row = document.createElement('div');
+        row.className = 'row';
+        var name = document.createElement('span');
+        name.textContent = sound.name;
+        row.appendChild(name);
+        var options = Object.keys(sound.options);
+        options.forEach(function (option) {
+          if (options.length > 1) {
+            var pick = button(option, function () {
+              choices[sound.id] = option;
+              localStorage.setItem('recap_sound_choice', JSON.stringify(choices));
+              mark();
+              preview(sound, option);
+            });
+            pick.dataset.id = sound.id;
+            pick.dataset.option = option;
+            row.appendChild(pick);
+          }
+        });
+        row.appendChild(button('▶', function () { preview(sound, chosen(sound)); }));
+        list.appendChild(row);
+      });
+    });
+    mark();
+  });
+
+  function button(label, tap) {
+    var b = document.createElement('button');
+    b.textContent = label;
+    b.onclick = tap;
+    return b;
+  }
+  function chosen(sound) { return sound.options[choices[sound.id]] ? choices[sound.id] : 'A'; }
+  function mark() {
+    document.querySelectorAll('[data-option]').forEach(function (b) {
+      var sound = find(b.dataset.id);
+      b.className = chosen(sound) === b.dataset.option ? 'on' : '';
+    });
+  }
+  function find(id) { return settings.sounds.filter(function (s) { return s.id === id; })[0]; }
+
+  function audio() {
+    if (!context) context = new (window.AudioContext || window.webkitAudioContext)();
+    context.resume();
+    return context;
+  }
+  function buffer(file) {
+    if (!buffers[file]) {
+      buffers[file] = fetch(folder + file)
+        .then(function (r) { return r.arrayBuffer(); })
+        .then(function (data) { return new Promise(function (ok, no) { audio().decodeAudioData(data, ok, no); }); });
+    }
+    return buffers[file];
+  }
+  function stopAll() {
+    running.forEach(function (run) { run.stopped = true; if (run.source) run.source.stop(); if (run.timer) clearTimeout(run.timer); });
+    running = [];
+  }
+  // Plays a file [at] seconds from now; a loop stops itself after [lasts].
+  function start(file, volume, at, rate, lasts) {
+    var run = {};
+    running.push(run);
+    var from = audio().currentTime + at;
+    return buffer(file).then(function (data) {
+      if (run.stopped) return;
+      var source = context.createBufferSource(), gain = context.createGain();
+      source.buffer = data;
+      source.playbackRate.value = rate || 1;
+      gain.gain.value = volume;
+      source.connect(gain).connect(context.destination);
+      if (lasts) {
+        source.loop = true;
+        gain.gain.setValueAtTime(0, from);
+        gain.gain.linearRampToValueAtTime(volume, from + 1);
+        gain.gain.setValueAtTime(volume, from + lasts - 1);
+        gain.gain.linearRampToValueAtTime(0, from + lasts);
+      }
+      source.start(from);
+      if (lasts) source.stop(from + lasts);
+      run.source = source;
+      return gain.gain;
+    });
+  }
+  function preview(sound, option) {
+    stopAll();
+    var files = sound.options[option].files, volume = settings.volumes[sound.group];
+    if (sound.loop) return start(files[0], volume, 0, 1, 8);
+    // Each take of a footstep in turn, at a walking pace.
+    files.forEach(function (file, i) { start(file, volume, i * 0.5); });
+  }
+
+  // The layers together, ducked as the prototype ducks them.
+  function layers(rain) {
+    stopAll();
+    var v = settings.volumes, duck = settings.duck;
+    var weather = find(rain ? 'amb_rain' : 'amb_breeze');
+    var ground = find(rain ? 'step_wet' : 'step_soil');
+    var steps = ground.options[chosen(ground)].files;
+    var walk = rain ? 12 : 4, last = -1;
+    for (var i = 0; i * 0.5 < walk; i++) {
+      var take = Math.floor(Math.random() * steps.length);
+      if (take === last) take = (take + 1) % steps.length;
+      last = take;
+      start(steps[take], v.steps * (0.85 + Math.random() * 0.15), 0.3 + i * 0.5, 0.95 + Math.random() * 0.1);
+    }
+    var now = audio().currentTime, stepping = v.weather * duck.stepsTo, length = rain ? walk : walk + 5;
+    start(weather.options[chosen(weather)].files[0], v.weather, 0, 1, length + 1).then(function (gain) {
+      if (!gain) return;
+      var level = function (to, at, over) {
+        gain.setTargetAtTime(to, now + at, over / 3);
+      };
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(0, now);
+      level(v.weather, 0, 1);
+      level(stepping, 0.3 + 1, duck.down);
+      if (!rain) {
+        level(v.weather * duck.to, walk + 0.3, duck.down);
+        level(v.weather, walk + 3, duck.up);
+      }
+      level(0, length, 1);
+    });
+    if (rain) return;
+    var one = function (id, at) {
+      var sound = find(id);
+      start(sound.options[chosen(sound)].files[0], v[sound.group], at);
+    };
+    one('item_pop', walk + 0.4);
+    one('rocket', walk + 0.9);
+    one('chime', walk + 2);
+  }
+  document.querySelectorAll('[data-test]').forEach(function (b) {
+    b.onclick = function () { layers(b.dataset.test === 'rain'); };
+  });
+</script>
+</body>
+</html>

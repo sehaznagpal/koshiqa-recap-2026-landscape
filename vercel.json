@@ -1,6 +1,6 @@
 {
   "framework": null,
   "installCommand": "git clone -q --depth 1 -b 3.41.2 https://github.com/flutter/flutter.git /tmp/flutter && /tmp/flutter/bin/flutter pub get",
-  "buildCommand": "/tmp/flutter/bin/flutter build web --release --base-href /play/ -o build/web/play && cp site/index.html build/web/index.html",
+  "buildCommand": "/tmp/flutter/bin/flutter build web --release --base-href /play/ -o build/web/play && cp site/index.html site/sounds.html build/web/",
   "outputDirectory": "build/web"
 }

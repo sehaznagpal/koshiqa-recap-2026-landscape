@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
+import 'package:koshiqa/recap/presentation/audio/recap_sound.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_console_dimens.dart';
 import 'package:koshiqa/recap/data/mock/mock_recap_repository.dart';
@@ -112,7 +113,8 @@ class _SandboxChapterPageState extends State<SandboxChapterPage> {
             playback: _playback,
             startChapter: widget.chapter?.number,
             onShare: sandboxDownload,
-          onButtonSound: GetIt.instance<SandboxKeySound>().play,
+            onButtonSound: GetIt.instance<SandboxKeySound>().play,
+            sound: GetIt.instance<RecapSound>(),
           ),
           Positioned.fromRect(
             rect: widget.chapter == null

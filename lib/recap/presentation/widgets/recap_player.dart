@@ -2,6 +2,9 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:koshiqa/recap/presentation/audio/recap_sound.dart';
+import 'package:koshiqa/recap/presentation/audio/recap_sound_button.dart';
+import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -109,6 +112,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
           _playback.time, _playback.leaveAt, dt, widget.keys,
           resting: _playback.ready, leaving: _playback.leaving);
       widget.keys.ready = _playback.ready;
+      _surroundings(_scenes[_playback.index]);
       // Total stats opens on the welcome, so it starts in the console too.
       widget.keys.full =
           (widget.startChapter ?? 1) > 1 || _playback.index > 0;
@@ -118,6 +122,33 @@ class _RecapPlayerState extends State<RecapPlayer> {
       widget.keys.onPick =
           view != null && _playback.time >= view.actionsAt ? view.step : null;
     };
+  }
+
+  /// The weather to be heard is the weather on screen.
+  void _surroundings(RecapScriptScene scene) {
+    final sound = RecapSound.current;
+    if (sound == null) return;
+    final world = scene.stage.world;
+    double of(List<RecapSeason> seasons) =>
+        seasons.fold(0.0, (sum, season) => sum + world.share(season));
+    // Side stuff paints its own sky, which lightens as he climbs.
+    final dark = of(const [RecapSeason.midnight, RecapSeason.dusk]);
+    final high = scene.spec.side != null &&
+        scene.spec.side! > 0 &&
+        !scene.darkSky;
+    sound.surroundings({
+      'amb_snow': of(const [RecapSeason.winter]),
+      'amb_rain': of(const [RecapSeason.monsoon]),
+      'amb_autumn': of(const [RecapSeason.autumn]),
+      'amb_breeze': of(const [
+            RecapSeason.openSky,
+            RecapSeason.spring,
+            RecapSeason.blossom,
+            RecapSeason.golden,
+          ]) +
+          (high ? dark : 0),
+      'amb_night': high ? 0 : dark,
+    });
   }
 
   @override
@@ -150,6 +181,20 @@ class _RecapPlayerState extends State<RecapPlayer> {
       return;
     }
     _playback.next();
+  }
+
+  /// Top right, level with the chapter's name under the progress bar.
+  Rect _soundSpot(Size size, double scale, double safeTop) => Rect.fromCenter(
+      center: Offset(size.width - 26 * scale,
+          safeTop + (24 + RecapRole.label.cap / 2) * recapUnit * scale),
+      width: RecapSoundButton.target,
+      height: RecapSoundButton.target);
+
+  /// The chapter name's colour, or what it would be where there is none.
+  Color _nameColour() {
+    final scene = _scenes[_playback.index];
+    final light = scene.progress(_playback.time)?.light ?? scene.darkSky;
+    return light ? const Color(0xFFFFFFFF) : const Color(0xFF0E2A4A);
   }
 
   void _watchAgain() => _playback.jumpTo(0);
@@ -205,7 +250,15 @@ class _RecapPlayerState extends State<RecapPlayer> {
           child: Focus(
               autofocus: true,
               child: Listener(
-                onPointerDown: (_) {
+                onPointerDown: (event) {
+                  // The sound button is its own tap.
+                  _taken = false;
+                  if (RecapSound.current != null &&
+                      _soundSpot(size, scale, media.padding.top)
+                          .contains(event.localPosition)) {
+                    _taken = true;
+                    return;
+                  }
                   _taken = widget.keys.buttonAt?.call() != null;
                   if (_taken) widget.keys.press(RecapKey.right);
                 },
@@ -284,6 +337,15 @@ class _RecapPlayerState extends State<RecapPlayer> {
                       ),
                     ),
                   ),
+                  if (RecapSound.current case final sound?)
+                    Positioned.fromRect(
+                      rect: _soundSpot(size, scale, media.padding.top),
+                      child: ListenableBuilder(
+                        listenable: _playback,
+                        builder: (context, _) => RecapSoundButton(
+                            sound: sound, colour: _nameColour()),
+                      ),
+                    ),
                   Positioned.fill(
                     child: ListenableBuilder(
                       listenable: _playback,

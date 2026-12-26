@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
+import 'package:koshiqa/recap/presentation/audio/recap_sound.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_key_sound.dart';
@@ -25,7 +26,11 @@ class RecapScreen extends StatefulWidget {
       this.onButtonSound,
       this.playback,
       this.startChapter,
-      this.photo});
+      this.photo,
+      this.sound});
+
+  /// Weather, footsteps and effects; silent without it.
+  final RecapSound? sound;
 
   /// Plays a console button's click; silent without it.
   final RecapButtonSoundCallback? onButtonSound;
@@ -74,13 +79,27 @@ class _RecapScreenState extends State<RecapScreen>
 
   static const double _fade = 0.3;
 
+  /// The screen now up, so one being replaced cannot silence its successor.
+  static Object? _heard;
+
+  /// Fades out while the app or tab is hidden.
+  late final AppLifecycleListener _life;
+
   @override
   void initState() {
     super.initState();
+    RecapSound.current = widget.sound;
+    _heard = this;
+    widget.sound?.away(false);
+    _life = AppLifecycleListener(
+      onHide: () => widget.sound?.away(true),
+      onShow: () => widget.sound?.away(false),
+    );
     _ticker = createTicker((elapsed) {
       final delta = (elapsed - _last).inMicroseconds / 1e6;
       _last = elapsed;
       _keys.tick(delta.clamp(0, 0.1));
+      widget.sound?.tick(delta.clamp(0, 0.1));
       if (_turning) {
         _turnOn(delta.clamp(0, 0.05));
         return;
@@ -99,6 +118,7 @@ class _RecapScreenState extends State<RecapScreen>
     final button = _keys.buttonAt?.call();
     final phone = _phone.currentContext?.findRenderObject() as RenderBox?;
     if (button == null || phone == null) return false;
+    widget.sound?.play('walk_click');
     _turning = true;
     _covered = false;
     _turned.value = 0;
@@ -133,6 +153,7 @@ class _RecapScreenState extends State<RecapScreen>
 
   /// Out of sight, the welcome gives way to the first screen.
   void _swap() {
+    widget.sound?.play('walk_whoosh');
     _covered = true;
     _zoom.value = 1;
     _keys.full = true;
@@ -169,6 +190,8 @@ class _RecapScreenState extends State<RecapScreen>
 
   @override
   void dispose() {
+    _life.dispose();
+    if (_heard == this) widget.sound?.away(true);
     _was?.dispose();
     _turned.dispose();
     _ticker.dispose();
@@ -184,7 +207,10 @@ class _RecapScreenState extends State<RecapScreen>
       create: (_) => GetIt.instance<RecapStoryController>()..load(),
       child: Scaffold(
         backgroundColor: RecapColors.consoleOuter,
-        body: Stack(fit: StackFit.expand, children: [
+        body: Listener(
+          // The first touch anywhere lets sound begin.
+          onPointerDown: (_) => widget.sound?.start(),
+          child: Stack(fit: StackFit.expand, children: [
           RepaintBoundary(
             key: _phone,
             // Painted here too, so the picture has no see-through parts.
@@ -233,6 +259,7 @@ class _RecapScreenState extends State<RecapScreen>
               ),
             ),
         ]),
+        ),
       ),
     );
   }

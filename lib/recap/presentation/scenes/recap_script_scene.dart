@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
+import 'package:koshiqa/recap/presentation/audio/recap_sound.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
@@ -55,10 +56,10 @@ class RecapScriptScene extends RecapScene {
         chapters: chapters,
         chapter: spec.chapter,
         fill: (segment + through) / segments,
-        light: _darkSky);
+        light: darkSky);
   }
 
-  bool get _darkSky {
+  bool get darkSky {
     if (spec.village != null) return true;
     if (spec.hill case final hill?) return hill == RecapHillBeat.steps;
     if (_side case final side?) return side.darkSky;
@@ -671,6 +672,7 @@ class RecapScriptScene extends RecapScene {
     final drop = over ? RecapScenery.drop(u) : 0.0;
     // The camera carries on from where it was.
     stage.camera = stage.world.scroll + recapBridgeGround - short;
+    stage.onWood = over;
     stage.torty(
         canvas,
         height,
@@ -678,6 +680,7 @@ class RecapScriptScene extends RecapScene {
         shift: h - RecapDimens.tortyX,
         lift: -drop,
         shadow: !over);
+    stage.onWood = false;
   }
 
   /// He walks off, the land sinks and the share card rises.
@@ -693,6 +696,8 @@ class RecapScriptScene extends RecapScene {
       stage.torty(canvas, height, _stride(off), shift: off);
     }
     view.paint(canvas, t, height);
+    RecapSound.current
+        ?.at('ending', t, RecapTimings.cardFrom + 0.6, 'chime_ending');
   }
 
   /// The opening chapter's land is drawn for its season.

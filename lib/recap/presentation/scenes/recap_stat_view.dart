@@ -1,5 +1,7 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
+import 'package:koshiqa/recap/presentation/audio/recap_sound.dart';
+import 'package:koshiqa/recap/presentation/type/recap_part.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_heat_map.dart';
@@ -38,6 +40,7 @@ class RecapStatView {
       {required RecapTone tone}) {
     if (!shows(time, leaveAt)) return;
     final end = cue.until < leaveAt ? cue.until : leaveAt;
+    _landings(time - cue.at);
     _block?.paint(canvas, time - cue.at, height, tone,
         leaveAt: end - cue.at);
     final heat = _heat;
@@ -59,6 +62,20 @@ class RecapStatView {
       heat.paint(canvas, time - cue.at, height);
     }
     canvas.restore();
+  }
+
+  /// One note as each counting or growing number lands.
+  void _landings(double since) {
+    for (final part in cue.beat.stat!.parts) {
+      final takes = switch (part.enter) {
+        RecapEnter.countUp => 1.7,
+        RecapEnter.rollIn => 1.1,
+        RecapEnter.grow => 0.9,
+        _ => null,
+      };
+      if (takes == null) continue;
+      RecapSound.current?.at(part, since, part.at + takes, 'number');
+    }
   }
 
   void dispose() {

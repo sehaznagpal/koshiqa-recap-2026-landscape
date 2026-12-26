@@ -259,8 +259,10 @@ class RecapJourneyView {
     // A skipping step or two of excitement over the water.
     final hop = onBridge > 0 && _moving(at) ? 4 * sin(at * 9).abs() : 0.0;
     _paintRays(canvas, at, screen, height);
+    stage.onWood = onBridge > 0;
     _paintTorty(canvas, height, at, hold, shift, across,
         drop - breath - hop, resting);
+    stage.onWood = false;
     _paintItems(canvas, at, camera, hold, height);
     if (t < leaveAt + RecapTimings.textLeave) {
       _paintMonths(canvas, t, height, leaveAt);

@@ -23,6 +23,7 @@ dependencies:
   audioplayers: ^6.7.1
   # Sandbox only: downloading the share card. Never import in lib/recap/.
   web: ^1.1.0
+  flutter_soloud: ^4.1.7
 
 dev_dependencies:
   flutter_test:
@@ -33,3 +34,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/recap/
+    - assets/recap/sounds/

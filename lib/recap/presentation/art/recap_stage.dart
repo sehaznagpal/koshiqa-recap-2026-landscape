@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show VoidCallback;
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
+import 'package:koshiqa/recap/presentation/audio/recap_sound.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
@@ -65,6 +66,39 @@ class RecapStage {
 
   /// The camera, where a screen's is not the world's own scroll.
   double? camera;
+
+  /// Set around a draw of him on a bridge or under a tunnel.
+  bool onWood = false, inTunnel = false;
+
+  /// Which foot's half of the walk was last drawn.
+  int? _half;
+
+  /// A footfall as the walk frames reach each foot's touchdown, 0 and 4.
+  void _footfall(RecapPose pose, double middle) {
+    final frame = pose.index - RecapPose.walk0.index;
+    if (frame < 0 || frame > 7) {
+      _half = null;
+      return;
+    }
+    final half = frame ~/ 4;
+    if (_half != null && half != _half && middle > 0 && middle < _w) {
+      RecapSound.current?.step(_footing);
+    }
+    _half = half;
+  }
+
+  RecapFooting get _footing {
+    if (inTunnel) return RecapFooting.echo;
+    if (onWood) return RecapFooting.wood;
+    if (world.weather[RecapSeason.monsoon]! > 0.5) return RecapFooting.wet;
+    return switch (world.land) {
+      RecapLandSet.hood ||
+      RecapLandSet.hyd ||
+      RecapLandSet.hill =>
+        RecapFooting.stone,
+      _ => RecapFooting.soil,
+    };
+  }
 
   /// Where he was last drawn: his middle across the screen, and in the world.
   double tortyAt = 0, tortyWorld = 0;
@@ -338,6 +372,7 @@ class RecapStage {
     final ground = feet(height) - (lift < 0 ? lift : 0);
     final middle =
         RecapDimens.tortyLeft + shift + RecapDimens.torty.width / 2;
+    _footfall(pose, middle);
     final paint = Paint()..color = RecapDepthDimens.shadow;
     for (final (width, y) in [
       if (shadow) ...const [(58.0, -3.0), (70.0, -1.0), (58.0, 1.0)],

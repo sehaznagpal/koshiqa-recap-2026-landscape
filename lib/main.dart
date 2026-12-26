@@ -1,10 +1,16 @@
 import 'dart:async';
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:koshiqa/recap/di/recap_di.dart';
 import 'package:koshiqa/recap/presentation/art/recap_console_art.dart';
+import 'package:koshiqa/recap/presentation/audio/recap_sound.dart';
+import 'package:koshiqa/sandbox/sandbox_audio_engine.dart';
 import 'package:koshiqa/sandbox/sandbox_chapter_page.dart';
+import 'package:koshiqa/sandbox/sandbox_prefs_stub.dart'
+    if (dart.library.js_interop) 'package:koshiqa/sandbox/sandbox_prefs_web.dart';
 import 'package:koshiqa/sandbox/sandbox_chapters.dart';
 import 'package:koshiqa/sandbox/sandbox_download_stub.dart'
     if (dart.library.js_interop) 'package:koshiqa/sandbox/sandbox_download_web.dart';
@@ -20,6 +26,13 @@ Future<void> main() async {
   final sound = SandboxKeySound();
   GetIt.instance.registerSingleton(sound);
   unawaited(sound.load());
+  final recapSound = RecapSound(SandboxAudioEngine(),
+      muted: sandboxRead('recap_sound_muted') == 'true',
+      choices: _choices(),
+      onMuted: (muted) => sandboxWrite('recap_sound_muted', '$muted'));
+  GetIt.instance.registerSingleton(recapSound);
+  // Read while the title shows, without holding it up.
+  unawaited(recapSound.load());
   // The console is there from the first frame.
   await RecapConsoleArt.load();
   runApp(MaterialApp(
@@ -41,6 +54,16 @@ Future<void> main() async {
     onGenerateInitialRoutes: (name) => [_route(RouteSettings(name: name))],
     onGenerateRoute: _route,
   ));
+}
+
+/// What was picked on the Sounds page.
+Map<String, String> _choices() {
+  try {
+    return Map<String, String>.from(
+        json.decode(sandboxRead('recap_sound_choice') ?? '{}') as Map);
+  } catch (_) {
+    return const {};
+  }
 }
 
 /// Each chapter has its own URL. Anything else goes to the index.

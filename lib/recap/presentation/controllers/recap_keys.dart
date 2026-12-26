@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Rect;
 import 'package:flutter/services.dart';
+import 'package:koshiqa/recap/presentation/audio/recap_sound.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_key_sound.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_playback_controller.dart';
@@ -120,8 +121,8 @@ class RecapKeys extends ChangeNotifier {
   /// A light tap in the hand.
   void buzz() => _haptic();
 
-  /// Torty's typing.
-  void typed() => onButtonSound?.call(RecapButtonSound.tick);
+  /// Torty's typing, which is silent.
+  void typed() {}
 
   /// Presses a key for something Torty does: silent, with no haptic.
   void cue(RecapKey key) {
@@ -134,10 +135,15 @@ class RecapKeys extends ChangeNotifier {
     _presses[key] =
         _Press(_clock, held ? double.infinity : _clock + RecapTimings.keyHold);
     if (held) _fingers.add(key);
-    onButtonSound?.call(
-        key == RecapKey.o ? RecapButtonSound.pressO : RecapButtonSound.press);
+    final sound = RecapSound.current?..start();
     _haptic();
-    if (onStart?.call(key) ?? false) {
+    final started = onStart?.call(key) ?? false;
+    // The way out of the welcome has its own click.
+    if (!(sound?.muted ?? false) && !(started && sound != null)) {
+      onButtonSound?.call(
+          key == RecapKey.o ? RecapButtonSound.pressO : RecapButtonSound.press);
+    }
+    if (started) {
       notifyListeners();
       return;
     }
@@ -169,6 +175,7 @@ class RecapKeys extends ChangeNotifier {
     if (press != null) {
       press.until = max(_clock, press.at + RecapTimings.pressDownKey);
     }
+    if (RecapSound.current?.muted ?? false) return notifyListeners();
     onButtonSound?.call(key == RecapKey.o
         ? RecapButtonSound.releaseO
         : RecapButtonSound.release);

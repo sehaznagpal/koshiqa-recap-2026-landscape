@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:intl/intl.dart' show DateFormat, NumberFormat;
+import 'package:koshiqa/recap/presentation/audio/recap_sound.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
@@ -437,10 +438,16 @@ class RecapItemCard {
   /// away. [from] is where his hands hold the item, on the screen.
   void paint(Canvas canvas, double height,
       {required double s, double exit = -1, Offset? from}) {
+    final sound = RecapSound.current;
+    if (exit < 0 &&
+        (sound?.crossed(('card', card.item), s, RecapCard.lands) ?? false)) {
+      sound!.collected(card.item.name);
+    }
     if (s < 0) return;
     final gone = Curves.easeInOutCubic
         .transform(recapSpan(exit, 0, RecapCard.fall));
     if (gone >= 1) return;
+    if (gone == 0) sound?.cardOpen();
     final shown = recapSpan(s, 0, 0.25) * (1 - gone);
     if (shown <= 0) return;
     final fit = _fit(height);

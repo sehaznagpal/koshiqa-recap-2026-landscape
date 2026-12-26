@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
+import 'package:koshiqa/recap/presentation/audio/recap_sound.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
@@ -190,7 +191,22 @@ class RecapSideView {
     _covered = covered;
     bool crossed(double at) => _previous < at && time >= at && at < leaveAt;
     _dialog?.sound(_previous, time, leaveAt, keys);
+    final sound = RecapSound.current;
+    if (step == 0) {
+      if (crossed(_through + _leap)) sound?.play('hop');
+      if (crossed(_through + _lands)) sound?.play('puff');
+    }
+    // Onto the pink cloud on the way down, and the little hop off it.
+    if (down) {
+      for (final (from, to) in const [(0.7, 1.1), (4.0, 4.25)]) {
+        if (crossed(from)) sound?.play('hop');
+        if (crossed(to)) sound?.play('puff');
+      }
+    }
     if (step < items.length) {
+      final off = _leaves(step, items[step]) + RecapJump.crouch;
+      if (crossed(off)) sound?.play('hop');
+      if (crossed(_landAt(step, items[step]))) sound?.play('puff');
       final land = _landAt(step, items[step]);
       if (crossed(_leaves(step, items[step]))) keys.cue(RecapKey.up);
       if (crossed(land + _react)) keys.cue(RecapKey.o);
@@ -308,9 +324,11 @@ class RecapSideView {
       canvas.translate(x, feet);
       canvas.scale(1 - 0.15 * inside);
       canvas.translate(-x, -feet);
+      stage.inTunnel = inside > 0.3;
       _torty(canvas, height, Offset(x, feet),
           p > 0 && p < 1 ? _stride(t) : standing,
           shadow: true);
+      stage.inTunnel = false;
       canvas.restore();
     });
     RecapTunnel.front(canvas, stage, door, feet);
@@ -380,6 +398,7 @@ class RecapSideView {
         high: 48);
     final landed = since >= _lands + RecapJump.settle;
     final at = landed ? Offset(cloudX, cloudTop + 2 - breath * rise) : jump.at;
+    stage.inTunnel = since < 1.5;
     _torty(
         canvas,
         height,
@@ -394,6 +413,7 @@ class RecapSideView {
         sx: jump.sx,
         sy: jump.sy,
         shadow: since < _leap);
+    stage.inTunnel = false;
     RecapJump.puff(canvas, top, since - _lands);
 
     // Eyes adjusting.
