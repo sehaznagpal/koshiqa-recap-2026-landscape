@@ -73,14 +73,16 @@ class RecapTrophy {
   /// The light behind it, painted before him.
   void paintRays(
           Canvas canvas, RecapStage stage, double height, double t) =>
-      recapFindRays(canvas, stage,
-          g: t - grab, lies: _lies(height, t), since: t);
+      recapFindRays(canvas, stage, RecapItem.trophy,
+          g: t - grab, lies: _lies(height, t));
 
   /// Lying on the path, [x] across the screen.
   static void paintLying(
       Canvas canvas, RecapStage stage, double height, double x) {
     if (x > RecapDimens.designWidth + size) return;
     final feet = RecapStage.feet(height);
+    recapFindRays(canvas, stage, RecapItem.trophy,
+        lies: recapResting(x, feet + 2));
     stage.depth.shadow(canvas, x, feet + 2, size);
     stage.item(canvas, RecapItem.trophy, recapResting(x, feet + 2), size);
   }

@@ -11,15 +11,12 @@ import 'package:koshiqa/recap/presentation/scenes/recap_rays.dart';
 /// Where an item's middle is as it rests with its foot at [ground].
 Offset recapResting(double x, double ground) => Offset(x, ground - 28);
 
-/// The light behind the item that waits, painted before him. [g] is seconds
-/// since he took it, negative while it waits, and [since] how long it has been
-/// its turn.
-void recapFindRays(Canvas canvas, RecapStage stage,
-        {required double g, required Offset lies, required double since}) =>
-    recapRays(canvas, lies + const Offset(0, 30),
-        t: stage.world.clock,
-        shown: recapSpan(since, 0, 0.5),
-        taken: g >= 0 ? g : -1);
+/// The bars of light behind an item still to be picked up, painted before it
+/// and before him. [g] is seconds since he took it, negative while it waits.
+void recapFindRays(Canvas canvas, RecapStage stage, RecapItem item,
+        {required Offset lies, double g = -1, double alpha = 1}) =>
+    recapRays(canvas, lies, item,
+        t: stage.world.clock, taken: g >= 0 ? g : -1, alpha: alpha);
 
 /// What he does with each item between taking it and its card opening. Times
 /// are seconds since he took hold of it, and places are from his middle at his

@@ -220,10 +220,10 @@ class RecapPatternView {
     Offset lies(_Find find) =>
         recapResting(find.x(min(t, find.at + _Find.arrive)), feet + 2);
     double since(_Find find) => t - find.at - _Find.grab;
-    // Only the next one to be picked up is lit, from the start of its turn.
+    // Lit until he takes it.
     if (current != null) {
-      recapFindRays(canvas, stage,
-          g: since(current), lies: lies(current), since: t - current.at);
+      recapFindRays(canvas, stage, current.item,
+          g: since(current), lies: lies(current));
     }
     _torty(canvas, t, height, leaveAt, breath);
     if (current != null) {

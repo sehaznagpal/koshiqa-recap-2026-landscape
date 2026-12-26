@@ -204,11 +204,17 @@ class RecapVillageView {
     }
     // The light behind what waits to be picked up.
     if (beat == RecapVillageBeat.torch) {
-      recapFindRays(canvas, stage,
-          g: t - _torchGrab, lies: _torchLies(height, t), since: t);
+      recapFindRays(canvas, stage, RecapItem.torch,
+          g: t - _torchGrab, lies: _torchLies(height, t));
+      // The can waiting ahead, lit before he is drawn.
+      if (away > 0.3) {
+        recapFindRays(canvas, stage, RecapItem.wateringCan,
+            lies: Offset(_x + 56 + _torchOn * (1 - _ease(away, 0.3, 1.6)),
+                RecapStage.feet(height) - 22));
+      }
     } else if (beat == RecapVillageBeat.can) {
-      recapFindRays(canvas, stage,
-          g: t - _canGrab, lies: _canLies(height, t), since: t);
+      recapFindRays(canvas, stage, RecapItem.wateringCan,
+          g: t - _canGrab, lies: _canLies(height, t));
     }
 
     RecapTunnel.shaded(
@@ -325,6 +331,7 @@ class RecapVillageView {
   /// The burning torch on the path.
   void _lying(Canvas canvas, double height, double x) {
     final at = Offset(x, RecapStage.feet(height) - 26);
+    recapFindRays(canvas, stage, RecapItem.torch, lies: at);
     _item(canvas, RecapItem.torch, at, _handSide, 1);
   }
 

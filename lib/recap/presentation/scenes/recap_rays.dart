@@ -1,91 +1,76 @@
 import 'dart:math';
 
 import 'package:flutter/painting.dart';
+import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 
-const double _cell = 2;
-const int _rays = 16;
+/// How many bars, and how wide each is as a share of the item's width.
+const int _bars = 12;
+const double _wide = 0.1;
+const double _opacity = 0.3;
 
-/// The collectible's starburst behind the next item to be picked up: a glowing
-/// core and sixteen tapering rays, long and short, in 2px cells.
-///
-/// [foot] is where the item rests, [shown] how far the light has faded in and
-/// [taken] seconds since it was picked up, when it flares once and goes.
-void recapRays(Canvas canvas, Offset foot,
+/// Where a bar starts, hidden behind the item, and how far past the item's
+/// edge it reaches at its shortest and longest, as shares of the item's width.
+const double _inner = 0.2, _shortest = 0.15, _longest = 0.45;
+
+/// Seconds for one turn of the ring, for one bar to grow and shrink, and for
+/// the bars to shrink away once the item is taken.
+const double _turn = 14, _beat = 2, _away = 0.25;
+
+Color _tint(RecapItem item) => switch (item) {
+      // Soft cream yellow.
+      RecapItem.trophy ||
+      RecapItem.crown ||
+      RecapItem.queencrown ||
+      RecapItem.bolt =>
+        const Color(0xFFFFF4BF),
+      // Soft coral pink.
+      RecapItem.rocket ||
+      RecapItem.gloves ||
+      RecapItem.bingo ||
+      RecapItem.clock =>
+        const Color(0xFFFFB7AE),
+      // Soft pink.
+      RecapItem.bandage => const Color(0xFFFFC4DA),
+      // Light sky blue.
+      RecapItem.yoyo || RecapItem.backpack => const Color(0xFFBFE6FF),
+      // Light lilac.
+      RecapItem.shoe => const Color(0xFFDCCBFF),
+      // Light lime.
+      RecapItem.whistle => const Color(0xFFDDF7A8),
+      // Soft apricot.
+      RecapItem.torch => const Color(0xFFFFD5AE),
+      // Light aqua.
+      RecapItem.wateringCan => const Color(0xFFB9F4EC),
+      _ => const Color(0xFFFFF4BF),
+    };
+
+/// The slow turning bars of light behind an item still to be picked up, drawn
+/// before the item. [centre] is the item's middle, [side] its width, [t] a
+/// clock that never stops and [taken] seconds since he took it, negative while
+/// it waits.
+void recapRays(Canvas canvas, Offset centre, RecapItem item,
     {required double t,
     double side = 60,
-    double shown = 1,
-    double taken = -1}) {
-  var alpha = shown.clamp(0.0, 1.0);
-  var grow = 1.0;
-  if (taken >= 0) {
-    alpha *= 1 - recapSpan(taken, 0.1, 0.3);
-    grow = 1 + 0.18 * recapSpan(taken, 0, 0.12);
+    double taken = -1,
+    double alpha = 1}) {
+  final left = taken < 0 ? 1.0 : 1 - recapSpan(taken, 0, _away);
+  if (left <= 0 || alpha <= 0) return;
+  final paint = Paint()
+    ..color = _tint(item).withValues(alpha: _opacity * alpha);
+  canvas.save();
+  canvas.translate(centre.dx, centre.dy);
+  canvas.rotate(2 * pi * (t % _turn) / _turn);
+  for (var i = 0; i < _bars; i++) {
+    // Each a little behind the one before, so the growth goes round.
+    final grown = 0.5 - 0.5 * cos(2 * pi * (t / _beat - i / _bars));
+    final reach = side *
+        (0.5 + _shortest + (_longest - _shortest) * grown) *
+        left;
+    final from = side * _inner * left;
+    canvas.drawRect(
+        Rect.fromLTRB(from, -side * _wide / 2, reach, side * _wide / 2), paint);
+    canvas.rotate(2 * pi / _bars);
   }
-  if (alpha <= 0) return;
-
-  double snap(double v) => (v / _cell).round() * _cell;
-  final centre = Offset(snap(foot.dx), snap(foot.dy - side / 2));
-  // Long and short swap places about every 0.8s.
-  final swap = 0.5 + 0.5 * cos(t * pi / 0.8);
-  final long = side * 1.3 * grow, short = side * 0.88 * grow;
-  final lengths = [
-    short + (long - short) * swap,
-    long + (short - long) * swap,
-  ];
-  final pulse = (1 + 0.06 * sin(t * 2 * pi / 1.6)) * grow * side / 60;
-  final reach = (long / _cell).ceil();
-  const between = 2 * pi / _rays;
-
-  Color? at(double x, double y) {
-    final far = sqrt(x * x + y * y);
-    // The lower part falls softly over the path.
-    final soft = 1 - 0.55 * recapSpan(y, side * 0.5, side * 1.2);
-    final core = far / pulse;
-    if (core < 14) return const Color(0xFFFFFDEB).withValues(alpha: 0.98);
-    if (core < 21) {
-      return const Color(0xFFFFEF9C).withValues(alpha: 0.95 * soft);
-    }
-    final angle = atan2(y, x);
-    final nearest = (angle / between).round();
-    final length = lengths[nearest % 2];
-    if (far < length) {
-      final off = far * sin(angle - nearest * between).abs();
-      final half = 6.5 * (1 - far / length) * side / 60 + 0.6;
-      if (off <= half) {
-        final tip = recapSpan(far, length * 0.62, length);
-        final colour = off > half - 2 || far > length - 8
-            ? const Color(0xFFF07A00)
-            : const Color(0xFFFFC928);
-        return colour.withValues(alpha: 0.88 * (1 - 0.85 * tip) * soft);
-      }
-    }
-    if (core < 29) return const Color(0xFFFFD23F).withValues(alpha: 0.75 * soft);
-    if (core < 37) return const Color(0xFFFFB81F).withValues(alpha: 0.38 * soft);
-    return null;
-  }
-
-  final paint = Paint()..isAntiAlias = false;
-  for (var row = -reach; row < reach; row++) {
-    final y = (row + 0.5) * _cell;
-    // Cells of one colour in a row are drawn as one bar.
-    Color? running;
-    var from = -reach;
-    for (var column = -reach; column <= reach; column++) {
-      Color? colour;
-      if (column < reach) colour = at((column + 0.5) * _cell, y);
-      if (colour == running) continue;
-      if (running != null) {
-        canvas.drawRect(
-            Rect.fromLTRB(
-                centre.dx + from * _cell,
-                centre.dy + row * _cell,
-                centre.dx + column * _cell,
-                centre.dy + (row + 1) * _cell),
-            paint..color = running.withValues(alpha: running.a * alpha));
-      }
-      running = colour;
-      from = column;
-    }
-  }
+  canvas.restore();
 }

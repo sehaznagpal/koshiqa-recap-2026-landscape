@@ -472,11 +472,11 @@ class RecapSideView {
           _widths[k % _widths.length], alpha);
       // Waiting on it, part hidden by a puff.
       final picked = t >= land + _react;
-      if (k == step + 1) {
-        recapFindRays(canvas, stage,
-            g: t - land - _react,
+      if (k > step) {
+        recapFindRays(canvas, stage, items[k - 1],
             lies: Offset(at.dx + inward * 62, at.dy - 26 + sink),
-            since: t - _from(step));
+            g: k == step + 1 ? t - land - _react : -1,
+            alpha: alpha);
       }
       if (k > step && !(k == step + 1 && picked)) {
         _image(canvas, items[k - 1],

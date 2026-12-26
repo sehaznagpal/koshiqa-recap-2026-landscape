@@ -65,8 +65,8 @@ class RecapPickup {
   /// screen.
   void paintRays(Canvas canvas, RecapStage stage, double s, double left,
           double feet) =>
-      recapFindRays(canvas, stage,
-          g: s - grab, lies: recapResting(left, feet + 2), since: s);
+      recapFindRays(canvas, stage, item,
+          g: s - grab, lies: recapResting(left, feet + 2));
 
   /// The item itself, until its card takes over; [x] is where he is.
   void paint(Canvas canvas, RecapStage stage, double s, double left,

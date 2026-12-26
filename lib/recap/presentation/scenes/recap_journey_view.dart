@@ -269,17 +269,14 @@ class RecapJourneyView {
     }
   }
 
-  /// Only the next item to be picked up is lit.
+  /// Every item still to be picked up has its rays.
   void _paintRays(Canvas canvas, double at, double Function(double) screen,
       double height) {
     for (final pickup in journey.pickups) {
-      final s = at - pickup.start;
-      if (s >= RecapPickup.opensFor(pickup.item) + RecapCard.takes) continue;
       final left = screen(pickup.x);
-      if (s >= 0 && left < _w + RecapPickup.size) {
-        pickup.paintRays(canvas, stage, s, left, RecapStage.feet(height));
-      }
-      return;
+      if (left < -RecapPickup.size || left > _w + RecapPickup.size) continue;
+      pickup.paintRays(
+          canvas, stage, at - pickup.start, left, RecapStage.feet(height));
     }
   }
 
