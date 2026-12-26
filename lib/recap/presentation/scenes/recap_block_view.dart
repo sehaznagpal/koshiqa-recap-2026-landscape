@@ -74,6 +74,9 @@ class RecapBlockView {
   }
   final List<Object> _items = [];
 
+  /// The middle of the button, once it has been drawn.
+  Offset? pressed;
+
   double _heightOf(Object item) => switch (item) {
         RecapOdometer header => header.height * RecapDimens.headerBody,
         RecapWords words => words.height,
@@ -256,6 +259,7 @@ class RecapBlockView {
     }
 
     final tall = RecapDimens.button.height;
+    pressed = Offset(left + width / 2, top + tall / 2);
     part('button_lip',
         Rect.fromLTWH(left, top + tall * 0.8, width, tall * 0.2), theme.lip);
     final sink = down ? 3.0 : 0.0;

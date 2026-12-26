@@ -2,47 +2,39 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
-import 'package:flutter/painting.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 
-/// The whole scene turning over in square tiles, rippling out from a point:
-/// each shows the old scene on its front and the new one on its back.
-abstract final class RecapTiles {
-  static const double side = 26, each = 0.35, spread = 0.55;
+/// The whole phone turning over in square tiles, rippling out from [from]:
+/// each shows the old screen on its front and the new one on its back.
+class RecapTiles extends CustomPainter {
+  RecapTiles(
+      {required this.front,
+      required this.back,
+      required this.since,
+      required this.from})
+      : super(repaint: since);
+
+  final ui.Image front;
+
+  /// Null until the new screen has been drawn; nothing turns till then.
+  final ui.Image? back;
+
+  /// Seconds since the first tile started.
+  final ValueListenable<double> since;
+  final Offset from;
+
+  static const double side = 26, each = 0.4, spread = 0.8;
 
   /// From the first tile starting to the last one landing.
   static const double lasts = spread + each;
 
-  static void paint(Canvas canvas, double height,
-      {required double since,
-      required Offset from,
-      required void Function(Canvas) front,
-      required void Function(Canvas) back}) {
-    final area = RecapDimens.screen(height);
-    final views = ui.PlatformDispatcher.instance.views;
-    final density = canvas.getTransform()[0].abs() *
-        (views.isEmpty ? 1 : views.first.devicePixelRatio);
-    ui.Image shot(void Function(Canvas) draw) {
-      final recorder = ui.PictureRecorder();
-      final into = Canvas(recorder)
-        ..scale(density)
-        ..translate(-area.left, -area.top);
-      draw(into);
-      final picture = recorder.endRecording();
-      final image = picture.toImageSync(
-          (area.width * density).ceil(), (area.height * density).ceil());
-      picture.dispose();
-      return image;
-    }
-
-    final old = shot(front), next = shot(back);
-    Rect source(Rect tile) {
-      final at = tile.shift(-area.topLeft);
-      return Rect.fromLTRB(at.left * density, at.top * density,
-          at.right * density, at.bottom * density);
-    }
-
+  @override
+  void paint(Canvas canvas, Size size) {
+    final area = Offset.zero & size;
+    final tile = side * size.width / RecapDimens.designWidth;
     final farthest = [
       area.topLeft,
       area.topRight,
@@ -52,37 +44,46 @@ abstract final class RecapTiles {
     final paint = Paint()
       ..isAntiAlias = false
       ..filterQuality = FilterQuality.low;
-    for (var y = area.top; y < area.bottom; y += side) {
-      for (var x = area.left; x < area.right; x += side) {
-        final tile = Rect.fromLTRB(x, y, min(x + side, area.right),
-            min(y + side, area.bottom));
-        final start = (tile.center - from).distance / farthest * spread;
-        final p = Curves.easeInOutSine
-            .transform(recapSpan(since, start, start + each));
+    for (var y = 0.0; y < size.height; y += tile) {
+      for (var x = 0.0; x < size.width; x += tile) {
+        final cell = Rect.fromLTRB(
+            x, y, min(x + tile, size.width), min(y + tile, size.height));
+        final start = (cell.center - from).distance / farthest * spread;
+        final p = back == null
+            ? 0.0
+            : Curves.easeInOutSine
+                .transform(recapSpan(since.value, start, start + each));
         // A hair over, so no seam shows between tiles.
-        final whole = tile.inflate(0.3);
-        void draw(ui.Image image, Rect to, [double alpha = 1]) =>
-            canvas.drawImageRect(image, source(tile), to,
-                paint..color = Color.fromRGBO(255, 255, 255, alpha));
+        final whole = cell.inflate(0.3);
+        void draw(ui.Image image, Rect to, [double alpha = 1]) {
+          final density = image.width / size.width;
+          canvas.drawImageRect(
+              image,
+              Rect.fromLTRB(cell.left * density, cell.top * density,
+                  cell.right * density, cell.bottom * density),
+              to,
+              paint..color = Color.fromRGBO(255, 255, 255, alpha));
+        }
+
         if (p <= 0 || p >= 1) {
-          draw(p <= 0 ? old : next, whole);
+          draw(p <= 0 ? front : back!, whole);
           continue;
         }
         // Behind the turning face, so it never leaves a gap.
-        draw(old, whole);
-        draw(next, whole, p);
+        draw(front, whole);
+        draw(back!, whole, p);
         final face = Rect.fromCenter(
-            center: tile.center,
+            center: cell.center,
             width: whole.width * cos(pi * p).abs(),
             height: whole.height);
-        draw(p < 0.5 ? old : next, face);
-        canvas.drawRect(
-            face,
-            Paint()
-              ..color = Color.fromRGBO(20, 35, 92, 0.16 * sin(pi * p)));
+        draw(p < 0.5 ? front : back!, face);
+        canvas.drawRect(face,
+            Paint()..color = Color.fromRGBO(20, 35, 92, 0.16 * sin(pi * p)));
       }
     }
-    old.dispose();
-    next.dispose();
   }
+
+  @override
+  bool shouldRepaint(RecapTiles old) =>
+      old.front != front || old.back != back || old.from != from;
 }

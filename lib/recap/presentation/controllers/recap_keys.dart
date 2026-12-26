@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Offset;
 import 'package:flutter/services.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_key_sound.dart';
@@ -45,6 +46,11 @@ class RecapKeys extends ChangeNotifier {
 
   /// Moves the story's world along. Set by the player.
   void Function(double seconds)? onTick;
+
+  /// For the turn out of the welcome: where its button is on the phone, and a
+  /// jump to the screen behind it. Set by the player.
+  Offset? Function()? buttonAt;
+  VoidCallback? onTurn;
 
   /// What the O button does. Set by the player.
   VoidCallback? onConfirm;

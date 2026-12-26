@@ -382,6 +382,7 @@ List<RecapScreenSpec> _totals(
     RecapDataEntity data, (RecapJourney, int)? onward) {
   final number = NumberFormat.decimalPattern('en_IN');
   final best = data.bestDay;
+  const winter = [(0.0, RecapSeason.winter)];
   final ahead = data.percentile >= 99
       ? RecapStrings.topOne
       : (data.percentile >= 90
@@ -410,31 +411,16 @@ List<RecapScreenSpec> _totals(
   final across = talkAt + recapCrossing;
 
   return [
-    // 1. Greeting, flowing into the title, and on the tap into summer
+    // 1. Greeting, flowing into the title; the tap turns the whole screen over
     RecapScreenSpec(
       chapter: 0,
-      duration: titleRest + RecapTimings.turned + 0.4,
-      seasons: [
-        (0, RecapSeason.winter),
-        (titleRest + RecapTimings.turned, RecapSeason.openSky),
-      ],
-      speeds: [
-        (0, 0),
-        (titleRest + RecapTimings.turned + 0.3, RecapTimings.walkSpeed),
-      ],
+      duration: titleRest + RecapTimings.pressDown,
+      seasons: winter,
       // One wave as he appears, then his usual idle.
       poses: const [
         (0, RecapPose.happy),
         (RecapTimings.dialogOpen, RecapPose.wave),
         (1, RecapPose.happy),
-      ],
-      // Happily surprised by it.
-      emotes: [
-        (
-          titleRest + RecapTimings.intoScreen,
-          titleRest + RecapTimings.turned + 0.3,
-          RecapPose.starstruck
-        ),
       ],
       cues: [
         RecapCue(RecapBeat.talk(hello, typed: true), 0, helloOut),
@@ -446,7 +432,7 @@ List<RecapScreenSpec> _totals(
               RecapLine(RecapStrings.start, RecapLineKind.button),
             ]),
             titleAt,
-            titleRest + RecapTimings.turned),
+            titleRest + RecapTimings.pressDown),
       ],
       pressAt: titleRest,
       stops: [RecapStop(titleRest, titleRest, own: true)],

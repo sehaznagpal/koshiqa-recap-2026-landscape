@@ -84,6 +84,18 @@ class _RecapPlayerState extends State<RecapPlayer> {
     _playback
         .attach([for (final scene in _scenes) scene.timeline], start: start);
     widget.keys.onConfirm = _confirm;
+    widget.keys.buttonAt = () {
+      final button = _scenes.first.button;
+      final box = _screen.currentContext?.findRenderObject() as RenderBox?;
+      if (button == null || box == null) return null;
+      return box.localToGlobal(
+          (button + Offset(0, RecapDimens.safeTop)) *
+              (box.size.width / RecapDimens.designWidth));
+    };
+    widget.keys.onTurn = () {
+      _playback.jumpTo(1);
+      _scenes[1].arrive(widget.keys);
+    };
     widget.keys.onTick = (dt) {
       _scenes[_playback.index].advance(
           _playback.time, _playback.leaveAt, dt, widget.keys,
@@ -104,6 +116,8 @@ class _RecapPlayerState extends State<RecapPlayer> {
   void dispose() {
     widget.keys.onTick = null;
     widget.keys.onConfirm = null;
+    widget.keys.buttonAt = null;
+    widget.keys.onTurn = null;
     widget.keys.ready = false;
     widget.keys.onPick = null;
     if (_listener case final listener?) _photo?.removeListener(listener);

@@ -1,14 +1,17 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
-import 'package:koshiqa/recap/constants/recap_timings.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_key_sound.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_playback_controller.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_story_controller.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_tiles.dart';
 import 'package:koshiqa/recap/presentation/widgets/recap_console.dart';
 import 'package:koshiqa/recap/presentation/widgets/recap_player.dart';
 import 'package:koshiqa/recap/presentation/widgets/recap_states.dart';
@@ -48,17 +51,20 @@ class _RecapScreenState extends State<RecapScreen>
   late final RecapPlaybackController _playback =
       widget.playback ?? RecapPlaybackController();
   late final RecapKeys _keys =
-      RecapKeys(
-      playback: _playback, onButtonSound: widget.onButtonSound);
+      RecapKeys(playback: _playback, onButtonSound: widget.onButtonSound);
   late final Ticker _ticker;
 
-  /// From the console, 0, into its screen, 1.
-  late final ValueNotifier<double> _zoom =
-      ValueNotifier(_skipsConsole ? 1 : 0);
+  /// The console, 0, or full screen, 1.
+  late final ValueNotifier<double> _zoom = ValueNotifier(_skipsConsole ? 1 : 0);
 
   /// A chapter after the welcome opens full screen.
   bool get _skipsConsole => (widget.startChapter ?? 1) > 1;
-  static const double _zoomFor = RecapTimings.intoScreen;
+
+  /// The whole phone, to take its picture for the turn.
+  final GlobalKey _phone = GlobalKey();
+  final ValueNotifier<double> _turned = ValueNotifier(0);
+  RecapTiles? _tiles;
+  bool _turning = false;
   Duration _last = Duration.zero;
 
   @override
@@ -68,18 +74,91 @@ class _RecapScreenState extends State<RecapScreen>
       final delta = (elapsed - _last).inMicroseconds / 1e6;
       _last = elapsed;
       _keys.tick(delta.clamp(0, 0.1));
+      _turned.value += _tiles?.back == null ? 0 : delta.clamp(0, 0.05);
+      if (_turning) {
+        if (_turned.value >= RecapTiles.lasts) _land();
+        return;
+      }
       // Watching again starts back in the console.
-      _zoom.value = _skipsConsole
-          ? 1
-          : (_keys.full
-              ? (_zoom.value + delta.clamp(0, 0.1) / _zoomFor).clamp(0, 1)
-              : 0);
+      final full = _skipsConsole || _keys.full;
+      if (full &&
+          _zoom.value == 0 &&
+          _playback.index == 0 &&
+          _keys.onTurn != null) {
+        _turn();
+      } else {
+        _zoom.value = full ? 1 : 0;
+      }
     })
       ..start();
   }
 
+  Future<ui.Image> _picture(double density) async {
+    // Only once the frame in hand has been painted.
+    await WidgetsBinding.instance.endOfFrame;
+    final phone =
+        _phone.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    return phone.toImage(pixelRatio: density);
+  }
+
+  /// "Let's walk": the whole phone turns over into the next screen, which
+  /// stands still until the last tile is down.
+  Future<void> _turn() async {
+    _turning = true;
+    _playback.pause();
+    final media = MediaQuery.of(context);
+    try {
+      if (!media.disableAnimations) {
+        final front = await _picture(media.devicePixelRatio);
+        if (!mounted) return front.dispose();
+        final phone = _phone.currentContext!.findRenderObject()! as RenderBox;
+        final button = _keys.buttonAt?.call();
+        final from = button == null
+            ? phone.size.center(Offset.zero)
+            : phone.globalToLocal(button);
+        _turned.value = 0;
+        setState(() => _tiles =
+            RecapTiles(front: front, back: null, since: _turned, from: from));
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+        _zoom.value = 1;
+        _keys.onTurn?.call();
+        _playback.pause();
+        final back = await _picture(media.devicePixelRatio);
+        if (!mounted) return back.dispose();
+        setState(() => _tiles =
+            RecapTiles(front: front, back: back, since: _turned, from: from));
+        return;
+      }
+    } catch (_) {
+      // Without pictures of the screen, it simply changes.
+    }
+    if (!mounted) return;
+    _zoom.value = 1;
+    _keys.onTurn?.call();
+    _land();
+  }
+
+  /// The last tile is down: the live screen is what it shows.
+  void _land() {
+    final tiles = _tiles;
+    setState(() => _tiles = null);
+    if (tiles != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        tiles.front.dispose();
+        tiles.back?.dispose();
+      });
+    }
+    _turning = false;
+    _turned.value = 0;
+    _playback.resume();
+  }
+
   @override
   void dispose() {
+    _tiles?.front.dispose();
+    _tiles?.back?.dispose();
+    _turned.dispose();
     _ticker.dispose();
     _keys.dispose();
     _zoom.dispose();
@@ -93,32 +172,46 @@ class _RecapScreenState extends State<RecapScreen>
       create: (_) => GetIt.instance<RecapStoryController>()..load(),
       child: Scaffold(
         backgroundColor: RecapColors.consoleOuter,
-        body: RecapConsole(
-          keys: _keys,
-          zoom: _zoom,
-          screen: ColoredBox(
-            color: RecapColors.background,
-            child: Consumer<RecapStoryController>(
-              builder: (context, controller, _) => switch (controller.state) {
-                RecapLoadState.loading => const RecapLoadingView(),
-                RecapLoadState.ready => RecapPlayer(
-                    story: controller.story!,
-                    art: controller.art!,
-                    keys: _keys,
-                    startChapter: widget.startChapter,
-                    onShare: widget.onShare,
-                    photo: widget.photo,
+        body: Stack(fit: StackFit.expand, children: [
+          RepaintBoundary(
+            key: _phone,
+            // Painted here too, so the picture has no see-through parts.
+            child: ColoredBox(
+              color: RecapColors.consoleOuter,
+              child: RecapConsole(
+                keys: _keys,
+                zoom: _zoom,
+                screen: ColoredBox(
+                  color: RecapColors.background,
+                  child: Consumer<RecapStoryController>(
+                    builder: (context, controller, _) =>
+                        switch (controller.state) {
+                      RecapLoadState.loading => const RecapLoadingView(),
+                      RecapLoadState.ready => RecapPlayer(
+                          story: controller.story!,
+                          art: controller.art!,
+                          keys: _keys,
+                          startChapter: widget.startChapter,
+                          onShare: widget.onShare,
+                          photo: widget.photo,
+                        ),
+                      RecapLoadState.empty => const RecapMessageView(
+                          message: RecapStrings.emptyTitle),
+                      RecapLoadState.error => RecapMessageView(
+                          message:
+                              controller.error ?? RecapStrings.errorGeneric,
+                          onRetry: controller.load,
+                        ),
+                    },
                   ),
-                RecapLoadState.empty =>
-                  const RecapMessageView(message: RecapStrings.emptyTitle),
-                RecapLoadState.error => RecapMessageView(
-                    message: controller.error ?? RecapStrings.errorGeneric,
-                    onRetry: controller.load,
-                  ),
-              },
+                ),
+              ),
             ),
           ),
-        ),
+          // Nothing underneath can be touched while it turns.
+          if (_tiles case final tiles?)
+            AbsorbPointer(child: CustomPaint(painter: tiles)),
+        ]),
       ),
     );
   }
