@@ -11,9 +11,9 @@ import 'package:koshiqa/recap/presentation/type/recap_digits.dart';
 
 /// A stat on screen: a block of words, or the heat maps.
 class RecapStatView {
-  RecapStatView(this.cue, this.stage)
+  RecapStatView(this.cue, this.stage, {double Function(double)? floor})
       : _block = cue.beat.stat!.heat == null
-            ? RecapBlock(cue.beat.stat!.parts, topAt: cue.beat.stat!.topAt)
+            ? RecapBlock(cue.beat.stat!.parts, floor: floor)
             : null,
         _heat = switch (cue.beat.stat!.heat) {
           final heat? => RecapHeatMap(heat),
@@ -57,10 +57,10 @@ class RecapStatView {
           null,
           Paint()
             ..color = const Color(0xFFFFFFFF).withValues(alpha: 1 - gone));
-      heat.paint(canvas, time - cue.at, height);
+      heat.paint(canvas, time - cue.at, height, tone);
       canvas.restore();
     } else {
-      heat.paint(canvas, time - cue.at, height);
+      heat.paint(canvas, time - cue.at, height, tone);
     }
     canvas.restore();
   }

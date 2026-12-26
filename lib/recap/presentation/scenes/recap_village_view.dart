@@ -16,7 +16,7 @@ import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_highlight.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_item_show.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_tunnel.dart';
 import 'package:koshiqa/recap/presentation/type/recap_block.dart';
@@ -39,10 +39,7 @@ enum RecapVillageBeat {
 
   double restFor(RecapDataEntity data) {
     double card(RecapItem item) =>
-        RecapPickup.grab +
-        RecapPlay.card(item, plants: _plants(data)) +
-        RecapCard.of(item, data).settled +
-        0.5;
+        RecapPickup.arrive + RecapItemShow.settled(item, _plants(data));
     return switch (this) {
       RecapVillageBeat.team => 5.2,
       RecapVillageBeat.torch => card(RecapItem.torch),
@@ -75,13 +72,14 @@ class RecapVillageView {
                 at: 1.35, fill: RecapFill.colour, enter: RecapEnter.spring),
           ]);
     if (beat != RecapVillageBeat.team) {
-      _card = RecapItemCard(
-          RecapCard.of(
-              beat == RecapVillageBeat.torch
-                  ? RecapItem.torch
-                  : RecapItem.wateringCan,
-              data),
-          stage);
+      _show = RecapItemShow(
+          beat == RecapVillageBeat.torch
+              ? RecapItem.torch
+              : RecapItem.wateringCan,
+          data,
+          stage,
+          textScale,
+          plants: _trees);
     }
     label = [
       if (_words != null) ...[
@@ -91,7 +89,7 @@ class RecapVillageView {
         RecapStrings.teamOf,
         '${data.teamSize}',
       ],
-      if (_card case final card?) card.card.label,
+      if (_show case final show?) show.label,
     ].join(' ');
   }
 
@@ -126,14 +124,14 @@ class RecapVillageView {
           fits ? baseline : 0);
       comma.paint(canvas, left + box.width + comma.width / 2, baseline);
     }, Size(fits ? row : box.width, over + box.height),
-        at: 1.1, thought: true);
+        at: 1.1, thought: true, shrinks: false);
   }
 
   final RecapVillageBeat beat;
   final RecapDataEntity data;
   final RecapStage stage;
   late final RecapBlock? _words;
-  RecapItemCard? _card;
+  RecapItemShow? _show;
   late final String label;
 
   static const double _x = RecapDimens.tortyX;
@@ -162,13 +160,9 @@ class RecapVillageView {
 
   static double _starAt(int i) => i == 0 ? 1.4 : 3.4 + (i - 1) * 0.07;
 
-  /// When he takes hold of each, and when its card appears.
+  /// When each leaves the ground.
   static const double _torchGrab = RecapPickup.grab,
       _canGrab = RecapPickup.grab;
-  static final double _torchCard =
-      _torchGrab + RecapPlay.card(RecapItem.torch);
-  late final double _canCard =
-      _canGrab + RecapPlay.card(RecapItem.wateringCan, plants: _trees);
 
   /// Once the torch is up, the light spreads from its flame.
   static final double _lights = _torchGrab + RecapPlay.lift + 0.35;
@@ -225,13 +219,12 @@ class RecapVillageView {
           if (crossed(_starAt(i))) keys.buzz();
         }
       case RecapVillageBeat.torch:
-        if (crossed(_torchGrab)) keys.cue(RecapKey.o);
         if (crossed(_lights)) keys.buzz();
-        if (crossed(_torchCard + RecapCard.lands)) keys.buzz();
       case RecapVillageBeat.can:
-        if (crossed(_canGrab)) keys.cue(RecapKey.o);
-        if (crossed(_canCard + RecapCard.lands)) keys.buzz();
+        break;
     }
+    _show?.advance(_previous - RecapPickup.arrive,
+        time - RecapPickup.arrive, leaveAt - RecapPickup.arrive, keys);
     _previous = time;
   }
 
@@ -245,6 +238,9 @@ class RecapVillageView {
     stage.clear = [
       if (_words case final words? when t < leaveAt)
         words.area(height).inflate(8),
+      if (_show case final show?
+          when t >= RecapPickup.arrive && t < leaveAt)
+        show.area(height).inflate(8),
     ];
     stage.paint(canvas, height, ground: false);
     // The camera tilts up off the street into the night.
@@ -293,8 +289,7 @@ class RecapVillageView {
       case RecapVillageBeat.team:
         _constellation(canvas, t, height, leaveAt);
       case RecapVillageBeat.torch:
-        _held(canvas, height, RecapItem.torch, t - _torchGrab,
-            _torchLies(height), _heroX(t, away));
+        _held(canvas, height, t, _torchLies(height), _heroX(t, away));
         // The park and what waits in it come into view.
         final ahead = _torchOn * (1 - _on(away));
         _saplings(canvas, 0, height, -ahead);
@@ -302,15 +297,16 @@ class RecapVillageView {
           _canLying(canvas, height, RecapPickup.lies + ahead);
         }
       case RecapVillageBeat.can:
-        _held(canvas, height, RecapItem.wateringCan, t - _canGrab,
-            _canLies(height), _heroX(t, away));
+        _held(canvas, height, t, _canLies(height), _heroX(t, away));
     }
     canvas.restore();
     _words?.paint(canvas, t, height, RecapTone.night, leaveAt: leaveAt);
-    _card?.paint(canvas, height,
-        s: t - (beat == RecapVillageBeat.torch ? _torchCard : _canCard),
-        exit: t - leaveAt,
-        from: Offset(RecapPickup.stop + 30, RecapStage.feet(height) - 44));
+    if (_show case final show?) {
+      final since = t - RecapPickup.arrive;
+      final leaves = leaveAt - RecapPickup.arrive;
+      show.paintStat(canvas, since, height, leaves, RecapTone.night);
+      show.paintOver(canvas, since, height, leaves, head: _heroX(t, away));
+    }
   }
 
   void _tree(Canvas canvas, double x, double foot, double tall) =>
@@ -378,13 +374,11 @@ class RecapVillageView {
 
   static const double _handSide = 60;
 
-  void _held(Canvas canvas, double height, RecapItem item, double g,
-          Offset lies, double x) =>
-      RecapPlay.paint(canvas, stage, item,
-          g: g,
+  void _held(
+          Canvas canvas, double height, double t, Offset lies, double x) =>
+      _show!.paintItem(canvas, t - RecapPickup.arrive,
           lies: lies,
           at: Offset(x, RecapStage.feet(height)),
-          plants: _trees,
           pourAt: [
             for (var i = 0; i < _trees; i++)
               Offset(_sapling(i), _soil(height) - 14)
@@ -503,9 +497,8 @@ class RecapVillageView {
           final g = t - RecapPickup.grab;
           final holds = beat == RecapVillageBeat.can &&
               g >= 0 &&
-              g < _canCard - _canGrab + RecapCard.takes + 0.15;
+              g < RecapPlay.done(item, plants: _trees);
           pose = holds ? RecapPose.hold : (found ?? stand);
-          lean = 0.2 * RecapPickup.bend(t - RecapPickup.grab);
         }
     }
     if (walking) pose = walk;
@@ -524,6 +517,6 @@ class RecapVillageView {
       set.dispose();
     }
     _words?.dispose();
-    _card?.dispose();
+    _show?.dispose();
   }
 }

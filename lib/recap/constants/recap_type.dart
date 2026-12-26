@@ -95,8 +95,9 @@ abstract final class RecapSpace {
   /// The widest text, the widest number box and the screen itself.
   static const double textWide = 312, boxWide = 326, screen = 358;
 
-  /// Where the middle of a stat sits, as a share of the screen's height.
-  static const double statAt = 0.3;
+  /// Where the middle of a screen's main highlight box sits, as a share of the
+  /// screen's height: the same on every stat screen.
+  static const double highlightAt = 0.29;
 
   static double snap(double value) => (value / x4).round() * x4;
 }
@@ -137,7 +138,7 @@ class RecapTone {
   }
 
   /// The colour [share] of the way down a sky.
-  static Color at(List<Color> sky, [double share = RecapSpace.statAt]) {
+  static Color at(List<Color> sky, [double share = RecapSpace.highlightAt]) {
     const stops = RecapColors.skyStops;
     for (var i = 1; i < stops.length && i < sky.length; i++) {
       if (share <= stops[i]) {

@@ -9,7 +9,7 @@ import 'package:koshiqa/recap/presentation/type/recap_digits.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_calendar.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_item_show.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_village_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pattern_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
@@ -37,17 +37,13 @@ class RecapHeat {
 
 /// What a stat screen shows, with each part's time after it begins.
 class RecapStat {
-  const RecapStat(this.parts, {this.topAt, this.lulls = false}) : heat = null;
+  const RecapStat(this.parts, {this.lulls = false}) : heat = null;
   const RecapStat.heatMap(RecapHeat this.heat)
       : parts = const [],
-        topAt = null,
         lulls = false;
 
   final List<RecapPart> parts;
   final RecapHeat? heat;
-
-  /// Set where the words start higher than usual, as a share of the screen.
-  final double? topAt;
 
   /// Whether the weather eases off while it is read.
   final bool lulls;
@@ -345,11 +341,10 @@ List<RecapScreenSpec> _totals(
       RecapTimings.settled;
 
   // The trophy screen.
-  final card = RecapCard.of(RecapItem.trophy, data);
-  final drop = RecapTrophy.opens + RecapCard.settles;
+  final drop = RecapPickup.arrive + RecapItemShow.settled(RecapItem.trophy);
   final talkAt = drop + RecapTrophy.setsOff;
   final talkRest = talkAt +
-      recapTalkLength(RecapStrings.intoShell) +
+      recapTalkLength(RecapStrings.crossOver) +
       RecapTimings.settled;
   // With a bridge ahead he talks as he walks, and no tap follows.
   final across = talkAt + recapCrossing(onward?.$1.startsAt ?? 0);
@@ -441,7 +436,7 @@ List<RecapScreenSpec> _totals(
                 enter: RecapEnter.grow),
             RecapPart(RecapStrings.bestUnit, RecapRole.support,
                 at: dated + 1.85, enter: RecapEnter.fade),
-          ], topAt: 0.11),
+          ]),
           dated + 2.45,
           season: season,
           blend: _seasonTurn,
@@ -452,17 +447,17 @@ List<RecapScreenSpec> _totals(
     RecapScreenSpec(
       chapter: 0,
       duration: onward == null ? talkRest : across - RecapTimings.textLeave,
-      trophy: RecapTrophy(drop: drop, card: card),
+      trophy: RecapTrophy(drop: drop),
       seasons: [(0, season)],
       cues: [
         RecapCue(
-            const RecapBeat.talk(RecapStrings.intoShell),
+            const RecapBeat.talk(RecapStrings.crossOver),
             talkAt,
             // Closed just before he steps off.
             onward == null ? talkRest : across - 0.4),
       ],
       stops: [
-        RecapStop(drop, drop),
+        RecapStop(drop, drop, skips: true),
         if (onward == null) RecapStop(talkRest, talkRest),
       ],
       handoff: onward,
@@ -517,7 +512,9 @@ List<RecapScreenSpec> _community(RecapDataEntity data) {
         chapter: 4,
         duration: rest,
         seasons: const [(0, RecapSeason.dusk)],
-        stops: [RecapStop(rest, rest)],
+        stops: [
+          RecapStop(rest, rest, skips: beat != RecapVillageBeat.team),
+        ],
         tail: beat.tailFor(data),
         village: beat,
         fromDark: beat == RecapVillageBeat.team,
@@ -565,7 +562,8 @@ List<RecapScreenSpec> _sideStuff(RecapDataEntity data) {
         stops: [
           if (step < items.length)
             RecapStop(RecapSideView.restOf(step, items),
-                RecapSideView.restOf(step, items)),
+                RecapSideView.restOf(step, items),
+                skips: true),
         ],
         tail: step < items.length ? RecapSideView.tail : 0,
         side: step,
@@ -582,7 +580,10 @@ List<RecapScreenSpec> _pattern(RecapDataEntity data) {
         chapter: 2,
         duration: beat.restFor(data),
         seasons: [(0, RecapPatternView.skyFor(beat, data))],
-        stops: [RecapStop(beat.restFor(data), beat.restFor(data))],
+        stops: [
+          RecapStop(beat.restFor(data), beat.restFor(data),
+              skips: beat != RecapBeatOfDay.evening),
+        ],
         tail: beat.tail,
         pattern: beat,
         walkIn: false,
@@ -601,7 +602,8 @@ List<RecapScreenSpec> _contests(RecapJourney journey) {
         seasons: [(0, journey.lands[journey.steps[i].land].season)],
         cues: journey.steps[i].cues,
         stops: [
-          RecapStop(journey.steps[i].rest, journey.steps[i].rest),
+          RecapStop(journey.steps[i].rest, journey.steps[i].rest,
+              skips: journey.steps[i].item),
         ],
         leg: (journey, i),
         tail: journey.steps[i].tail,

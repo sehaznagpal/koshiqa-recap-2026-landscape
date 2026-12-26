@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
+import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
@@ -13,7 +14,7 @@ import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hour_sky.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_item_show.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
@@ -24,7 +25,7 @@ import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 enum RecapBeatOfDay {
   evening(0.2),
   bolt(0.8),
-  // The shoe's card, then the mended heart's.
+  // The running shoe, then the mended heart.
   shoe(1.6);
 
   const RecapBeatOfDay(this.tail);
@@ -33,7 +34,7 @@ enum RecapBeatOfDay {
   /// When it waits for the tap.
   double restFor(RecapDataEntity data) {
     double card(RecapItem item) =>
-        _Find.grab + RecapPlay.card(item) + RecapCard.settles + 0.5;
+        _Find.arrives + RecapItemShow.settled(item);
     return switch (this) {
       RecapBeatOfDay.evening => 6.6,
       RecapBeatOfDay.bolt => card(RecapItem.bolt),
@@ -53,13 +54,14 @@ class _Find {
   final RecapItem item;
   final double at, starts;
 
-  /// His face once it has gone to the card.
+  /// His face once it is his.
   final RecapPose reacts;
 
   /// The walk that brings it into view, and the ground that passes.
   static const double approach = 1.9, ground = 180;
 
-  /// When he takes hold of it.
+  /// When he is beside it, and when it leaves the ground.
+  static const double arrives = approach + RecapPickup.arrive;
   static const double grab = approach + RecapPickup.grab;
 
   double _near(double t) => recapSteady(t - at, approach);
@@ -87,13 +89,15 @@ class RecapPatternView {
             textScale);
         label = _evening!.label;
       case RecapBeatOfDay.bolt || RecapBeatOfDay.shoe:
-        label = [for (final card in _cards) card.card.label].join(' ');
+        _textScale = textScale;
+        label = [for (final show in _shows) show.label].join(' ');
     }
   }
 
   final RecapBeatOfDay beat;
   final RecapDataEntity data;
   final RecapStage stage;
+  double _textScale = 1;
   RecapEvening? _evening;
   RecapDialog? _dialog;
   late final String label;
@@ -115,19 +119,17 @@ class RecapPatternView {
       ],
   };
 
-  late final List<RecapItemCard> _cards = [
+  late final List<RecapItemShow> _shows = [
     for (final find in _finds)
-      RecapItemCard(RecapCard.of(find.item, data), stage),
+      RecapItemShow(find.item, data, stage, _textScale),
   ];
 
-  /// The shoe's card is read and leaves, and the path goes on to the heart.
-  static final double _closes = _Find.grab +
-      RecapPlay.card(RecapItem.shoe) +
-      RecapCard.settles +
-      1.8;
-  static final double bandageAt = _closes + RecapCard.fall;
+  /// The shoe is read and leaves, and the path goes on to the heart.
+  static final double _closes =
+      _Find.arrives + RecapItemShow.settled(RecapItem.shoe) + 1.8;
+  static final double bandageAt = _closes + 0.5;
 
-  /// When the tap, or its own time, sends a find's card away.
+  /// When the tap, or its own time, sends a find's words away.
   double _gone(int i, double leaveAt) =>
       i + 1 < _finds.length ? _closes : leaveAt;
 
@@ -184,14 +186,11 @@ class RecapPatternView {
     final covered = _walked(time, leaveAt);
     if (time >= _previous) stage.world.scroll += covered - _covered;
     _covered = covered;
-    bool crossed(double at) => _previous < at && time >= at && at < leaveAt;
     _dialog?.sound(_previous, time, leaveAt, keys);
-    for (final find in _finds) {
-      final grab = find.at + _Find.grab;
-      if (crossed(grab)) keys.cue(RecapKey.o);
-      if (crossed(grab + RecapPlay.card(find.item) + RecapCard.lands)) {
-        keys.buzz();
-      }
+    for (var i = 0; i < _finds.length; i++) {
+      final since = _finds[i].at + _Find.arrives;
+      _shows[i].advance(_previous - since, time - since,
+          _gone(i, leaveAt) - since, keys);
     }
     _previous = time;
   }
@@ -227,23 +226,26 @@ class RecapPatternView {
     final current = _current(t);
     Offset lies(_Find find) => recapResting(find.lies(t), feet + 2);
     double since(_Find find) => t - find.at - _Find.grab;
-    // Lit until he takes it.
+    final i = current == null ? -1 : _finds.indexOf(current);
+    // Lit until it leaves the ground.
     if (current != null) {
       recapFindRays(canvas, stage, current.item,
           g: since(current), lies: lies(current));
     }
     _torty(canvas, t, height, leaveAt, breath);
     if (current != null) {
-      RecapPlay.paint(canvas, stage, current.item,
-          g: since(current), lies: lies(current), at: at);
+      _shows[i].paintItem(canvas, t - current.at - _Find.arrives,
+          lies: lies(current), at: at);
     }
     _evening?.paint(canvas, t, height, leaveAt);
     _dialog?.paint(canvas, t, height, leaveAt, head: _tortyX(t));
+    final tone = RecapTone.on(RecapTone.at(stage.world.theme.sky));
     for (var i = 0; i < _finds.length; i++) {
-      _cards[i].paint(canvas, height,
-          s: since(_finds[i]) - RecapPlay.card(_finds[i].item),
-          exit: t - _gone(i, leaveAt),
-          from: RecapPlay.end(_finds[i].item, at));
+      final from = _finds[i].at + _Find.arrives;
+      final leaves = _gone(i, leaveAt) - from;
+      _shows[i].paintStat(canvas, t - from, height, leaves, tone);
+      _shows[i].paintOver(canvas, t - from, height, leaves,
+          head: _tortyX(t));
     }
   }
 
@@ -294,16 +296,14 @@ class RecapPatternView {
     final feet = RecapStage.feet(height);
     final x = _tortyX(t);
     final find = _current(t);
-    var bend = 0.0, across = 0.0, up = 0.0, lean = 0.0;
+    var across = 0.0, up = 0.0, lean = 0.0;
     if (find != null) {
-      final g = t - find.at - _Find.grab;
-      bend = RecapPickup.bend(g);
-      (across, up, lean) = RecapPlay.body(find.item, g);
+      (across, up, lean) =
+          RecapPlay.body(find.item, t - find.at - _Find.grab);
     }
     canvas.save();
     canvas.translate(x + across, feet - up);
-    canvas.rotate(0.2 * bend + lean);
-    canvas.scale(1 + 0.05 * bend, 1 - 0.18 * bend);
+    canvas.rotate(lean);
     canvas.translate(-x, -feet);
     final pose = _pose(t, leaveAt);
     final walking = pose.index >= RecapPose.walk0.index &&
@@ -317,8 +317,8 @@ class RecapPatternView {
     _evening?.dispose();
     _dialog?.dispose();
     if (beat != RecapBeatOfDay.evening) {
-      for (final card in _cards) {
-        card.dispose();
+      for (final show in _shows) {
+        show.dispose();
       }
     }
   }

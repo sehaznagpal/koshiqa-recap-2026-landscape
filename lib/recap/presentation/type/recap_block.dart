@@ -14,8 +14,11 @@ import 'package:koshiqa/recap/presentation/type/recap_line.dart';
 import 'package:koshiqa/recap/presentation/type/recap_part.dart';
 
 class _Placed {
-  _Placed(this.part, this.set, this.box, this.top, [this.digits]);
+  _Placed(this.part, this.set, this.box, [this.digits, this.old]);
   final RecapPart part;
+
+  /// What a flipping number turns over from.
+  final RecapSet? old;
   final RecapSet? set;
 
   /// One of the opening chapter's numbers, in place of [set].
@@ -23,16 +26,18 @@ class _Placed {
 
   /// The box's size, or the space a line or drawing takes.
   final Size box;
-
-  /// From the top of the block.
-  final double top;
 }
 
-/// The one layout of words: a centred column, its middle at the same height on
-/// every screen, everything laid out once from the finished text.
+/// Where each part stands on a screen of one height, in the 358 wide units.
+typedef _Layout = ({List<double> tops, List<double> scales});
+
+/// The one layout of words: a centred column with its main highlight at the
+/// same height on every screen. What is above it grows upward and what is
+/// below grows downward, so the highlight never moves to make room.
 class RecapBlock {
-  RecapBlock(List<RecapPart> parts, {this.topAt}) {
-    var y = 0.0;
+  /// [floor] is how low, in design units, it may reach on a screen of the given
+  /// height. The ending's words are [centred] as a whole instead.
+  RecapBlock(List<RecapPart> parts, {this.floor, this.centred = false}) {
     RecapPart? before;
     for (final part in parts) {
       // A phrase's box is padded in step with its smaller words.
@@ -71,12 +76,19 @@ class RecapBlock {
         box = Size(set.width + side * 2,
             RecapSpace.snap(ink) + RecapSpace.x8 * 2);
       }
-      if (before != null) y += _gap(before, part);
-      _parts.add(_Placed(part, set, box, y, digits));
-      y += box.height;
+      _gaps.add(before == null ? 0 : _gap(before, part));
+      _parts.add(_Placed(part, set, box, digits,
+          part.before == null ? null : RecapSet(part.before!, part.role)));
       before = part;
     }
-    tall = y;
+    // The main number takes the fixed place; failing that the boxed phrase,
+    // and failing that the big number with no box.
+    int find(bool Function(RecapPart) test) =>
+        _parts.indexWhere((placed) => test(placed.part));
+    var hero = find((p) => p.fill == RecapFill.colour);
+    if (hero < 0) hero = find((p) => p.fill == RecapFill.white);
+    if (hero < 0) hero = find((p) => p.role == RecapRole.number);
+    _hero = max(0, hero);
   }
 
   /// 32 between thoughts, 16 beside a box or a drawing, 12 within a sentence.
@@ -86,24 +98,101 @@ class RecapBlock {
     return solid(before) || solid(next) ? RecapSpace.x16 : RecapSpace.x12;
   }
 
-  /// Set where a screen's words start higher than the rest, as a share.
-  final double? topAt;
+  final double Function(double height)? floor;
+  final bool centred;
   final List<_Placed> _parts = [];
-  late final double tall;
-
-  static const double _centre = RecapSpace.screen / 2;
+  final List<double> _gaps = [];
+  late final int _hero;
 
   /// Nothing comes nearer the top than the chapter's name.
   static const double _ceiling = 64;
 
-  /// Where it starts on a screen [height] tall, both in 358 wide units.
-  double _top(double height) {
-    if (topAt case final share?) return max(_ceiling, height * share);
-    final middle = height * RecapSpace.statAt - tall / 2;
-    final head = RecapStage.headTop(height * recapUnit) / recapUnit;
-    return max(_ceiling,
-        RecapSpace.snap(min(middle, head - RecapSpace.x32 - tall)));
+  /// A drawing is never made smaller than this share of itself.
+  static const double _smallest = 0.3;
+
+  double? _height;
+  _Layout? _layout;
+
+  /// Lays it out on a screen [height] design units tall. Where it does not fit,
+  /// the gaps give way first and then the drawings, never the words.
+  _Layout _at(double height) {
+    if (_height == height && _layout != null) return _layout!;
+    _height = height;
+    final count = _parts.length;
+    final tops = List<double>.filled(count, 0);
+    final scales = List<double>.filled(count, 1);
+    final gaps = [..._gaps];
+    final units = height / recapUnit;
+    final head = RecapStage.headTop(height) / recapUnit;
+    final foot = floor == null
+        ? head - RecapSpace.x8
+        : floor!(height) / recapUnit;
+
+    void squeeze(List<int> parts, List<int> between, double room) {
+      var over = -room;
+      for (final i in parts) {
+        over += _parts[i].box.height;
+      }
+      for (final i in between) {
+        over += gaps[i];
+      }
+      if (over <= 0) return;
+      var spare = 0.0;
+      for (final i in between) {
+        spare += max(0, gaps[i] - RecapSpace.x4);
+      }
+      if (spare > 0) {
+        final given = min(1.0, over / spare);
+        for (final i in between) {
+          gaps[i] -= max(0, gaps[i] - RecapSpace.x4) * given;
+        }
+        over -= spare * given;
+      }
+      var drawn = 0.0;
+      for (final i in parts) {
+        if (_parts[i].part.shrinks) drawn += _parts[i].box.height;
+      }
+      if (over <= 0 || drawn <= 0) return;
+      final k = max(_smallest, 1 - over / drawn);
+      for (final i in parts) {
+        if (_parts[i].part.shrinks) scales[i] = k;
+      }
+    }
+
+    double tall(int i) => _parts[i].box.height * scales[i];
+    if (centred) {
+      var whole = 0.0;
+      for (var i = 0; i < count; i++) {
+        whole += tall(i) + gaps[i];
+      }
+      var y = max(
+          _ceiling,
+          RecapSpace.snap(min(units * RecapSpace.highlightAt - whole / 2,
+              head - RecapSpace.x32 - whole)));
+      for (var i = 0; i < count; i++) {
+        y += gaps[i];
+        tops[i] = y;
+        y += tall(i);
+      }
+    } else {
+      final middle = units * RecapSpace.highlightAt;
+      final half = _parts[_hero].box.height / 2;
+      squeeze([for (var i = 0; i < _hero; i++) i],
+          [for (var i = 1; i <= _hero; i++) i], middle - half - _ceiling);
+      squeeze([for (var i = _hero + 1; i < count; i++) i],
+          [for (var i = _hero + 1; i < count; i++) i], foot - middle - half);
+      tops[_hero] = middle - half;
+      for (var i = _hero - 1; i >= 0; i--) {
+        tops[i] = tops[i + 1] - gaps[i + 1] - tall(i);
+      }
+      for (var i = _hero + 1; i < count; i++) {
+        tops[i] = tops[i - 1] + tall(i - 1) + gaps[i];
+      }
+    }
+    return _layout = (tops: tops, scales: scales);
   }
+
+  static const double _centre = RecapSpace.screen / 2;
 
   /// The space it takes on screen, in design units.
   Rect area(double height) {
@@ -111,20 +200,29 @@ class RecapBlock {
     for (final placed in _parts) {
       wide = max(wide, placed.box.width);
     }
-    final top = _top(height / recapUnit);
-    return Rect.fromLTWH((_centre - wide / 2) * recapUnit, top * recapUnit,
-        wide * recapUnit, tall * recapUnit);
+    final at = _at(height);
+    final last = _parts.length - 1;
+    return Rect.fromLTRB(
+        (_centre - wide / 2) * recapUnit,
+        at.tops.first * recapUnit,
+        (_centre + wide / 2) * recapUnit,
+        (at.tops[last] + _parts[last].box.height * at.scales[last]) *
+            recapUnit);
   }
+
+  /// Which part is the highlight.
+  int get hero => _hero;
 
   /// Where part [i] stands, in design units.
   Rect rect(int i, double height) {
     final placed = _parts[i];
-    final top = _top(height / recapUnit) + placed.top;
+    final at = _at(height);
+    final k = at.scales[i];
     return Rect.fromLTWH(
-        (_centre - placed.box.width / 2) * recapUnit,
-        top * recapUnit,
-        placed.box.width * recapUnit,
-        placed.box.height * recapUnit);
+        (_centre - placed.box.width * k / 2) * recapUnit,
+        at.tops[i] * recapUnit,
+        placed.box.width * k * recapUnit,
+        placed.box.height * k * recapUnit);
   }
 
   static const Curve _land = Cubic(0.22, 1, 0.36, 1);
@@ -148,7 +246,7 @@ class RecapBlock {
   /// to go.
   void paint(Canvas canvas, double t, double height, RecapTone tone,
       {double leaveAt = double.infinity}) {
-    final top = _top(height / recapUnit);
+    final layout = _at(height);
     canvas.save();
     canvas.scale(recapUnit);
     for (var i = 0; i < _parts.length; i++) {
@@ -170,13 +268,21 @@ class RecapBlock {
             Paint()
               ..color = RecapColors.opaque.withValues(alpha: 1 - away));
       }
-      var y = top + placed.top;
+      var y = layout.tops[i];
       var soft = 0.0;
       if (part.enter == RecapEnter.glide && i + 1 < _parts.length) {
-        // From the middle of the screen's block up to its own place.
+        // From the highlight's place up to its own.
         final next = _parts[i + 1].part.at;
         soft = _land.transform(recapSpan(t, next - 0.3, next + 0.4));
-        y += (tall / 2 - placed.top - placed.box.height / 2) * (1 - soft);
+        y += (RecapSpace.highlightAt * height / recapUnit -
+                y -
+                placed.box.height / 2) *
+            (1 - soft);
+      }
+      final k = layout.scales[i];
+      if (k < 1) {
+        canvas.translate(_centre * (1 - k), y * (1 - k));
+        canvas.scale(k);
       }
       _part(canvas, placed, since, y, tone, soft);
       if (away > 0) canvas.restore();
@@ -233,6 +339,8 @@ class RecapBlock {
       return;
     }
     switch (part.enter) {
+      case RecapEnter.flip:
+        _flip(canvas, placed, since, area, fill, ink, inside);
       case RecapEnter.fade:
         final p = RecapMotion.calm
             ? recapSpan(since, 0, 0.3)
@@ -289,6 +397,48 @@ class RecapBlock {
         _words(canvas, placed, since - 0.08, inside, ink,
             p < 1 ? open.intersect(area) : area);
     }
+  }
+
+  /// The box as it always is, its number turning over like a page: the top
+  /// half falls over the bottom one.
+  void _flip(Canvas canvas, _Placed placed, double since, Rect area,
+      Color fill, Color ink, double top) {
+    final turn = RecapMotion.calm
+        ? 1.0
+        : Curves.easeInOut.transform(recapSpan(since, 0.5, 1.1));
+    final tint = Paint()..colorFilter = ColorFilter.mode(ink, BlendMode.srcIn);
+    _faded(canvas, area.inflate(8), recapSpan(since, 0, 0.3), () {
+      recapBlock(canvas, area, fill);
+      void half(RecapSet set, bool upper, [double squeeze = 1]) {
+        canvas.save();
+        canvas.translate(0, area.center.dy);
+        canvas.scale(1, squeeze);
+        canvas.translate(0, -area.center.dy);
+        canvas.clipRect(upper
+            ? Rect.fromLTRB(area.left, area.top, area.right, area.center.dy)
+            : Rect.fromLTRB(
+                area.left, area.center.dy, area.right, area.bottom));
+        canvas.drawRect(
+            Rect.fromLTRB(area.left + 6, area.top, area.right - 6, area.bottom),
+            Paint()..color = fill);
+        canvas.saveLayer(area, tint);
+        set.paint(canvas, _centre, top);
+        canvas.restore();
+        canvas.restore();
+      }
+
+      final now = placed.set!, old = placed.old!;
+      if (turn >= 1) {
+        half(now, true);
+        half(now, false);
+      } else {
+        half(now, true);
+        half(old, false);
+        turn < 0.5
+            ? half(old, true, 1 - turn * 2)
+            : half(now, false, turn * 2 - 1);
+      }
+    });
   }
 
   /// Quick to start and long to land.
@@ -462,6 +612,7 @@ class RecapBlock {
     for (final placed in _parts) {
       placed.digits?.dispose();
       placed.set?.dispose();
+      placed.old?.dispose();
     }
   }
 }

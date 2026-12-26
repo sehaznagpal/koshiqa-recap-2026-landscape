@@ -50,8 +50,8 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String streakLead = 'You kept your streak alive for';
   static const String streakAfter = 'days in a row.';
   static String streakBoard(int rank) => '#$rank on the streak board';
-  static const String intoShell =
-      "Into the shell it goes. Now, let’s cross over into different states.";
+  static const String crossOver =
+      'Now, let’s cross over into different states.';
 
   // The walk across the contest lands.
   static String joined(String month) => 'In $month, you joined';
@@ -77,6 +77,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String heatBlock = 'the best in you';
   static const String heatWithout = 'Without a contest';
   static const String heatWith = 'With a contest';
+  static const String heatDays = '10K\u00A0days';
   static const String heatReached = '10K on ', heatOfDays = ' of days';
   static String heatRate(int rate) => '$heatReached$rate%$heatOfDays';
   static const List<String> heatLegend = ['Under 10K', '10K+'];
@@ -258,7 +259,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static String cardCrownTail(String state) =>
       state.isEmpty ? 'in your state.' : 'in all of $state.';
   static String cardBoltLead(String steps) =>
-      'You walked $steps+ steps in one hour on';
+      '$steps+ steps in an hour, on';
   static String cardBoltTail(int n) => n == 1 ? 'day.' : 'days.';
   static const String cardShoeLead = 'You hit 10K every day for';
   static String cardShoeTail(String from, String to) =>
@@ -283,7 +284,7 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String cardCanLead = 'You planted';
   static String cardCanTail(int n) => n == 1 ? 'tree in 2026.' : 'trees in 2026.';
 
-  static const String found = 'You found';
+  static String unlocked(String name) => 'You unlocked $name';
   static const Map<String, (String, String)> cardFound = {
     'trophy': ('The Trophy!', 'For showing up, again and again.'),
     'rocket': ('The Rocket!', 'For taking off on your very first try.'),

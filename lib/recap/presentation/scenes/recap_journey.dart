@@ -9,7 +9,7 @@ import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_item_show.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_reaction.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
@@ -27,7 +27,11 @@ class RecapStep {
       this.months = const [],
       this.monthsAt = 0,
       this.monthsUntil = 0,
-      this.tail = 0});
+      this.tail = 0,
+      this.item = false});
+
+  /// Whether an item is found on it, so a tap may hurry it along.
+  final bool item;
 
   final int land;
 
@@ -96,23 +100,21 @@ class _Settling extends Curve {
 
 /// An item lying in the world, noticed at [start].
 class RecapFind {
-  const RecapFind(this.card,
+  const RecapFind(this.item,
       {required this.start,
       required this.x,
       required this.drop,
       required this.noticed,
       required this.reacts});
 
-  final RecapCard card;
+  final RecapItem item;
   final double start, x;
 
-  /// When the tap sends the card away.
+  /// When the tap sends its words away.
   final double drop;
 
-  /// His face as he notices it, and once it has gone to the card.
+  /// His face as he notices it, and once it is his.
   final RecapPose noticed, reacts;
-
-  RecapItem get item => card.item;
 }
 
 /// The walk across every land, planned ahead so that any moment of it can be
@@ -225,7 +227,8 @@ class RecapJourney {
       List<RecapCue> cues = const [],
       List<String> months = const [],
       double monthsAt = 0,
-      double monthsUntil = 0}) {
+      double monthsUntil = 0,
+      bool item = false}) {
     final duration = rest + after;
     _stand(start + duration + RecapTimings.textLeave);
     steps.add(RecapStep(
@@ -236,15 +239,16 @@ class RecapJourney {
         cues: cues,
         months: months,
         monthsAt: monthsAt,
-        monthsUntil: monthsUntil));
+        monthsUntil: monthsUntil,
+        item: item));
   }
 
   static RecapCue _cue(RecapStat stat, double at, double until) =>
       RecapCue(RecapBeat.stat(stat), at, until);
 
-  /// An item lying ahead, noticed from [_time] on; its card then closes the
-  /// step that began at [start]. The camera has already stopped.
-  void _find(int land, double start, RecapCard card,
+  /// An item lying ahead, noticed from [_time] on, which closes the step that
+  /// began at [start]. The camera has already stopped.
+  void _find(int land, double start, RecapItem item,
       {required RecapPose noticed,
       required RecapPose reacts,
       List<RecapCue> cues = const [],
@@ -253,12 +257,9 @@ class RecapJourney {
       double monthsUntil = 0}) {
     assert(_h == _back);
     final from = _time;
-    final rest = from -
-        start +
-        RecapPickup.opens(card.item) +
-        RecapCard.settles +
-        RecapTimings.settled;
-    pickups.add(RecapFind(card,
+    final rest =
+        from - start + RecapPickup.arrive + RecapItemShow.settled(item);
+    pickups.add(RecapFind(item,
         start: from,
         x: _x + RecapPickup.lies - RecapDimens.tortyX,
         drop: start + rest,
@@ -268,11 +269,12 @@ class RecapJourney {
     _go(RecapPickup.walk, 0, RecapGait.walk,
         curve: const _Steady(RecapPickup.walk), to: RecapPickup.stop);
     _close(land, start, rest,
-        after: RecapCard.fall,
+        after: 0.3,
         cues: cues,
         months: months,
         monthsAt: monthsAt,
-        monthsUntil: monthsUntil);
+        monthsUntil: monthsUntil,
+        item: true);
   }
 
   static const Map<String, RecapSeason> _skies = {
@@ -321,6 +323,9 @@ class RecapJourney {
     // Straight on off the bridge, coming to rest.
     _go(2, pace, RecapGait.walk, curve: const _Settling());
     const nod = 2.4, cleared = 4.8;
+    // Gone as he arrives beside the rocket.
+    final cueEnds =
+        contest.joined ? cleared + 0.3 + RecapPickup.arrive : cleared;
     final cue = _cue(
         RecapStat([
           RecapPart(RecapStrings.joined(_month(contest.month)), RecapRole.lead,
@@ -329,20 +334,20 @@ class RecapJourney {
               at: 0.9, fill: RecapFill.white, enter: RecapEnter.sweep),
         ]),
         0,
-        cleared);
-    // What he makes of it, once it has landed.
-    final said = RecapCue(
-        RecapBeat.talk(RecapStrings.noPressure(contest.days)), 2.1, cleared);
+        cueEnds);
     if (!contest.joined) {
+      // What he makes of it, once it has landed.
+      final said = RecapCue(
+          RecapBeat.talk(RecapStrings.noPressure(contest.days)), 2.1, cleared);
       _close(0, 0, cleared + RecapTimings.settled, cues: [cue, said]);
       return;
     }
     acts.add(const RecapAct(nod, nod + 0.7, RecapPose.proud, nod: true));
     _stand(cleared + 0.3);
-    _find(0, 0, RecapCard.of(RecapItem.rocket, data),
+    _find(0, 0, RecapItem.rocket,
         noticed: RecapPose.starstruck,
         reacts: RecapPose.starstruck,
-        cues: [cue, said]);
+        cues: [cue]);
   }
 
   /// Over the bridge to land [to], the months rolling, and what happened there.
@@ -416,7 +421,7 @@ class RecapJourney {
       _find(
           to,
           start,
-          RecapCard.of(first ? RecapItem.rocket : RecapItem.yoyo, data),
+          first ? RecapItem.rocket : RecapItem.yoyo,
           noticed: first ? RecapPose.starstruck : RecapPose.suspicious,
           reacts: first ? RecapPose.starstruck : RecapPose.suspicious,
           months: months,
@@ -465,7 +470,7 @@ class RecapJourney {
       _find(
           land,
           start,
-          RecapCard.of(RecapItem.queencrown, data),
+          RecapItem.queencrown,
           noticed: RecapPose.thinking,
           reacts: RecapPose.proud);
     }
@@ -486,7 +491,8 @@ class RecapJourney {
         months: last.months,
         monthsAt: last.monthsAt,
         monthsUntil: last.monthsUntil,
-        tail: on));
+        tail: on,
+        item: last.item));
   }
 
   void _medals(RecapDataEntity data, int land) {
@@ -520,11 +526,11 @@ class RecapJourney {
   void _rates(RecapDataEntity data, int land) {
     final start = _time;
     // The question holds a moment before the number moves.
-    const swap = 1.9 + 1.5 + 0.8;
+    const swap = 2.2;
     _go(swap, _walk * swap, RecapGait.walk, to: _middle);
     _go(RecapTimings.statCount, 220, RecapGait.run, curve: Curves.easeInOut);
     // The last line follows once the number has landed.
-    const rest = swap + RecapTimings.statCount + 1.4 + RecapTimings.settled;
+    const rest = swap + RecapTimings.statCount + 0.4;
     _close(land, start, rest, cues: [
       _cue(
           RecapStat.heatMap(RecapHeat(

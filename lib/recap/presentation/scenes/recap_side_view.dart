@@ -9,6 +9,7 @@ import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
+import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
@@ -16,7 +17,7 @@ import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_jump.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_item_show.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
@@ -45,7 +46,7 @@ class RecapSideView {
           textScale);
     }
     if (step < items.length) {
-      _card = RecapItemCard(RecapCard.of(items[step], data), stage);
+      _show = RecapItemShow(items[step], data, stage, textScale);
     }
   }
 
@@ -54,11 +55,11 @@ class RecapSideView {
   final RecapStage stage;
   final List<RecapItem> items;
   RecapDialog? _dialog;
-  RecapItemCard? _card;
+  RecapItemShow? _show;
 
   String get label => [
         if (step == 0) RecapStrings.hiddenGems,
-        if (step < items.length) _card!.card.label,
+        if (step < items.length) _show!.label,
       ].join(' ');
 
   // Screen times.
@@ -83,9 +84,9 @@ class RecapSideView {
 
   /// The way in, before the first jump.
   static final double _intro = _through + _up + 0.1;
-  /// From landing to taking hold of the item.
-  static const double _react = 0.6;
-  static const double _drop = RecapCard.fall;
+  /// From landing to standing beside the item, its stat entering.
+  static const double _react = 0.3;
+  static const double _drop = 0.5;
   static const double _down = 7;
 
   static double _from(int step) => step == 0 ? _intro : 0;
@@ -112,8 +113,7 @@ class RecapSideView {
     if (step >= items.length) return _down;
     return _landAt(step, items[step]) +
         _react +
-        RecapPlay.card(items[step]) +
-        RecapCard.settles;
+        RecapItemShow.settled(items[step]);
   }
 
   static const double tail = _drop;
@@ -209,11 +209,8 @@ class RecapSideView {
       if (crossed(_landAt(step, items[step]))) sound?.play('puff');
       final land = _landAt(step, items[step]);
       if (crossed(_leaves(step, items[step]))) keys.cue(RecapKey.up);
-      if (crossed(land + _react)) keys.cue(RecapKey.o);
-      if (crossed(
-          land + _react + RecapPlay.card(items[step]) + RecapCard.lands)) {
-        keys.buzz();
-      }
+      final since = land + _react;
+      _show!.advance(_previous - since, time - since, leaveAt - since, keys);
     }
     _previous = time;
   }
@@ -498,7 +495,7 @@ class RecapSideView {
   /// The platforms, with what waits on them. Only the one he is going to is at
   /// full strength, with its rays.
   void _platforms(Canvas canvas, double height, double camera,
-      {double t = 0, double land = double.infinity}) {
+      {double t = 0, double land = double.infinity, double faded = 0}) {
     final bright = _ease(t - _from(step), 0, 0.5);
     for (var k = max(1, step - 2); k <= items.length; k++) {
       final at = _at(k, camera, height);
@@ -507,11 +504,12 @@ class RecapSideView {
       final inward = k.isOdd ? -1.0 : 1.0;
       final since = t - land;
       final sink = k == step + 1 ? RecapJump.dip(since) : 0.0;
-      final alpha = _focus(k, bright);
+      // Those above him are behind the words, and give way to them.
+      final alpha = _focus(k, bright) * (k > step + 1 ? 1 - faded : 1);
       _cloud(canvas, at.dx + inward * 20, at.dy + sink,
           _widths[k % _widths.length], alpha);
       // Waiting on it, part hidden by a puff.
-      final picked = t >= land + _react;
+      final picked = t >= land + _react + RecapItemShow.lifts;
       final lies = Offset(at.dx + inward * _beside, at.dy - 26 + sink);
       if (k == step + 1 && bright > 0) {
         // They grow out from it as it brightens.
@@ -520,7 +518,9 @@ class RecapSideView {
         canvas.scale(bright);
         canvas.translate(-lies.dx, -lies.dy);
         recapFindRays(canvas, stage, items[k - 1],
-            lies: lies, g: t - land - _react, alpha: bright);
+            lies: lies,
+            g: t - land - _react - RecapItemShow.lifts,
+            alpha: bright);
         canvas.restore();
       }
       if (k > step && !(k == step + 1 && picked)) {
@@ -539,12 +539,12 @@ class RecapSideView {
     final from = _leaves(step, item);
     final land = _landAt(step, item);
 
-    final grab = land + _react;
-    final opens = grab + RecapPlay.card(item);
-    // Still while he jumps; as the card opens the scene eases down, leaving
+    final arrives = land + _react;
+    final grab = arrives + RecapItemShow.lifts;
+    // Still while he jumps; once he has landed the scene eases down, leaving
     // the next item's cloud at the middle. It only ever moves up.
     final camera = step +
-        Curves.easeInOutSine.transform(recapSpan(t, opens, opens + 1.4));
+        Curves.easeInOutSine.transform(recapSpan(t, land, land + 1.2));
     final start = step == 0
         ? Offset(RecapDimens.tortyX, feet + _jitter[1])
         : _at(step, camera, height);
@@ -552,18 +552,12 @@ class RecapSideView {
     final end = _at(step + 1, camera, height);
 
     final sky = _skyAt(camera);
-    final shown = _ease(t, opens, opens + 0.9) *
+    // How far the clouds behind the words have faded out for them.
+    final shown = _ease(t, arrives, arrives + 0.4) *
         (1 - (t > leaveAt ? recapSpan(t, leaveAt, leaveAt + _drop) : 0));
     final dawn =
         item == RecapItem.clock ? _ease(t, grab, grab + 1.5) : 0.0;
     canvas.save();
-    if (shown > 0.01) {
-      canvas.saveLayer(
-          RecapDimens.screen(height),
-          Paint()
-            ..imageFilter = ui.ImageFilter.blur(
-                sigmaX: 4 * shown, sigmaY: 4 * shown, tileMode: TileMode.clamp));
-    }
     _fill(canvas, height, [
       for (var i = 0; i < 3; i++) Color.lerp(sky[i], _skies.last[i], dawn)!,
     ]);
@@ -583,13 +577,12 @@ class RecapSideView {
             ]));
       canvas.drawCircle(sun, 30, Paint()..color = const Color(0xFFFFE27A));
     }
-    _platforms(canvas, height, camera, t: t, land: land);
+    _platforms(canvas, height, camera, t: t, land: land, faded: shown);
     if (item == RecapItem.backpack) {
       // A small cloud to bounce off.
       final mid = Offset.lerp(start, end, 0.55)!;
       _cloud(canvas, mid.dx, mid.dy + 26, 70);
     }
-    if (shown > 0.01) canvas.restore();
     canvas.restore();
 
     if (step == 0) {
@@ -601,11 +594,12 @@ class RecapSideView {
       }
     }
     _climber(canvas, t, height, leaveAt, breath, start, end, item, from, land);
-    final face = end.dx > _w / 2 ? -1.0 : 1.0;
-    _card!.paint(canvas, height,
-        s: t - opens,
-        exit: t - leaveAt,
-        from: RecapPlay.end(item, end, face));
+    // The words, on the bare sky: dark or light to suit it.
+    final tone = RecapTone.on(
+        Color.lerp(sky[0], sky[1], RecapSpace.highlightAt / 0.55)!);
+    final leaves = leaveAt - arrives;
+    _show!.paintStat(canvas, t - arrives, height, leaves, tone);
+    _show!.paintOver(canvas, t - arrives, height, leaves, head: end.dx);
   }
 
   void _image(Canvas canvas, RecapItem item, Offset centre, double side,
@@ -695,11 +689,11 @@ class RecapSideView {
         ? end.dx > _w / 2
         : (jump.turned ? way < 0 : at.dx > _w / 2);
     final s = t - land;
-    final g = s - _react;
+    final g = s - _react - RecapItemShow.lifts;
     var lean = 0.0;
     var shift = Offset.zero;
     if (p >= 1 && g >= 0) {
-      final since = g - RecapPlay.card(item) - RecapCard.takes - 0.15;
+      final since = g - RecapPlay.done(item);
       pose = RecapPlay.pose(item, g) ??
           (since > 1.2 ? _stand() : RecapPose.cheer);
       final (across, up, tip) = RecapPlay.body(item, g);
@@ -709,13 +703,10 @@ class RecapSideView {
     _torty(canvas, height, at + shift - Offset(0, p >= 1 ? breath : 0), pose,
         sx: jump.sx, sy: jump.sy, turn: turn, lean: lean, flip: flip);
     RecapJump.puff(canvas, end, s);
-    if (p >= 1 && g >= 0) {
+    if (p >= 1) {
       final face = end.dx > _w / 2 ? -1.0 : 1.0;
-      RecapPlay.paint(canvas, stage, item,
-          g: g,
-          lies: end + Offset(_beside * face, -26),
-          at: end,
-          face: face);
+      _show!.paintItem(canvas, s - _react,
+          lies: end + Offset(_beside * face, -26), at: end, face: face);
     }
   }
 
@@ -850,6 +841,6 @@ class RecapSideView {
 
   void dispose() {
     _dialog?.dispose();
-    _card?.dispose();
+    _show?.dispose();
   }
 }

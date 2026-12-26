@@ -48,6 +48,9 @@ enum RecapEnter {
 
   /// Fading in and up a little, as a number settles above it.
   fade,
+
+  /// The number's page turning over inside its box.
+  flip,
 }
 
 /// One line of a block, or a drawing that stands among them.
@@ -60,14 +63,20 @@ class RecapPart {
       this.thought = false,
       this.enter = RecapEnter.rise,
       this.boxColour,
-      this.onBoxColour})
+      this.onBoxColour,
+      this.before})
       : art = null,
-        artSize = Size.zero;
+        artSize = Size.zero,
+        shrinks = false;
 
   /// [art] paints from the top centre of its place, [since] its moment.
   const RecapPart.art(this.art, this.artSize,
-      {this.at = 0, this.thought = false, this.text = ''})
-      : role = RecapRole.label,
+      {this.at = 0,
+      this.thought = false,
+      this.text = '',
+      this.shrinks = true})
+      : before = null,
+        role = RecapRole.label,
         fill = RecapFill.none,
         ink = RecapInkOf.main,
         enter = RecapEnter.rise,
@@ -87,6 +96,12 @@ class RecapPart {
 
   /// Where a screen's coloured box is not the tone's.
   final Color? boxColour, onBoxColour;
+
+  /// What a flipping number turns over from.
+  final String? before;
+
+  /// Whether a drawing may be made smaller on a short screen. Words never are.
+  final bool shrinks;
 
   final void Function(Canvas canvas, double since)? art;
   final Size artSize;

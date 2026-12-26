@@ -83,7 +83,7 @@ class RecapHillView {
             at: _counted, fill: RecapFill.white, enter: RecapEnter.settle),
         const RecapPart(RecapStrings.keptShowing, RecapRole.lead,
             at: _counted + 1.3, enter: RecapEnter.slow),
-      ]);
+      ], centred: true);
     }
     label = switch (beat) {
       RecapHillBeat.steps =>

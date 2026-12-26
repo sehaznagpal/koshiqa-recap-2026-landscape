@@ -9,13 +9,14 @@ import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/constants/recap_strings.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
+import 'package:koshiqa/recap/domain/entities/recap_data_entity.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_depth_scene.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_item_show.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_reaction.dart';
@@ -57,16 +58,35 @@ class RecapJourneyView {
 
   /// Where he is across the screen, [t] seconds into this one.
   double head(double t) => journey.across(_step.start + min(t, _end));
-  late final List<RecapItemCard> _cards = [
-    for (final pickup in journey.pickups) RecapItemCard(pickup.card, stage),
-  ];
+  List<RecapItemShow> _shows = const [];
+  double _textScale = 0;
+
+  /// Lays out what is said of each item.
+  void prepare(RecapDataEntity data, double textScale) {
+    if (_textScale == textScale) return;
+    _disposeShows();
+    _textScale = textScale;
+    _shows = [
+      for (final pickup in journey.pickups)
+        RecapItemShow(pickup.item, data, stage, textScale),
+    ];
+  }
+
+  bool _here(RecapFind find) =>
+      find.start >= _step.start && find.start < _step.start + _step.duration;
+
+  /// Where this screen's item words stand at [t].
+  List<Rect> clear(double t, double height) => [
+        for (final (i, pickup) in journey.pickups.indexed)
+          if (_here(pickup) &&
+              _step.start + t >= pickup.start + RecapPickup.arrive)
+            _shows[i].area(height).inflate(8),
+      ];
 
   String get label => [
         ..._step.months,
-        for (final pickup in journey.pickups)
-          if (pickup.start >= _step.start &&
-              pickup.start < _step.start + _step.duration)
-            pickup.card.label,
+        for (final (i, pickup) in journey.pickups.indexed)
+          if (_here(pickup) && _shows.isNotEmpty) _shows[i].label,
       ].join(' ');
 
   /// Which side of the river the sky has got to: two lands and the blend.
@@ -116,12 +136,11 @@ class RecapJourneyView {
     // The next chapter carries on along this same road.
     stage.world.scroll = journey.camera(at);
     if (time < _previous) _previous = time;
-    for (final pickup in journey.pickups) {
-      final now = at - pickup.start, before = now - (time - _previous);
-      const grab = RecapPickup.grab;
-      final lands = RecapPickup.opens(pickup.item) + RecapCard.lands;
-      if (before < grab && now >= grab) keys.cue(RecapKey.o);
-      if (before < lands && now >= lands) keys.buzz();
+    for (final (i, pickup) in journey.pickups.indexed) {
+      if (!_here(pickup)) continue;
+      final since = pickup.start + RecapPickup.arrive - _step.start;
+      _shows[i].advance(_previous - since, time - since,
+          pickup.drop - pickup.start - RecapPickup.arrive, keys);
     }
     _previous = time;
   }
@@ -140,21 +159,10 @@ class RecapJourneyView {
     for (var i = journey.pickups.length - 1; i >= 0; i--) {
       final s = at - journey.pickups[i].start;
       if (s >= 0) {
-        return at < journey.pickups[i].drop + RecapCard.fall ? (i, s) : null;
+        return at < journey.pickups[i].drop + 0.5 ? (i, s) : null;
       }
     }
     return null;
-  }
-
-  /// How soft the world behind a card is, 0 to 1.
-  double _blur(double at) {
-    final found = _finding(at);
-    if (found == null) return 0;
-    final (i, s) = found;
-    final drop = journey.pickups[i].drop;
-    final opens = RecapPickup.opens(journey.pickups[i].item);
-    return Curves.easeInOut.transform(recapSpan(s, opens, opens + 0.6)) -
-        Curves.easeInOut.transform(recapSpan(at, drop, drop + RecapCard.fall));
   }
 
   void paint(Canvas canvas, double t, double height, double leaveAt,
@@ -199,14 +207,6 @@ class RecapJourneyView {
         (sliding + 1, (progress, true)),
       ],
     ];
-    final soft = walker ? _blur(at) : 0.0;
-    if (soft > 0.01) {
-      canvas.saveLayer(
-          view,
-          Paint()
-            ..imageFilter = ui.ImageFilter.blur(
-                sigmaX: 5 * soft, sigmaY: 5 * soft, tileMode: TileMode.clamp));
-    }
     if (sky) {
       // No kites while there are words on screen.
       _paintSky(canvas, height, theme, share, camera,
@@ -247,7 +247,6 @@ class RecapJourneyView {
     }
     if (sky) paintWeather(canvas, height, eased: _lull(t));
     _paintBoards(canvas, height, camera);
-    if (soft > 0.01) canvas.restore();
 
     if (!walker) return;
     final h = journey.across(at);
@@ -268,11 +267,14 @@ class RecapJourneyView {
       _paintMonths(canvas, t, height, leaveAt);
     }
     words?.call();
+    final tone = RecapTone.on(RecapTone.at(theme.sky),
+        warm: share(RecapSeason.spring) > 0.5,
+        wet: share(RecapSeason.monsoon) > 0.5);
     for (final (i, pickup) in journey.pickups.indexed) {
-      _cards[i].paint(canvas, height,
-          s: at - pickup.start - RecapPickup.opens(pickup.item),
-          exit: at - pickup.drop,
-          from: RecapPlay.end(pickup.item, Offset(hold.x, hold.feet)));
+      final since = at - pickup.start - RecapPickup.arrive;
+      final leaves = pickup.drop - pickup.start - RecapPickup.arrive;
+      _shows[i].paintStat(canvas, since, height, leaves, tone);
+      _shows[i].paintOver(canvas, since, height, leaves, head: hold.x);
     }
   }
 
@@ -505,8 +507,6 @@ class RecapJourneyView {
   void _paintTorty(Canvas canvas, double height, double at, RecapHoldPoint hold,
       double shift, double place, double drop, bool resting) {
     final found = _finding(at);
-    final bend =
-        found == null ? 0.0 : RecapPickup.bend(found.$2 - RecapPickup.grab);
     final act = journey.act(at);
     var pose = _pose(at, shift);
     // Standing still at rest, not caught mid stride.
@@ -528,17 +528,15 @@ class RecapJourneyView {
     }
     canvas.save();
     canvas.translate(hold.x + across, hold.feet - up);
-    canvas.rotate(0.22 * bend + 0.12 * nod + lean);
-    canvas.scale(1 + 0.06 * bend + 0.04 * squash,
-        1 - 0.2 * bend - 0.07 * squash - 0.05 * nod);
+    canvas.rotate(0.12 * nod + lean);
+    canvas.scale(1 + 0.04 * squash, 1 - 0.07 * squash - 0.05 * nod);
     canvas.translate(-hold.x, -hold.feet);
     stage.torty(canvas, height, pose, lift: -drop + thrilled, shift: place);
     // The crown sits on his head, so it moves as he does.
     if (found case (final i, final s)
         when journey.pickups[i].item == RecapItem.queencrown &&
-            s >= RecapPickup.grab) {
-      RecapPlay.paint(canvas, stage, RecapItem.queencrown,
-          g: s - RecapPickup.grab,
+            s >= RecapPickup.arrive) {
+      _shows[i].paintItem(canvas, s - RecapPickup.arrive,
           lies: _lies(journey.pickups[i], journey.camera(at), hold.feet),
           at: Offset(hold.x, RecapStage.feet(height) + drop - thrilled));
     }
@@ -553,16 +551,25 @@ class RecapJourneyView {
   void _paintItems(Canvas canvas, double at, double camera, RecapHoldPoint hold,
       double height) {
     final feet = RecapStage.feet(height);
-    for (final find in journey.pickups) {
-      final g = at - find.start - RecapPickup.grab;
+    for (final (i, find) in journey.pickups.indexed) {
+      final since = at - find.start - RecapPickup.arrive;
       final lies = _lies(find, camera, feet);
-      if (g < 0 && (lies.dx > _w + _itemSide || lies.dx < -_itemSide)) {
+      final waiting = at < find.start + RecapPickup.grab;
+      if (waiting && (lies.dx > _w + _itemSide || lies.dx < -_itemSide)) {
         continue;
       }
-      if (g >= 0 && find.item == RecapItem.queencrown) continue;
-      RecapPlay.paint(canvas, stage, find.item,
-          g: g, lies: lies, at: Offset(hold.x, hold.feet));
+      if (!waiting && find.item == RecapItem.queencrown) continue;
+      _shows[i].paintItem(canvas, since,
+          lies: lies, at: Offset(hold.x, hold.feet));
     }
+  }
+
+  void _disposeShows() {
+    for (final show in _shows) {
+      show.dispose();
+    }
+    _shows = const [];
+    _textScale = 0;
   }
 
   void dispose() {
@@ -570,8 +577,6 @@ class RecapJourneyView {
       label.dispose();
     }
     _labels.clear();
-    for (final card in _cards) {
-      card.dispose();
-    }
+    _disposeShows();
   }
 }

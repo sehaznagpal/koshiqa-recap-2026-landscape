@@ -6,11 +6,15 @@ import 'package:koshiqa/recap/presentation/scenes/recap_progress_bar.dart';
 /// [resume] never waits: it only marks what must be in soon. [own] beats have
 /// their own button, so no prompt.
 class RecapStop {
-  const RecapStop(this.rest, this.resume, {this.own = false});
+  const RecapStop(this.rest, this.resume,
+      {this.own = false, this.skips = false});
 
   final double rest;
   final double? resume;
   final bool own;
+
+  /// Whether a tap before [rest] jumps straight to it.
+  final bool skips;
 }
 
 /// A scene animates for [intro], holds, then plays [outro] into the next one.

@@ -6,7 +6,6 @@ import 'package:koshiqa/recap/presentation/audio/recap_sound.dart';
 import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_rays.dart';
 
 /// Where an item's middle is as it rests with its foot at [ground].
@@ -23,8 +22,8 @@ void recapFindRays(Canvas canvas, RecapStage stage, RecapItem item,
 /// are seconds since he took hold of it, and places are from his middle at his
 /// feet, mirrored where [face] is -1.
 abstract final class RecapPlay {
-  /// From where it lay into his hands.
-  static const double lift = 0.35;
+  /// Floating up from where it lay.
+  static const double lift = 0.6;
 
   /// How long the play lasts once it is up.
   static double span(RecapItem item) => switch (item) {
@@ -42,8 +41,8 @@ abstract final class RecapPlay {
         _ => 0.6,
       };
 
-  /// When the card opens.
-  static double card(RecapItem item, {int plants = 2}) =>
+  /// When the play is over and the item is free.
+  static double done(RecapItem item, {int plants = 2}) =>
       lift +
       (item == RecapItem.wateringCan ? watering(plants) : span(item));
 
@@ -68,7 +67,7 @@ abstract final class RecapPlay {
   /// head, clear of his eyes.
   static const double _worn = -138;
 
-  /// Where it is as the card takes it.
+  /// Where it is as the play ends.
   static Offset end(RecapItem item, Offset at, [double face = 1]) =>
       switch (item) {
         RecapItem.yoyo => _raised(at, face),
@@ -77,23 +76,19 @@ abstract final class RecapPlay {
         RecapItem.queencrown || RecapItem.crown => _from(at, 0, _worn, face),
         RecapItem.bandage => _from(at, 0, -40, face),
         RecapItem.backpack => _from(at, -36, -50, face),
+        RecapItem.shoe || RecapItem.gloves => _from(at, 66, -84, face),
         _ => _hands(at, face),
       };
+
+  /// How big it is as the play ends.
+  static double side(RecapItem item) => item == RecapItem.backpack ? 52 : 60;
 
   /// The heart of the flame as he holds the torch up.
   static Offset flame(Offset at) => _from(at, -44, -119, 1);
 
-  /// His face while he has it, or null once it has gone to the card.
+  /// His face while he has it, or null once the play is over.
   static RecapPose? pose(RecapItem item, double g) {
-    if (g >= card(item) + RecapCard.takes + 0.15) return null;
-    if (g >= card(item)) {
-      return switch (item) {
-        RecapItem.yoyo => RecapPose.torchUp,
-        RecapItem.rocket || RecapItem.trophy => RecapPose.cheer,
-        RecapItem.queencrown || RecapItem.crown => RecapPose.laugh,
-        _ => RecapPose.hold,
-      };
-    }
+    if (g >= done(item)) return null;
     final u = g - lift;
     if (u < 0) return RecapPose.happy;
     return switch (item) {
@@ -151,8 +146,7 @@ abstract final class RecapPlay {
     }
   }
 
-  /// The item from the ground, through his hands and the play, until the card
-  /// takes it.
+  /// The item from the ground, floating up and through its play.
   static void paint(Canvas canvas, RecapStage stage, RecapItem item,
       {required double g,
       required Offset lies,
@@ -160,7 +154,7 @@ abstract final class RecapPlay {
       double face = 1,
       int plants = 2,
       List<Offset> pourAt = const []}) {
-    if (g >= card(item, plants: plants) + RecapCard.takes) return;
+    if (g >= done(item, plants: plants)) return;
     _sounds(item, g, plants);
     void draw(Offset centre,
         {double side = 60, double turn = 0, bool flip = false}) {
@@ -178,15 +172,17 @@ abstract final class RecapPlay {
       return;
     }
     final hands = _hands(at, face);
-    final first = item == RecapItem.yoyo ? _raised(at, face) : hands;
+    final first = switch (item) {
+      RecapItem.yoyo => _raised(at, face),
+      RecapItem.shoe || RecapItem.gloves => end(item, at, face),
+      _ => hands,
+    };
     if (g < lift) {
-      draw(Offset.lerp(
-          lies, first, Curves.easeInOutCubic.transform(g / lift))!);
-      return;
-    }
-    if (g >= card(item, plants: plants)) {
-      draw(end(item, at, face),
-          side: item == RecapItem.backpack ? 52 : 60);
+      // Straight up first, then over to where it is wanted.
+      final t = g / lift;
+      draw(Offset(
+          lies.dx + (first.dx - lies.dx) * Curves.easeInCubic.transform(t),
+          lies.dy + (first.dy - lies.dy) * Curves.easeOutCubic.transform(t)));
       return;
     }
     final u = g - lift;
@@ -369,7 +365,7 @@ abstract final class RecapPlay {
                     const Color(0xFF9FD8FF).withValues(alpha: 0.9 * pour));
         }
       default:
-        draw(hands);
+        draw(first);
     }
   }
 

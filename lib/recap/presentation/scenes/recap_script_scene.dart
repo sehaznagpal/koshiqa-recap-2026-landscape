@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
@@ -20,7 +19,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_ending_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hour_sky.dart';
-import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_item_show.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_village_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pattern_view.dart';
@@ -109,7 +108,7 @@ class RecapScriptScene extends RecapScene {
   RecapPatternView? _pattern;
   RecapSideView? _side;
   List<RecapStatView> _stats = const [];
-  RecapItemCard? _found;
+  RecapItemShow? _found;
   double _textScale = 0;
   double _previous = 0;
 
@@ -184,7 +183,7 @@ class RecapScriptScene extends RecapScene {
           ],
         ],
         if (ending case final card?) card.label,
-        if (spec.trophy case final trophy?) trophy.card.label,
+        if (_found case final found?) found.label,
         if (_village case final village?) village.label,
         if (_hill case final hill?) hill.label,
       ].join(' ');
@@ -252,6 +251,7 @@ class RecapScriptScene extends RecapScene {
         ? spec.blend / 2
         : RecapTimings.weatherLead;
     if (_journey case final journey?) {
+      _prepare(_textScale == 0 ? 1 : _textScale);
       journey.advance(time, dt, keys, resting: resting, blend: spec.blend);
       for (final dialog in _dialogs) {
         dialog.sound(_previous, time, leaveAt, keys);
@@ -333,17 +333,23 @@ class RecapScriptScene extends RecapScene {
         at != null && _previous < at && time >= at && at < leaveAt;
     if (crossed(spec.pressAt)) keys.cue(RecapKey.o);
     if (spec.trophy case final trophy?) {
-      if (crossed(RecapTrophy.grab) ||
-          (_previous < trophy.drop && time >= trophy.drop)) {
+      if (_previous < trophy.drop && time >= trophy.drop) {
         keys.cue(RecapKey.o);
       }
-      if (crossed(RecapTrophy.opens + RecapCard.lands)) keys.buzz();
+      const arrive = RecapPickup.arrive;
+      _found?.advance(
+          _previous - arrive, time - arrive, leaveAt - arrive, keys);
     }
     for (final dialog in _dialogs) {
       dialog.sound(_previous, time, leaveAt, keys);
     }
     _previous = time;
   }
+
+  /// Just above the highest thing he says here.
+  double _floor(double height) =>
+      _dialogs.map((d) => d.area(height).top).reduce(min) -
+      RecapSpace.x4 * recapUnit;
 
   void _prepare(double textScale) {
     if (_textScale == textScale) return;
@@ -353,17 +359,19 @@ class RecapScriptScene extends RecapScene {
       for (final cue in spec.cues)
         if (cue.beat.isTitle) RecapTitleView(cue),
     ];
-    _stats = [
-      for (final cue in spec.cues)
-        if (cue.beat.stat != null) RecapStatView(cue, stage),
-    ];
     _dialogs = [
       for (final cue in spec.cues)
         if (cue.beat.talk != null) RecapDialog(cue, stage, textScale),
     ];
-    if (spec.trophy?.card case final card?) {
-      _found = RecapItemCard(card, stage);
+    _stats = [
+      for (final cue in spec.cues)
+        if (cue.beat.stat != null)
+          RecapStatView(cue, stage, floor: _dialogs.isEmpty ? null : _floor),
+    ];
+    if (spec.trophy != null) {
+      _found = RecapItemShow(RecapItem.trophy, data, stage, textScale);
     }
+    _journey?.prepare(data, textScale);
     if (spec.side case final step?) {
       _side = RecapSideView(step, data, stage, textScale);
     }
@@ -396,7 +404,12 @@ class RecapScriptScene extends RecapScene {
     final t = frame.time;
     final height = frame.height;
     final leaveAt = frame.leaveAt;
-    stage.clear = _clear(t, height, leaveAt);
+    stage.clear = [
+      ..._clear(t, height, leaveAt),
+      ...?_journey?.clear(t, height),
+      if (_found case final found? when t >= RecapPickup.arrive)
+        found.area(height).inflate(8),
+    ];
 
     if (spec.ending == RecapEnding.card) {
       _paintCard(canvas, t, height);
@@ -556,16 +569,8 @@ class RecapScriptScene extends RecapScene {
         : recapBridgeGround - _cameraOver(gone);
     final p = 1 - short / recapBridgeGround;
 
-    final soft = trophy.blur(t);
     canvas.save();
     canvas.clipRect(whole);
-    if (soft > 0.01) {
-      canvas.saveLayer(
-          whole,
-          Paint()
-            ..imageFilter = ui.ImageFilter.blur(
-                sigmaX: 5 * soft, sigmaY: 5 * soft, tileMode: TileMode.clamp));
-    }
     if (gone <= 0) {
       stage.paint(canvas, height);
       stage.weather(canvas, height);
@@ -602,7 +607,6 @@ class RecapScriptScene extends RecapScene {
       onward.paintEntry(canvas, height, -short);
       onward.paintWeather(canvas, height, cleared: p);
     }
-    if (soft > 0.01) canvas.restore();
     canvas.restore();
 
     // With no walk to hand over to, he walks back to the middle.
@@ -612,15 +616,10 @@ class RecapScriptScene extends RecapScene {
     if (gone > 0) {
       _paintCrossing(canvas, height, gone, short);
     } else {
-      final bend = trophy.bend(t);
-      final feet = RecapStage.feet(height);
       trophy.paintRays(canvas, stage, height, t);
-      canvas.save();
-      canvas.translate(x, feet);
-      canvas.rotate(0.22 * bend);
-      canvas.scale(1 + 0.06 * bend, 1 - 0.2 * bend);
-      canvas.translate(-x, -feet);
-      final cheering = t > RecapTrophy.opens + RecapCard.lands && t < trophy.drop;
+      final cheering =
+          t > RecapPickup.arrive + RecapItemShow.played(RecapItem.trophy) &&
+              t < trophy.drop;
       final walking = (away > 0.3 && k < 1) || RecapPickup.walking(t);
       stage.torty(
           canvas,
@@ -634,9 +633,14 @@ class RecapScriptScene extends RecapScene {
               : (cheering
                   ? 3 * sin(stage.world.clock * 5).abs()
                   : (frame.resting ? _breath : 0)));
-      canvas.restore();
     }
-    trophy.paint(canvas, stage, _found!, height, t);
+    if (gone <= 0) {
+      final since = t - RecapPickup.arrive;
+      final leaves = frame.leaveAt - RecapPickup.arrive;
+      trophy.paint(canvas, _found!, height, t);
+      _found!.paintStat(canvas, since, height, leaves, _tone(t));
+      _found!.paintOver(canvas, since, height, leaves, head: x);
+    }
     for (final dialog in _dialogs) {
       dialog.paint(canvas, t, height, frame.leaveAt, head: x);
     }

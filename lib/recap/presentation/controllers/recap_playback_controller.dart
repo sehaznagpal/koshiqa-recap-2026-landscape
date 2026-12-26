@@ -131,7 +131,18 @@ class RecapPlaybackController extends ChangeNotifier {
   /// On to the next beat. Ignored until this one is in.
   void next() {
     final resume = _stop?.resume;
-    if (!_ready || resume == null) return;
+    if (resume == null) return;
+    if (!_ready) {
+      // An item's screen jumps to its finished state.
+      if (!_stop!.skips) return;
+      RecapSound.current?.cut();
+      _time = _stop!.rest;
+      _ready = true;
+      _paused = false;
+      _measure();
+      notifyListeners();
+      return;
+    }
     RecapSound.current?.cut();
     _time = resume;
     _passed++;
