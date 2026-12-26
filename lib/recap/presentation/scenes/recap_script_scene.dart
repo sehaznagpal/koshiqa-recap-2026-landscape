@@ -21,6 +21,7 @@ import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_village_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_journey_view.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_pattern_view.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_progress_bar.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scenery.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_side_view.dart';
@@ -36,7 +37,33 @@ class RecapScriptScene extends RecapScene {
       required this.carried,
       required this.segment,
       required this.segments,
+      this.chapters = const [],
       this.behind});
+
+  /// Every chapter that has a segment on the bar.
+  final List<int> chapters;
+
+  @override
+  RecapProgress? progress(double time) {
+    // Not on the opening, the title, the ending or the share card.
+    if (spec.pressAt != null || !chapters.contains(spec.chapter)) return null;
+    final through = (time / max(0.1, spec.duration)).clamp(0.0, 1.0);
+    return RecapProgress(
+        chapters: chapters,
+        chapter: spec.chapter,
+        fill: (segment + through) / segments,
+        light: _darkSky);
+  }
+
+  bool get _darkSky {
+    if (spec.village != null) return true;
+    if (spec.hill case final hill?) return hill == RecapHillBeat.steps;
+    if (_side case final side?) return side.darkSky;
+    if (spec.pattern == RecapBeatOfDay.evening) {
+      return RecapEveningText.skyAt(data.peakHour) != RecapHourSky.day;
+    }
+    return stage.world.theme.sky.first.computeLuminance() < 0.22;
+  }
 
   /// The walk whose road this screen carries on along.
   final RecapJourney? behind;
@@ -78,7 +105,7 @@ class RecapScriptScene extends RecapScene {
   RecapPatternView? _pattern;
   RecapSideView? _side;
   List<RecapStatView> _stats = const [];
-  RecapTrophyPlate? _plate;
+  RecapItemCard? _found;
   RecapStepsText? _steps;
   double _textScale = 0;
   double _previous = 0;
@@ -241,8 +268,7 @@ class RecapScriptScene extends RecapScene {
           (_previous < trophy.drop && time >= trophy.drop)) {
         keys.cue(RecapKey.o);
       }
-      // 214 goes into the metal.
-      if (crossed(RecapTrophy.opens + RecapTrophyPlate.press)) keys.buzz();
+      if (crossed(RecapTrophy.opens + RecapCard.lands)) keys.buzz();
     }
     for (final dialog in _dialogs) {
       dialog.sound(_previous, time, leaveAt, keys);
@@ -270,11 +296,7 @@ class RecapScriptScene extends RecapScene {
               chapter: spec.chapter, waits: _waits(cue)),
     ];
     if (spec.trophy?.card case final card?) {
-      _plate = RecapTrophyPlate(
-          lead: card.lead,
-          days: card.hero,
-          after: card.tail,
-          board: card.after);
+      _found = RecapItemCard(card, stage);
     }
     if (spec.steps case final count?) _steps = RecapStepsText(count);
     if (spec.side case final step?) {
@@ -504,12 +526,13 @@ class RecapScriptScene extends RecapScene {
       final shift = off;
       final x = RecapDimens.tortyLeft + RecapDimens.torty.width / 2 + shift;
       final feet = RecapStage.feet(height);
+      trophy.paintRays(canvas, stage, height, t);
       canvas.save();
       canvas.translate(x, feet);
       canvas.rotate(0.22 * bend);
       canvas.scale(1 + 0.06 * bend, 1 - 0.2 * bend);
       canvas.translate(-x, -feet);
-      final cheering = t > RecapTrophy.rise && t < trophy.drop;
+      final cheering = t > RecapTrophy.opens + RecapCard.lands && t < trophy.drop;
       stage.torty(canvas, height, off != 0 ? _stride(off) : trophy.pose(t),
           shift: shift,
           lift: cheering
@@ -517,7 +540,7 @@ class RecapScriptScene extends RecapScene {
               : (frame.resting ? _breath : 0));
       canvas.restore();
     }
-    trophy.paint(canvas, stage, _plate!, height, t);
+    trophy.paint(canvas, stage, _found!, height, t);
     for (final dialog in _dialogs) {
       dialog.paint(canvas, t, height, frame.leaveAt);
     }
@@ -656,8 +679,8 @@ class RecapScriptScene extends RecapScene {
     _pattern = null;
     _side?.dispose();
     _side = null;
-    _plate?.dispose();
-    _plate = null;
+    _found?.dispose();
+    _found = null;
     _steps?.dispose();
     _steps = null;
     _village?.dispose();

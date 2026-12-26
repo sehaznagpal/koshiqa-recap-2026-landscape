@@ -168,7 +168,7 @@ class RecapHighlight {
             headline: number.format(best.steps),
             line: "steps on ${DateFormat('d MMMM').format(best.date)}. "
                 "Don't ask why.",
-            item: RecapItem.flame,
+            item: RecapItem.bolt,
             scene: switch (best.date.month) {
               12 || 1 || 2 => at(RecapLandSet.snow, RecapColors.winter),
               3 || 4 || 5 => at(RecapLandSet.bloom, RecapColors.blossom),

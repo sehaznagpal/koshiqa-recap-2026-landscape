@@ -40,7 +40,7 @@ class RecapHillView {
   RecapHillView(this.beat, this.data, this.stage, double textScale) {
 
     final type = RecapType.of(5);
-    const cream = RecapType.light, pink = Color(0xFFFFB3D1);
+    const cream = RecapType.light, crimson = Color(0xFFC4163B);
     const white = RecapColors.opaque, navy = Color(0xFF14235C);
     final lead = type.bodyAt(RecapLayout.support).copyWith(color: cream);
     final hero = type.subAt(RecapLayout.statement).copyWith(color: white);
@@ -57,16 +57,12 @@ class RecapHillView {
       RecapSkyRow([(RecapStrings.together, lead)], at: _answers),
       RecapSkyRow([
         (
-          (data.communitySteps / 1e9).toStringAsFixed(1),
-          type.displayAt(RecapLayout.number).copyWith(color: pink)
+          '${(data.communitySteps / 1e9).toStringAsFixed(1)}'
+              '\u00A0${RecapStrings.billion}',
+          type.displayAt(RecapLayout.number).copyWith(color: white)
         )
-      ], at: _answers + 0.25),
-      RecapSkyRow([
-        (
-          RecapStrings.billionSteps,
-          hero.copyWith(color: const Color(0xFF14235C))
-        )
-      ], at: _answers + 0.45, block: pink),
+      ], at: _answers + 0.25, block: crimson),
+      RecapSkyRow([(RecapStrings.stepsOnly, hero)], at: _answers + 0.45),
     ], textScale);
     _second = RecapSkyGroup([
       RecapSkyRow([(RecapStrings.planted, lead.copyWith(color: navy))],
@@ -76,9 +72,9 @@ class RecapHillView {
           NumberFormat.decimalPattern('en_IN').format(data.communityTrees),
           type
               .displayAt(RecapLayout.longNumber)
-              .copyWith(color: const Color(0xFFA3123A))
+              .copyWith(color: white)
         )
-      ], at: _says + 0.2),
+      ], at: _says + 0.2, block: crimson),
       RecapSkyRow(
           [(RecapStrings.treesWord, hero.copyWith(color: navy))],
           at: _says + 0.4),
@@ -102,9 +98,9 @@ class RecapHillView {
         RecapSkyRow([
           (
             NumberFormat.decimalPattern('en_IN').format(data.totalSteps),
-            dark(type.displayAt(RecapLayout.longNumber))
+            type.displayAt(RecapLayout.longNumber).copyWith(color: white)
           )
-        ], at: _counted),
+        ], at: _counted, block: crimson),
         RecapSkyRow([
           (
             RecapStrings.endingUnit,
@@ -410,7 +406,7 @@ class RecapHillView {
     final taken = [
       ..._first.boxes(textTop),
       Rect.fromCenter(
-          center: Offset(RecapDimens.designWidth / 2, _moon.center.dy),
+          center: Offset(RecapDimens.designWidth / 2, _nameAt(height)),
           width: _name.width,
           height: _name.height),
       _moon,
@@ -451,11 +447,16 @@ class RecapHillView {
   double _climb(double t) =>
       beat == RecapHillBeat.steps ? _ease(t, _climbAt, _topAt) : 1;
 
-  /// Well clear of the name, ending above his head.
-  double _textTop(RecapSkyGroup group, double height) => max(
-      122,
-      group.top(
-          height, _peak(height) - RecapDimens.torty.height * _small));
+  /// Under the progress bar, where the design has it.
+  static double _nameAt(double height) => height * 121 / 844;
+
+  /// Well clear of the name, where the design has it, ending above his head.
+  double _textTop(RecapSkyGroup group, double height) {
+    final floor = _peak(height) - RecapDimens.torty.height * _small;
+    final tall = group.bottom(height, floor) - group.top(height, floor);
+    return max(_nameAt(height) + 24,
+        min(height * 228 / 844, floor - 24 - tall));
+  }
 
   /// Where the dialog's foot sits over him on the way down.
   double foot(double t, double height) =>
@@ -537,7 +538,7 @@ class RecapHillView {
                 ? const ColorFilter.mode(Color(0xFF14235C), BlendMode.srcIn)
                 : null);
       _name.paint(canvas,
-          Offset((w - _name.width) / 2, _moon.center.dy - _name.height / 2));
+          Offset((w - _name.width) / 2, _nameAt(height) - _name.height / 2));
       canvas.restore();
     }
     _words(canvas, t, textTop, t - leaveAt);

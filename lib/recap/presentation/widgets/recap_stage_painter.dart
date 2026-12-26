@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_playback_controller.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_progress_bar.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_scene.dart';
 
 class RecapStagePainter extends CustomPainter {
@@ -31,6 +32,7 @@ class RecapStagePainter extends CustomPainter {
     final height = size.height / scale - RecapDimens.safeTop;
     canvas.save();
     canvas.clipRect(Offset.zero & size);
+    canvas.save();
     canvas.scale(scale);
     canvas.translate(0, RecapDimens.safeTop);
     scene.paint(
@@ -42,6 +44,16 @@ class RecapStagePainter extends CustomPainter {
           leaveAt: playback.leaveAt,
           resting: playback.ready,
         ));
+    canvas.restore();
+    final progress =
+        scene.progress(still == null ? playback.time : playback.stillTime);
+    if (progress != null) {
+      canvas.save();
+      canvas.scale(scale);
+      canvas.translate(0, RecapDimens.safeTop);
+      recapProgressBar(canvas, progress);
+      canvas.restore();
+    }
     canvas.restore();
   }
 

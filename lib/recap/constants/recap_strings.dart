@@ -78,6 +78,12 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static const String giveContest = 'But give you a contest?';
   static const String bestInYou = 'Contests bring out the best in you.';
   static const String percent = '%';
+  static const String heatTitle = 'Contests bring out';
+  static const String heatBlock = 'the best in you';
+  static const String heatWithout = 'Without a contest';
+  static const String heatWith = 'With a contest';
+  static String heatRate(int rate) => '10K on $rate% of days';
+  static const List<String> heatLegend = ['Under 5K', '5K+', '10K+', '15K+'];
   static String ranked(String state) => state.isEmpty
       ? 'You ranked'
       : 'Back home in $state, you ranked';
@@ -230,7 +236,84 @@ abstract final class RecapStrings {  static String shellCount(int n) => '×$n';
   static String lookUp(String name) =>
       'Look up, $name. You were never walking alone.';
   static const String together = 'Together, we walked';
-  static const String billionSteps = 'billion steps.';
+  static const String billion = 'billion';
+  static const String stepsOnly = 'steps.';
   static const String planted = 'Together, we planted';
   static const String treesWord = 'trees.';
+
+  static const List<String> chapterNames = [
+    'Total stats',
+    'Contests',
+    'Your pattern',
+    'Side stuff',
+    'Community',
+    'Koshiqa',
+  ];
+
+  // The item cards.
+  static const String cardTrophyLead = 'You walked';
+  static String cardTrophyTail(int rank) =>
+      'days in a row. That\u2019s #$rank on the streak board.';
+  static const String cardRocketLead = 'You hit 10K on';
+  static String cardRocketTail(int days) =>
+      'of $days days in your first contest.';
+  static String cardYoyoLead(String missed) => 'You missed $missed, then';
+  static const String cardYoyoBig = 'came right back';
+  static String cardYoyoTail(String back) => 'for $back.';
+  static const String cardCrownLead = 'You ranked';
+  static String cardCrownTail(String state) =>
+      state.isEmpty ? 'in your state.' : 'in all of $state.';
+  static String cardBoltLead(String steps) =>
+      'You walked $steps+ steps in one hour on';
+  static String cardBoltTail(int n) => n == 1 ? 'day.' : 'days.';
+  static const String cardShoeLead = 'You hit 10K every day for';
+  static String cardShoeTail(String from, String to) =>
+      from.isEmpty || to.isEmpty ? 'days.' : 'days, $from to $to.';
+  static const String cardHeartLead = 'You revived your streak';
+  static String cardTimes(int n) => n == 1 ? 'time.' : 'times.';
+  static const String cardWhistleLead = 'You came to Torty Hour';
+  static const String cardGlovesLead = 'You won';
+  static String cardGlovesTail(int played) => 'of $played Step Matches.';
+  static const String cardBingoLead = 'You finished';
+  static String cardBingoTail(int n) =>
+      n == 1 ? 'Bingo Challenge.' : 'Bingo Challenges.';
+  static const String cardClockLead = 'You were up for';
+  static String cardClockTail(int n) =>
+      n == 1 ? 'Sun-kissed Morning.' : 'Sun-kissed Mornings.';
+  static const String cardBackpackLead = 'You tried';
+  static const String cardBackpackBig = 'everything';
+  static const String cardBackpackTail = 'Koshiqa has.';
+  static const String cardTorchLead = 'You brought in';
+  static String cardTorchTail(int n) =>
+      n == 1 ? 'person this year.' : 'people this year.';
+  static const String cardCanLead = 'You planted';
+  static String cardCanTail(int n) => n == 1 ? 'tree in 2026.' : 'trees in 2026.';
+
+  static const String found = 'You found:';
+  static const Map<String, (String, String)> cardFound = {
+    'trophy': ('The Trophy!', 'For showing up, again and again.'),
+    'rocket': ('The Rocket!', 'For taking off on your very first try.'),
+    'yoyo': ('The Yo-yo!', 'For always bouncing back.'),
+    'queencrown': (
+      'The Crown!',
+      'For ruling your state. Please wave, your majesty.'
+    ),
+    'crown': (
+      'The Crown!',
+      'For ruling your state. Please wave, your majesty.'
+    ),
+    'bolt': ('The Lightning Bolt!', 'For being faster than a blink.'),
+    'shoe': ('The Running Shoe!', 'For never taking a day off.'),
+    'bandage': ('The Mended Heart!', 'For never letting it stay broken.'),
+    'whistle': ('The Whistle!', 'For showing up when Torty called.'),
+    'gloves': ('The Boxing Gloves!', 'For never backing down.'),
+    'bingo': ('The Bullseye!', 'For hitting the mark every time.'),
+    'clock': (
+      'The Alarm Clock!',
+      'For being on first-name terms with the sun.'
+    ),
+    'backpack': ('The Backpack!', 'For packing it all into one year.'),
+    'torch': ('The Torch!', 'For lighting the way.'),
+    'wateringCan': ('The Watering Can!', 'For helping something grow.'),
+  };
 }

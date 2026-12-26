@@ -23,6 +23,13 @@ abstract final class RecapSceneRegistry {
       for (final spec in script)
         if (spec.leg case (final journey, _)) journey,
     ].firstOrNull;
+    // A chapter with no screens has no segment on the bar.
+    final chapters = [
+      ...{
+        for (final spec in script)
+          if (spec.chapter < 6) spec.chapter
+      }
+    ];
     for (var i = 0; i < script.length; i++) {
       final spec = script[i];
       // Each chapter has its own segments, one per screen.
@@ -33,6 +40,7 @@ abstract final class RecapSceneRegistry {
           carried: carried,
           segment: all.indexOf(i),
           segments: all.length,
+          chapters: chapters,
           behind:
               spec.chapter == 2 || spec.chapter == 3 ? walk : null));
       if (spec.trophy != null ||

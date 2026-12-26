@@ -1,5 +1,6 @@
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_timings.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_progress_bar.dart';
 
 /// Where the story waits for a tap, and where it carries on from. A null
 /// [resume] never waits: it only marks what must be in soon. [own] beats have
@@ -66,6 +67,9 @@ abstract class RecapScene {
   String get semanticsLabel;
 
   void paint(Canvas canvas, RecapFrame frame);
+
+  /// The bar over this screen at [time], or null where there is none.
+  RecapProgress? progress(double time) => null;
 
   void dispose() {}
 }

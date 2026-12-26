@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
-import 'package:intl/intl.dart';
 import 'package:koshiqa/recap/constants/recap_colors.dart';
 import 'package:koshiqa/recap/constants/recap_depth.dart';
 import 'package:koshiqa/recap/constants/recap_dimens.dart';
@@ -15,7 +14,10 @@ import 'package:koshiqa/recap/presentation/art/recap_art.dart';
 import 'package:koshiqa/recap/presentation/art/recap_stage.dart';
 import 'package:koshiqa/recap/presentation/controllers/recap_keys.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_hill_view.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_pickup.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_sky_group.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_tunnel.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
@@ -23,20 +25,25 @@ import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 /// Community: one screen to a tap, resting at [rest].
 enum RecapVillageBeat {
   /// Its tail walks him on to where the torches stand.
-  team(7, tail: 1.6),
+  team(7),
 
-  /// Its tail walks him on to where the park begins.
-  torch(6.2, tail: 1.8),
+  /// The torch's card. After the tap he raises it, the street lights and he
+  /// walks on to where the park begins.
+  torch(4.6),
 
-  /// The watering can. Its tail walks him to the
-  /// foot of the next chapter's hill.
-  can(8.6, tail: 1.4);
+  /// The watering can's card. After the tap he waters the trees with it and
+  /// walks to the foot of the next chapter's hill.
+  can(4.2);
 
-  const RecapVillageBeat(this.rest, {this.tail = 0.6});
+  const RecapVillageBeat(this.rest);
   final double rest;
 
   /// How long it goes on after the tap.
-  final double tail;
+  double tailFor(RecapDataEntity data) => switch (this) {
+        RecapVillageBeat.team => 1.6,
+        RecapVillageBeat.torch => 3.3,
+        RecapVillageBeat.can => RecapVillageView.watered(data) + 1.6,
+      };
 }
 
 /// One walk along the street at dusk: the stars, the torches, then the park.
@@ -46,88 +53,44 @@ class RecapVillageView {
     final type = RecapType.of(4);
     final lead = type.bodyAt(RecapLayout.support).copyWith(
         color: RecapType.light);
-    final hero = type.subAt(RecapLayout.statement).copyWith(
-        color: RecapType.accent);
     final number = type.displayAt(RecapLayout.number).copyWith(
-        color: RecapType.accent);
-    final small = type
-        .bodyAt(RecapLayout.label)
-        .copyWith(color: RecapType.light.withValues(alpha: 0.85));
+        color: const Color(0xFF2B1B57));
     _groups = [
-      for (final rows in switch (beat) {
-        RecapVillageBeat.team => [
-            [
-              RecapSkyRow([
-                (
-                  '${RecapStrings.started} ${RecapStrings.alone}',
-                  lead.copyWith(fontSize: 15)
-                )
-              ], at: 0.4),
-              RecapSkyRow([(RecapStrings.hadTeam, lead)],
-                  at: 3.1, gap: RecapLayout.punch),
-              RecapSkyRow([(RecapStrings.teamOf, lead)], at: 3.15),
-              RecapSkyRow([('${data.teamSize}', number)], at: 3.3),
-            ],
-          ],
-        RecapVillageBeat.torch => [
-            [
-              RecapSkyRow([(RecapStrings.broughtIn, lead)], at: _speaks),
-              RecapSkyRow([('${data.referrals}', number)],
-                  at: _speaks + 0.2),
-              RecapSkyRow([
-                (
-                  data.referrals == 1
-                      ? RecapStrings.person
-                      : RecapStrings.people,
-                  hero
-                ),
-              ], at: _speaks + 0.3),
-              RecapSkyRow([(RecapStrings.walkingToday, lead)],
-                  at: _speaks + 0.8, gap: RecapLayout.punch),
-              RecapSkyRow([
-                (
-                  RecapStrings.peopleTogether(
-                      _count.format(data.communityReferrals)),
-                  small
-                )
-              ], at: _speaks + 1.1, gap: RecapLayout.punch),
-            ],
-          ],
-        RecapVillageBeat.can => [
-            [
-              RecapSkyRow([(RecapStrings.youPlanted, lead)], at: 6),
-              RecapSkyRow([('${data.treesPlanted}', number)], at: 6.2),
-              RecapSkyRow([
-                (
-                  data.treesPlanted == 1
-                      ? RecapStrings.tree
-                      : RecapStrings.treesWord,
-                  hero
-                ),
-              ], at: 6.3),
-              RecapSkyRow([(RecapStrings.bigShade, lead)],
-                  at: 6.8, gap: RecapLayout.punch),
-              RecapSkyRow([
-                (
-                  RecapStrings.treesTogether(
-                      _count.format(data.communityTrees)),
-                  small
-                )
-              ], at: 7.1, gap: RecapLayout.punch),
-            ],
-          ],
-      })
-        RecapSkyGroup(rows, textScale),
+      if (beat == RecapVillageBeat.team)
+        RecapSkyGroup([
+          RecapSkyRow([
+            (
+              '${RecapStrings.started} ${RecapStrings.alone}',
+              lead.copyWith(fontSize: 15)
+            )
+          ], at: 0.4),
+          RecapSkyRow([(RecapStrings.hadTeam, lead)],
+              at: 3.1, gap: RecapLayout.punch),
+          RecapSkyRow([(RecapStrings.teamOf, lead)], at: 3.15),
+          RecapSkyRow([('${data.teamSize}', number)],
+              at: 3.3, block: const Color(0xFFFFD23F)),
+        ], textScale),
     ];
-    label = [for (final group in _groups) group.label].join(' ');
+    if (beat != RecapVillageBeat.team) {
+      _card = RecapItemCard(
+          RecapCard.of(
+              beat == RecapVillageBeat.torch
+                  ? RecapItem.torch
+                  : RecapItem.wateringCan,
+              data),
+          stage);
+    }
+    label = [
+      for (final group in _groups) group.label,
+      if (_card case final card?) card.card.label,
+    ].join(' ');
   }
-
-  static final NumberFormat _count = NumberFormat.decimalPattern('en_IN');
 
   final RecapVillageBeat beat;
   final RecapDataEntity data;
   final RecapStage stage;
   late final List<RecapSkyGroup> _groups;
+  RecapItemCard? _card;
   late final String label;
 
   static const double _x = RecapDimens.tortyX;
@@ -138,9 +101,11 @@ class RecapVillageView {
 
   static double _starAt(int i) => i == 0 ? 1.4 : 3.4 + (i - 1) * 0.07;
 
-  /// He lifts the torch, the street lights in one sweep, then the words.
-  static const double _lifts = 2.3, _lights = 2.7, _sweep = 0.75;
-  static const double _speaks = _lights + _sweep + 0.1;
+  /// When each card appears.
+  static const double _torchCard = 1.1, _canCard = 0.7;
+
+  /// After the tap: he lifts the torch and the street lights in one sweep.
+  static const double _lifts = 0.5, _lights = 0.9, _sweep = 0.75;
 
   static double _ease(double t, double from, double to) =>
       Curves.easeInOut.transform(recapSpan(t, from, to));
@@ -154,10 +119,17 @@ class RecapVillageView {
   /// Where the saplings are watered from, past him.
   static const double _pourAt = 78;
 
-  /// The pouring starts at [_pours] and takes [_each] a sapling.
-  static const double _pours = 1.8;
-  double get _each => min(1.9, 4.2 / max(1, _trees));
+  /// After the tap, the pouring starts at [_pours] and takes [_each] a
+  /// sapling.
+  static const double _pours = 0.6;
+  double get _each => min(1.5, 4.2 / max(1, _trees));
   double get _apart => min(18.0, 60.0 / max(1, _trees));
+
+  /// Seconds after the tap when the last tree has had its water.
+  static double watered(RecapDataEntity data) {
+    final trees = max(1, data.treesPlanted.clamp(0, 5));
+    return _pours + trees * min(1.5, 4.2 / trees) + 0.2;
+  }
 
   /// The garden bed's left end as the watering screen opens.
   static const double _bedAt = 182;
@@ -183,10 +155,10 @@ class RecapVillageView {
         RecapVillageBeat.team =>
           150 * _ease(t, 0, 1.6) + _teamOn * _ease(away, 0.3, 1.5),
         RecapVillageBeat.torch =>
-          _toTorch * _ease(t, 0, 1) + _torchOn * _ease(away, 0.6, 1.9),
+          _toTorch * _ease(t, 0, 1) + _torchOn * _ease(away, 2, 3.3),
         RecapVillageBeat.can => _toCan * _ease(t, 0, 0.6) +
-            _treeWalk(t) +
-            _onward * _ease(away, 0, 1.6),
+            _treeWalk(away) +
+            _onward * _ease(away, watered(data), watered(data) + 1.6),
       };
 
   double _previous = 0;
@@ -200,7 +172,8 @@ class RecapVillageView {
         ground: RecapLandSet.hood);
     stage.world.lit = switch (beat) {
       RecapVillageBeat.team => 0,
-      RecapVillageBeat.torch => _ease(time, _lights, _lights + _sweep),
+      RecapVillageBeat.torch =>
+        _ease(time - leaveAt, _lights, _lights + _sweep),
       RecapVillageBeat.can => 1,
     };
     final covered = _walked(time, max(0.0, time - leaveAt));
@@ -213,12 +186,17 @@ class RecapVillageView {
           if (crossed(_starAt(i))) keys.buzz();
         }
       case RecapVillageBeat.torch:
-        if (crossed(1.6)) keys.cue(RecapKey.o);
-        if (crossed(_lights)) keys.buzz();
+        if (crossed(_torchCard + RecapCard.grab)) keys.cue(RecapKey.o);
+        if (crossed(_torchCard + RecapCard.lands)) keys.buzz();
+        final away = time - leaveAt;
+        if (away >= _lights && away - dt < _lights) keys.buzz();
       case RecapVillageBeat.can:
-        if (crossed(1.1)) keys.cue(RecapKey.o);
+        if (crossed(_canCard + RecapCard.grab)) keys.cue(RecapKey.o);
+        if (crossed(_canCard + RecapCard.lands)) keys.buzz();
+        final away = time - leaveAt;
         for (var i = 0; i < _trees; i++) {
-          if (crossed(_pours + (i + 0.35) * _each)) keys.cue(RecapKey.o);
+          final at = _pours + (i + 0.35) * _each;
+          if (away >= at && away - dt < at) keys.cue(RecapKey.o);
         }
     }
     _previous = time;
@@ -230,7 +208,9 @@ class RecapVillageView {
     final walked = _walked(t, away);
     stage.paint(canvas, height, ground: false);
     // The camera tilts up off the street into the night.
-    final up = beat == RecapVillageBeat.can ? _ease(away, 0.25, 1.45) : 0.0;
+    final up = beat == RecapVillageBeat.can
+        ? _ease(away, watered(data), watered(data) + 1.2)
+        : 0.0;
     if (up > 0) RecapHillView.lookUp(canvas, stage, height, up);
     canvas.save();
     canvas.translate(0, up * height);
@@ -247,7 +227,15 @@ class RecapVillageView {
       _lying(canvas, height, _x + 50 + off);
     }
     if (beat == RecapVillageBeat.can) {
-      _saplings(canvas, t, height, walked);
+      _saplings(canvas, away, height, walked);
+    }
+    // The light behind what waits to be picked up.
+    if (beat == RecapVillageBeat.torch) {
+      recapFindRays(canvas, stage,
+          s: t - _torchCard, lies: _torchLies(height, t), since: t);
+    } else if (beat == RecapVillageBeat.can) {
+      recapFindRays(canvas, stage,
+          s: t - _canCard, lies: _canLies(height, t), since: t);
     }
 
     RecapTunnel.shaded(
@@ -260,14 +248,18 @@ class RecapVillageView {
       case RecapVillageBeat.torch:
         _torch(canvas, t, height, away);
         // The park and what waits in it come into view.
-        final ahead = _torchOn * (1 - _ease(away, 0.6, 1.9));
+        final ahead = _torchOn * (1 - _ease(away, 2, 3.3));
         _saplings(canvas, 0, height, -ahead);
-        if (away > 0) _canLying(canvas, height, _x + 56 + ahead);
+        if (away > 2) _canLying(canvas, height, _x + 56 + ahead);
       case RecapVillageBeat.can:
         _can(canvas, t, height, away);
     }
     canvas.restore();
     _words(canvas, t, height, leaveAt);
+    _card?.paint(canvas, height,
+        s: t - (beat == RecapVillageBeat.torch ? _torchCard : _canCard),
+        exit: t - leaveAt,
+        from: RecapPickup.hands(_x, RecapStage.feet(height)));
   }
 
   void _tree(Canvas canvas, double x, double foot, double tall) =>
@@ -359,26 +351,30 @@ class RecapVillageView {
     _item(canvas, RecapItem.torch, at, _handSide, 1);
   }
 
-  /// Held in front of him, then raised in the fist of the torch pose.
-  Offset _hand(double height) => Offset(_x, RecapStage.feet(height) - 36);
+  Offset _torchLies(double height, double t) => Offset(
+      _x + 50 + _toTorch * (1 - _ease(t, 0, 1)),
+      RecapStage.feet(height) - 26);
 
-  /// Picked off the path, lifted high, then into his shell.
+  /// Picked off the path and sent to its card; after the tap, raised high in
+  /// the fist of the torch pose.
   void _torch(Canvas canvas, double t, double height, double away) {
     final feet = RecapStage.feet(height);
     final head = RecapStage.headTop(height);
-    if (away >= 0.6) return;
-    final lying =
-        Offset(_x + 50 + _toTorch * (1 - _ease(t, 0, 1)), feet - 26);
-    var at = Offset.lerp(lying, _hand(height), _ease(t, 1.6, 2.1))!;
-    at = Offset.lerp(
-        at, Offset(_x - 40, head + 16), _ease(t, _lifts, _lights))!;
-    var side = _handSide;
-    if (away > 0) {
-      final p = Curves.easeInCubic.transform(recapSpan(away, 0, 0.6));
-      at = Offset.lerp(
-          at, Offset(_x - 12, head + RecapDimens.shellDepth), p)!;
-      side += (20 - side) * p;
+    if (away <= 0) {
+      recapFindItem(canvas, stage, RecapItem.torch,
+          s: t - _torchCard,
+          lies: _torchLies(height, t),
+          hands: RecapPickup.hands(_x, feet));
+      return;
     }
+    if (away < 0.4 || away >= 2.3) return;
+    var at = Offset.lerp(Offset(_x, feet - 36), Offset(_x - 40, head + 16),
+        _ease(away, _lifts, _lights))!;
+    var side = _handSide;
+    final gone = Curves.easeInCubic.transform(recapSpan(away, 1.8, 2.3));
+    at = Offset.lerp(
+        at, Offset(_x - 12, head + RecapDimens.shellDepth), gone)!;
+    side += (20 - side) * gone;
     final flame = at - Offset(0, side * _flame);
     canvas.drawCircle(
         flame,
@@ -433,25 +429,36 @@ class RecapVillageView {
       _canSide,
       1);
 
-  /// Found on the grass, held at his chest, tipped over each sapling.
+  Offset _canLies(double height, double t) => Offset(
+      _x + 56 - _toCan * _ease(t, 0, 0.6), RecapStage.feet(height) - 22);
+
+  /// Found on the grass and sent to its card; after the tap, the same can is
+  /// tipped over each sapling.
   void _can(Canvas canvas, double t, double height, double away) {
-    if (away >= 0.6) return;
     final feet = RecapStage.feet(height);
-    final lying =
-        Offset(_x + 56 - _toCan * _ease(t, 0, 0.6), feet - 22);
-    final held = Offset(_x + 8, feet - 36);
-    var at = Offset.lerp(lying, held, _ease(t, 1, 1.6))!;
+    if (away <= 0) {
+      recapFindItem(canvas, stage, RecapItem.wateringCan,
+          s: t - _canCard,
+          lies: _canLies(height, t),
+          hands: RecapPickup.hands(_x, feet));
+      return;
+    }
+    final end = watered(data);
+    if (away < 0.35 || away >= end + 0.6) return;
+    var at = Offset(_x + 8, feet - 36);
     var side = _canSide;
     var tilt = 0.0, pour = 0.0;
     var sapling = 0;
     for (var i = 0; i < _trees; i++) {
       final from = _pours + (i + 0.3) * _each, to = _pours + (i + 0.85) * _each;
-      if (t < from || t > to + 0.15) continue;
+      if (away < from || away > to + 0.15) continue;
       sapling = i;
-      tilt = 0.55 * (_ease(t, from, from + 0.15) - _ease(t, to, to + 0.15));
-      pour = _ease(t, from + 0.1, from + 0.2) * (1 - _ease(t, to - 0.1, to));
+      tilt = 0.55 *
+          (_ease(away, from, from + 0.15) - _ease(away, to, to + 0.15));
+      pour = _ease(away, from + 0.1, from + 0.2) *
+          (1 - _ease(away, to - 0.1, to));
     }
-    final gone = Curves.easeInCubic.transform(recapSpan(away, 0, 0.6));
+    final gone = Curves.easeInCubic.transform(recapSpan(away, end, end + 0.6));
     at = Offset.lerp(at,
         Offset(_x - 12, RecapStage.headTop(height) + RecapDimens.shellDepth),
         gone)!;
@@ -499,9 +506,14 @@ class RecapVillageView {
     // On to what comes next, in step with the ground.
     final on = switch (beat) {
       RecapVillageBeat.team => away > 0.3 && away < 1.5,
-      RecapVillageBeat.torch => away > 0.6 && away < 1.9,
-      RecapVillageBeat.can => away > 0.05,
+      RecapVillageBeat.torch => away > 2 && away < 3.3,
+      RecapVillageBeat.can => away > watered(data),
     };
+    // Picking a card's item up: seconds since it began.
+    double picked(double card) => t - card - RecapCard.grab;
+    double bend(double g) =>
+        sin(pi * recapSpan(g, -0.2, 0.25)).clamp(0.0, 1.0);
+    bool holding(double g) => g >= 0 && g < RecapCard.takes - RecapCard.grab + 0.15;
     switch (beat) {
       case RecapVillageBeat.team:
         size = 0.85 + 0.15 * recapSpan(t, 0.1, 0.9);
@@ -513,34 +525,36 @@ class RecapVillageView {
           lean = -0.08 * _ease(t, 3.5, 3.9);
         }
       case RecapVillageBeat.torch:
+        final g = picked(_torchCard);
         if (t < 1) {
           pose = step(t);
-        } else if (t < 1.4) {
-          pose = RecapPose.curious;
-        } else if (t >= 1.6 && t < _lifts) {
+        } else if (holding(g)) {
           pose = RecapPose.hold;
-        } else if (t >= _lifts && away <= 0) {
+        } else if (away >= _lifts && away < 2) {
           pose = RecapPose.torchUp;
+        } else if (away > 0.4 && away < _lifts) {
+          pose = RecapPose.hold;
         }
-        // Down to take it, then a heave as it goes.
-        lean = 0.2 * sin(pi * recapSpan(t, 1.3, 1.9)) -
-            0.12 * sin(pi * recapSpan(t, _lifts - 0.2, _lifts + 0.2));
+        lean = 0.2 * bend(g) -
+            0.12 * sin(pi * recapSpan(away, _lifts - 0.2, _lifts + 0.2));
       case RecapVillageBeat.can:
-        final walking = t < 0.6 ||
+        final g = picked(_canCard);
+        final walking = away > _pours - 0.05 &&
             [
               for (var i = 0; i < _trees; i++) i
             ].any((i) =>
-                t >= _pours + i * _each && t < _pours + (i + 0.3) * _each);
-        if (walking) {
-          pose = step(t);
-        } else if (t >= 1.6) {
+                away >= _pours + i * _each &&
+                away < _pours + (i + 0.3) * _each);
+        if (t < 0.6 || walking) {
+          pose = step(walking ? away : t);
+        } else if (holding(g) || (away > 0.35 && away < watered(data))) {
           pose = RecapPose.hold;
         }
-        lean = 0.2 * sin(pi * recapSpan(t, 0.7, 1.3));
+        lean = 0.2 * bend(g);
     }
     if (on) {
       // Ends on the next screen's first frame.
-      final end = beat.tail + RecapTimings.textLeave;
+      final end = beat.tailFor(data) + RecapTimings.textLeave;
       pose = RecapPose.values[
           RecapPose.walk0.index + ((away - end) * 10).floor() % 8];
     }
@@ -557,5 +571,6 @@ class RecapVillageView {
     for (final group in _groups) {
       group.dispose();
     }
+    _card?.dispose();
   }
 }

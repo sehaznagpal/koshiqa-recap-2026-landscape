@@ -17,6 +17,7 @@ import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_dialog.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_item_card.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_script.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_find.dart';
 import 'package:koshiqa/recap/presentation/scenes/recap_tunnel.dart';
 import 'package:koshiqa/recap/presentation/world/recap_world.dart';
 
@@ -28,32 +29,6 @@ List<RecapItem> recapSideItems(RecapDataEntity data) => [
       if (data.sunMornings > 0) RecapItem.clock,
       if (data.triedEverything) RecapItem.backpack,
     ];
-
-RecapCard _cardFor(RecapItem item, RecapDataEntity data) => switch (item) {
-      RecapItem.whistle => RecapCard.side(RecapCardKind.whistle,
-          lead: RecapStrings.cameToHour,
-          total: data.tortyHours,
-          tail: ''),
-      RecapItem.gloves => RecapCard.side(RecapCardKind.gloves,
-          lead: RecapStrings.youWon,
-          total: data.matchesWon,
-          count: data.matchesPlayed,
-          tail: RecapStrings.ofMatches(data.matchesPlayed)),
-      RecapItem.bingo => RecapCard.side(RecapCardKind.bullseye,
-          lead: RecapStrings.youFinished,
-          total: data.bingoCards,
-          tail: RecapStrings.bullseye),
-      RecapItem.clock => RecapCard.side(RecapCardKind.clock,
-          lead: RecapStrings.upFor,
-          total: data.sunMornings,
-          hero: RecapStrings.sunByName,
-          tail: RecapStrings.sunKnows),
-      _ => const RecapCard.side(RecapCardKind.backpack,
-          lead: RecapStrings.youTried,
-          hero: RecapStrings.everything,
-          tail: RecapStrings.buildMore,
-          places: RecapStrings.tried),
-    };
 
 /// The tunnel, the climb through the clouds and the way back down. One screen
 /// to an item, then one for the way down.
@@ -69,25 +44,8 @@ class RecapSideView {
           chapter: 3,
           waits: false);
     }
-    if (step < items.length && items[step] == RecapItem.whistle) {
-      // What he says of it comes from him, once the number has landed.
-      final at = _landAt(step, items[step]) + _react + 0.95;
-      _noticed = RecapDialog(
-          RecapCue(
-              const RecapBeat.talk(RecapStrings.noticed), at, double.infinity),
-          stage,
-          textScale,
-          chapter: 3,
-          waits: false);
-    }
     if (step < items.length) {
-      _card = RecapItemCard(_cardFor(items[step], data), stage,
-          // The dawn turns the clock's sky gold, so it is set in navy.
-          ink: _boxed(items[step])
-              ? null
-              : (items[step] == RecapItem.clock
-                  ? const Color(0xFF14235C)
-                  : _inkAt((step + 1).toDouble())));
+      _card = RecapItemCard(RecapCard.of(items[step], data), stage);
     }
   }
 
@@ -95,17 +53,13 @@ class RecapSideView {
   final RecapDataEntity data;
   final RecapStage stage;
   final List<RecapItem> items;
-  RecapDialog? _dialog, _noticed;
+  RecapDialog? _dialog;
   RecapItemCard? _card;
 
   String get label => [
         if (step == 0) RecapStrings.hiddenGems,
         if (step < items.length) _card!.card.label,
-        if (_noticed != null) RecapStrings.noticed,
       ].join(' ');
-
-  static bool _boxed(RecapItem item) =>
-      item == RecapItem.gloves || item == RecapItem.backpack;
 
   // Screen times.
 
@@ -129,8 +83,9 @@ class RecapSideView {
 
   /// The way in, before the first jump.
   static final double _intro = _through + _up + 0.1;
-  static const double _react = 2.5;
-  static const double _drop = 0.6;
+  /// From landing to the card appearing.
+  static const double _react = 0.4;
+  static const double _drop = RecapCard.fall;
   static const double _down = 7;
 
   static double _from(int step) => step == 0 ? _intro : 0;
@@ -155,16 +110,7 @@ class RecapSideView {
   /// When the screen waits for its tap, or for the way down, ends.
   static double restOf(int step, List<RecapItem> items) {
     if (step >= items.length) return _down;
-    final item = items[step];
-    return _landAt(step, item) +
-        _react +
-        RecapItemCard.settleOf(switch (item) {
-          RecapItem.whistle => RecapCardKind.whistle,
-          RecapItem.gloves => RecapCardKind.gloves,
-          RecapItem.bingo => RecapCardKind.bullseye,
-          RecapItem.clock => RecapCardKind.clock,
-          _ => RecapCardKind.backpack,
-        });
+    return _landAt(step, items[step]) + _react + RecapCard.settles;
   }
 
   static const double tail = _drop;
@@ -206,9 +152,10 @@ class RecapSideView {
     ];
   }
 
-  Color _inkAt(double level) => _skyAt(level).first.computeLuminance() > 0.22
-      ? const Color(0xFF14235C)
-      : RecapColors.opaque;
+  /// Whether the top of the sky is dark enough for white over it.
+  bool get darkSky =>
+      step < items.length &&
+      _skyAt(step + 1.0).first.computeLuminance() < 0.22;
 
   double _ease(double t, double from, double to) =>
       Curves.easeInOut.transform(recapSpan(t, from, to));
@@ -236,12 +183,11 @@ class RecapSideView {
     _covered = covered;
     bool crossed(double at) => _previous < at && time >= at && at < leaveAt;
     _dialog?.sound(_previous, time, leaveAt, keys);
-    _noticed?.sound(_previous, time, leaveAt, keys);
     if (step < items.length) {
       final land = _landAt(step, items[step]);
       if (crossed(_leaves(step, items[step]))) keys.cue(RecapKey.up);
-      if (crossed(land + 0.9)) keys.cue(RecapKey.o);
-      if (crossed(land + _react)) keys.buzz();
+      if (crossed(land + _react + RecapCard.grab)) keys.cue(RecapKey.o);
+      if (crossed(land + _react + RecapCard.lands)) keys.buzz();
     }
     _previous = time;
   }
@@ -519,7 +465,14 @@ class RecapSideView {
       _cloud(canvas, at.dx + inward * 20, at.dy + sink,
           _widths[k % _widths.length], alpha);
       // Waiting on it, part hidden by a puff.
-      if (k > step && !(k == step + 1 && t >= land + 0.9)) {
+      final picked = t >= land + _react + RecapCard.grab;
+      if (k == step + 1) {
+        recapFindRays(canvas, stage,
+            s: t - land - _react,
+            lies: Offset(at.dx + inward * 62, at.dy - 26 + sink),
+            since: t - _from(step));
+      }
+      if (k > step && !(k == step + 1 && picked)) {
         _image(canvas, items[k - 1],
             Offset(at.dx + inward * 62, at.dy - 26 + sink), 60,
             flip: inward < 0, alpha: alpha);
@@ -545,7 +498,7 @@ class RecapSideView {
 
     final sky = _skyAt(camera);
     final opens = land + _react;
-    final shown = _ease(t, opens, opens + 0.5) *
+    final shown = _ease(t, opens + RecapCard.takes, opens + 1.8) *
         (1 - (t > leaveAt ? recapSpan(t, leaveAt, leaveAt + _drop) : 0));
     final dawn =
         item == RecapItem.clock ? _ease(t, opens, opens + 1.5) : 0.0;
@@ -596,20 +549,9 @@ class RecapSideView {
     final face = end.dx > _w / 2 ? -1.0 : 1.0;
     _card!.paint(canvas, height,
         s: t - opens,
-        fallen: t - leaveAt,
-        from: Offset(end.dx + face * 26, end.dy - 58),
-        shell: _shell(height, end));
-    _noticed?.paint(canvas, t, height, leaveAt,
-        head: end.dx,
-        foot: end.dy - RecapDimens.torty.height - RecapDimens.dialogGap);
+        exit: t - leaveAt,
+        from: Offset(end.dx + face * 26, end.dy - 46));
   }
-
-  Offset _shell(double height, Offset feet) => Offset(
-      feet.dx - (feet.dx > _w / 2 ? -12 : 12),
-      feet.dy -
-          RecapStage.feet(height) +
-          RecapStage.headTop(height) +
-          RecapDimens.shellDepth);
 
   void _image(Canvas canvas, RecapItem item, Offset centre, double side,
       {double turn = 0, bool flip = false, double alpha = 1}) {
@@ -690,9 +632,13 @@ class RecapSideView {
     // He faces the way he jumps, then in toward the middle.
     final flip = jump.turned ? way < 0 : at.dx > _w / 2;
     final s = t - land;
-    final away = t - leaveAt;
-    if (p >= 1 && s >= 0.9) {
-      final since = s - 0.9;
+    final g = s - _react;
+    if (p >= 1 && g >= RecapCard.grab && g < RecapCard.takes + 0.15) {
+      pose = RecapPose.hold;
+    }
+    const after = _react + RecapCard.takes + 0.15;
+    if (p >= 1 && s >= after) {
+      final since = s - after;
       pose = switch (item) {
         RecapItem.whistle => since < 0.3
             ? RecapPose.curious
@@ -707,16 +653,16 @@ class RecapSideView {
         RecapItem.clock => since < 0.4
             ? RecapPose.yawn
             : (since < 1 ? RecapPose.zapped : RecapPose.happy),
-        _ => RecapPose.hold,
+        _ => RecapPose.cheer,
       };
       if (since > 2.4) pose = _stand();
     }
     var sx = jump.sx, sy = jump.sy;
     // The whistle makes him jump, on the spot.
-    if (item == RecapItem.whistle && p >= 1 && s >= 0.9) {
-      final hop = RecapJump.at(s - 1.2 + RecapJump.crouch,
+    if (item == RecapItem.whistle && p >= 1 && s >= after) {
+      final hop = RecapJump.at(s - after - 0.3 + RecapJump.crouch,
           air: 0.3, from: end, to: end, high: 16);
-      if (s >= 1.2 - RecapJump.crouch) {
+      if (s >= after + 0.3 - RecapJump.crouch) {
         at = hop.at;
         sx = hop.sx;
         sy = hop.sy;
@@ -725,102 +671,19 @@ class RecapSideView {
     _torty(canvas, height, at - Offset(0, p >= 1 ? breath : 0), pose,
         sx: sx, sy: sy, turn: turn, flip: flip);
     RecapJump.puff(canvas, end, s);
-    if (p >= 1 && s >= 0.6) _holding(canvas, item, at, s, away, height);
+    if (p >= 1 && g >= RecapCard.grab && g < RecapCard.takes) {
+      _holding(canvas, item, end, g);
+    }
   }
 
-  /// The item once it is off the cloud.
-  void _holding(Canvas canvas, RecapItem item, Offset feet, double s,
-      double away, double height) {
-    // A boxed card carries the one there is on its own top edge.
-    if (_boxed(item) && s >= _react) return;
-    if (away >= _drop) return;
-    final since = s - 0.9;
+  /// From the cloud to his hands, until the card takes it.
+  void _holding(Canvas canvas, RecapItem item, Offset feet, double g) {
     final face = feet.dx > _w / 2 ? -1.0 : 1.0;
-    Offset beside(double dx, double dy) => feet + Offset(dx * face, dy);
-    var at = Offset.lerp(
-        beside(62, -26), beside(26, -46), _ease(s, 0.6, 0.9))!;
-    var side = 60.0;
-    var turn = 0.0;
-
-    switch (item) {
-      case RecapItem.whistle:
-        at = Offset.lerp(at, beside(12, -66),
-            _ease(since, 0, 0.2) - _ease(since, 0.8, 1.1))!;
-      case RecapItem.bingo:
-        _dart(canvas, feet, face, since);
-      case RecapItem.clock:
-        if (since > 0.4 && since < 1) {
-          at += Offset(sin(since * 60) * 4, 0);
-          final stroke = Paint()
-            ..strokeWidth = 3
-            ..color = const Color(0xFFFFD562);
-          for (var i = 0; i < 5; i++) {
-            final a = -pi * (0.1 + i * 0.2);
-            final dir = Offset(cos(a), sin(a));
-            canvas.drawLine(at + dir * 34, at + dir * 46, stroke);
-          }
-        }
-      case RecapItem.backpack:
-        final hug = _ease(since, 0, 0.3);
-        at = Offset.lerp(at, beside(0, -40), hug)!;
-        side = 60 + 6 * hug;
-        // Then onto his back, behind him.
-        if (since >= 0.9) {
-          at = beside(-36, -50);
-          side = 44;
-        }
-      default:
-    }
-    if (away > 0) {
-      final p = Curves.easeInCubic.transform(recapSpan(away, 0, _drop));
-      at = Offset.lerp(at, _shell(height, feet), p)!;
-      side += (20 - side) * p;
-    }
-    _image(canvas, item, at, side, turn: turn, flip: face < 0);
-  }
-
-  /// A toy dart: thrown up out of sight, it drops back, sticks to his head by
-  /// its rubber tip, wobbles and falls off.
-  void _dart(Canvas canvas, Offset feet, double face, double since) {
-    if (since < 0 || since > 2.3) return;
-    final head = feet + const Offset(0, -112);
-    final hand = feet + Offset(26 * face, -60);
-    Offset tip;
-    var turn = 0.0;
-    if (since < 0.45) {
-      if (since < 0.1) {
-        tip = hand;
-      } else {
-        final p = Curves.easeOut.transform(recapSpan(since, 0.1, 0.45));
-        tip = hand - Offset(0, (feet.dy + 80) * p);
-      }
-      turn = pi;
-    } else if (since < 0.7) {
-      return;
-    } else if (since < 1) {
-      final p = Curves.easeIn.transform(recapSpan(since, 0.7, 1));
-      tip = Offset(head.dx, -40 + (head.dy + 40) * p);
-    } else if (since < 2) {
-      tip = head;
-      turn = 0.35 * sin((since - 1) * 18) * exp(-(since - 1) * 3);
-    } else {
-      final p = Curves.easeIn.transform(recapSpan(since, 2, 2.3));
-      tip = head + Offset(40 * face * p, 60 * p);
-      turn = face * p * 2;
-    }
-    canvas.save();
-    canvas.translate(tip.dx, tip.dy);
-    canvas.rotate(turn);
-    final paint = Paint()..color = const Color(0xFFE5484D);
-    // The cup, the shaft and two flights.
-    canvas.drawArc(
-        const Rect.fromLTWH(-9, -7, 18, 14), pi, pi, true, paint);
-    canvas.drawRect(const Rect.fromLTWH(-2, -28, 4, 22),
-        paint..color = const Color(0xFFFFF4DF));
-    paint.color = const Color(0xFF1668E3);
-    canvas.drawRect(const Rect.fromLTWH(-8, -32, 6, 10), paint);
-    canvas.drawRect(const Rect.fromLTWH(2, -32, 6, 10), paint);
-    canvas.restore();
+    final at = Offset.lerp(
+        feet + Offset(62 * face, -26),
+        feet + Offset(26 * face, -46),
+        _ease(g, RecapCard.grab, RecapCard.grab + 0.35))!;
+    _image(canvas, item, at, RecapStage.small, flip: face < 0);
   }
 
   // The way down.
@@ -953,7 +816,6 @@ class RecapSideView {
 
   void dispose() {
     _dialog?.dispose();
-    _noticed?.dispose();
     _card?.dispose();
   }
 }

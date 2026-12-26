@@ -115,10 +115,10 @@ class RecapJourneyView {
     if (time < _previous) _previous = time;
     for (final pickup in journey.pickups) {
       final now = at - pickup.start, before = now - (time - _previous);
-      if (before < RecapPickup.grab && now >= RecapPickup.grab) {
-        keys.cue(RecapKey.o);
-      }
-      if (before < RecapPickup.held && now >= RecapPickup.held) keys.buzz();
+      const grab = RecapPickup.opens + RecapCard.grab;
+      const lands = RecapPickup.opens + RecapCard.lands;
+      if (before < grab && now >= grab) keys.cue(RecapKey.o);
+      if (before < lands && now >= lands) keys.buzz();
     }
     _previous = time;
   }
@@ -149,7 +149,7 @@ class RecapJourneyView {
     if (found == null) return 0;
     final (i, s) = found;
     final drop = journey.pickups[i].drop;
-    final opens = RecapPickup.opensFor(journey.pickups[i].card);
+    const opens = RecapPickup.opens;
     return Curves.easeInOut.transform(recapSpan(s, opens, opens + 0.6)) -
         Curves.easeInOut.transform(recapSpan(at, drop, drop + RecapCard.fall));
   }
@@ -251,6 +251,7 @@ class RecapJourneyView {
         _home + shift, RecapStage.headTop(height) + drop, feet + drop);
     // A skipping step or two of excitement over the water.
     final hop = onBridge > 0 && _moving(at) ? 4 * sin(at * 9).abs() : 0.0;
+    _paintRays(canvas, at, screen, height);
     _paintTorty(
         canvas, height, at, hold, shift, drop - breath - hop,
         resting);
@@ -260,14 +261,24 @@ class RecapJourneyView {
     }
     words?.call();
     for (final (i, pickup) in journey.pickups.indexed) {
-      final s = at - pickup.start;
-      final opens = RecapPickup.opensFor(pickup.card);
-      if (s < opens) continue;
       _cards[i].paint(canvas, height,
-          s: s - opens,
-          fallen: at - pickup.drop,
-          from: hold.overhead,
-          shell: Offset(hold.x - 12, hold.head + RecapDimens.shellDepth));
+          s: at - pickup.start - RecapPickup.opens,
+          exit: at - pickup.drop,
+          from: RecapPickup.hands(hold.x, hold.feet));
+    }
+  }
+
+  /// Only the next item to be picked up is lit.
+  void _paintRays(Canvas canvas, double at, double Function(double) screen,
+      double height) {
+    for (final pickup in journey.pickups) {
+      final s = at - pickup.start;
+      if (s >= RecapPickup.opens + RecapCard.takes) continue;
+      final left = screen(pickup.x);
+      if (s >= 0 && left < _w + RecapPickup.size) {
+        pickup.paintRays(canvas, stage, s, left, RecapStage.feet(height));
+      }
+      return;
     }
   }
 
@@ -514,7 +525,7 @@ class RecapJourneyView {
         continue;
       }
       pickup.paint(canvas, stage, s, left,
-          x: hold.x, head: hold.head, feet: RecapStage.feet(height));
+          x: hold.x, feet: hold.feet);
     }
   }
 

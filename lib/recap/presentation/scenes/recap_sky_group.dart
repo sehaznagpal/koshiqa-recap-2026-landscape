@@ -4,6 +4,7 @@ import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 import 'package:koshiqa/recap/constants/recap_type.dart';
 import 'package:koshiqa/recap/presentation/motion/recap_words.dart';
+import 'package:koshiqa/recap/presentation/scenes/recap_highlight.dart';
 
 /// One line of a sky group. Its spans share a baseline.
 class RecapSkyRow {
@@ -73,7 +74,7 @@ class RecapSkyGroup {
     }
   }
 
-  static const double _side = 6, _foot = 3;
+  static const double _side = 10, _foot = 3;
 
   final List<(RecapSkyRow, List<_Piece>, double, double, double, double)>
       _rows = [];
@@ -126,13 +127,18 @@ class RecapSkyGroup {
             painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
         final at = Offset(-width / 2 + dx, -ascent - lift);
         if (row.block case final fill?) {
-          canvas.drawRect(
+          // It wipes in from the left as the words land.
+          recapBlock(
+              canvas,
               Rect.fromLTRB(at.dx - _side, at.dy - _foot,
                   at.dx + painter.width + _side,
                   at.dy + painter.height + _foot),
-              Paint()..color = fill);
+              fill,
+              wipe: recapWipe(t - row.at),
+              draw: () => painter.paint(canvas, at));
+        } else {
+          painter.paint(canvas, at);
         }
-        painter.paint(canvas, at);
       }
       canvas.restore();
     }

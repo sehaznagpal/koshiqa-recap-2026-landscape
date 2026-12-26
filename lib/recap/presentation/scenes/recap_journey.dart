@@ -185,7 +185,6 @@ class RecapJourney {
   void _find(int land, double start, RecapCard card,
       {required RecapPose noticed,
       required RecapPose reacts,
-      required RecapPose lifts,
       List<RecapCue> cues = const [],
       List<String> months = const [],
       double monthsAt = 0,
@@ -194,8 +193,8 @@ class RecapJourney {
     final from = _time;
     final rest = from -
         start +
-        RecapPickup.opensFor(card) +
-        card.settles +
+        RecapPickup.opens +
+        RecapCard.settles +
         RecapTimings.settled;
     pickups.add(RecapPickup(card,
         start: from,
@@ -206,8 +205,7 @@ class RecapJourney {
                 : RecapPickup.distance + RecapPickup.reach),
         drop: start + rest,
         noticed: noticed,
-        reacts: reacts,
-        lifts: lifts));
+        reacts: reacts));
     _stand(from + RecapPickup.walk);
     const walking = RecapPickup.arrive - RecapPickup.walk;
     // A few steps only, so the board never reaches him.
@@ -265,12 +263,6 @@ class RecapJourney {
     return journey;
   }
 
-  RecapCard _rocket(RecapDataEntity data) => RecapCard.rocket(
-      lead: RecapStrings.hitOn,
-      tail: RecapStrings.firstTry(data.firstContestLength),
-      count: data.firstContestDays,
-      total: data.firstContestLength);
-
   /// The first land: what he joined, a nod, then the rocket.
   void _open(RecapDataEntity data, RecapContestEntity contest) {
     _go(1.6, _walk * 1.6, RecapGait.walk, Curves.easeInOut);
@@ -291,10 +283,9 @@ class RecapJourney {
     }
     acts.add(const RecapAct(nod, nod + 0.7, RecapPose.proud, nod: true));
     _stand(cleared + 0.3);
-    _find(0, 0, _rocket(data),
+    _find(0, 0, RecapCard.of(RecapItem.rocket, data),
         noticed: RecapPose.starstruck,
         reacts: RecapPose.starstruck,
-        lifts: RecapPose.cheer,
         cues: [cue]);
   }
 
@@ -357,19 +348,12 @@ class RecapJourney {
 
     if (first || missed) {
       _stand(_time + 1.6);
-      final before = lands[to - 1].contest;
       _find(
           to,
           start,
-          first
-              ? _rocket(data)
-              : RecapCard.yoyo(
-                  lead: RecapStrings.missed(before.name),
-                  hero: RecapStrings.cameBack,
-                  after: RecapStrings.areYouAYoyo),
+          RecapCard.of(first ? RecapItem.rocket : RecapItem.yoyo, data),
           noticed: first ? RecapPose.starstruck : RecapPose.suspicious,
           reacts: first ? RecapPose.starstruck : RecapPose.suspicious,
-          lifts: first ? RecapPose.cheer : RecapPose.laugh,
           months: months,
           monthsAt: 0.3,
           monthsUntil: there,
@@ -408,13 +392,9 @@ class RecapJourney {
       _find(
           land,
           start,
-          RecapCard.crown(
-              lead: RecapStrings.ranked(data.homeState),
-              hero: '${RecapStrings.rankMark}${data.stateRank}',
-              after: RecapStrings.pleaseWave),
+          RecapCard.of(RecapItem.queencrown, data),
           noticed: RecapPose.thinking,
-          reacts: RecapPose.proud,
-          lifts: RecapPose.proud);
+          reacts: RecapPose.proud);
     }
     _leave();
   }

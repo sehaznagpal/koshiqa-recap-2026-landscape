@@ -399,12 +399,8 @@ List<RecapScreenSpec> _totals(
       RecapTimings.settled;
 
   // The trophy screen.
-  final card = RecapCard.trophy(
-      lead: RecapStrings.streakLead,
-      hero: number.format(data.streakDays),
-      tail: RecapStrings.streakAfter,
-      after: RecapStrings.streakBoard(data.streakRank));
-  const drop = RecapTrophy.opens + RecapTrophyPlate.settles;
+  final card = RecapCard.of(RecapItem.trophy, data);
+  const drop = RecapTrophy.opens + RecapCard.settles;
   const talkAt = drop + RecapTrophy.setsOff;
   final talkRest = talkAt +
       recapTalkLength(RecapStrings.intoShell) +
@@ -571,7 +567,7 @@ List<RecapScreenSpec> _community(RecapDataEntity data) {
         duration: beat.rest,
         seasons: const [(0, RecapSeason.dusk)],
         stops: [RecapStop(beat.rest, beat.rest)],
-        tail: beat.tail,
+        tail: beat.tailFor(data),
         village: beat,
         fromDark: beat == RecapVillageBeat.team,
         walkIn: false,
